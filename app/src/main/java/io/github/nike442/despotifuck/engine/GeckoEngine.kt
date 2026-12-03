@@ -56,6 +56,14 @@ class GeckoEngine(
     fun next() = withMedia("next") { it.nextTrack() }
     fun previous() = withMedia("previous") { it.previousTrack() }
 
+    /** Silence the page while Spotify plays an audio ad, and ask it to skip (free accounts may ignore that). */
+    fun muteForAd(on: Boolean) {
+        withMedia(if (on) "mute ad" else "unmute") { ms ->
+            ms.muteAudio(on)
+            if (on) ms.skipAd()
+        }
+    }
+
     fun reload() {
         onLog("diag: reload requested")
         session.loadUri(SpotifyConfig.HOME_URL)

@@ -20,7 +20,7 @@ data class SpikeStats(
     val loggedIn: Boolean? = null,
     val trackChanges: Int = 0,
     val trackChangesScreenOff: Int = 0,
-    val adsSeen: Int = 0,
+    val adsMuted: Int = 0,
     val requestsBlocked: Int = 0,
     val desktop: Boolean = true,
     val playerRestarts: Int = 0,
@@ -47,12 +47,18 @@ class PlaybackService : MediaSessionService() {
     private lateinit var wakeLock: PowerManager.WakeLock
     private lateinit var powerManager: PowerManager
     private var lastTrack: Pair<String, String>? = null
+    private var inAd = false
+    private var notificationUpdates = 0
 
     override fun onCreate() {
         super.onCreate()
         powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "DeSpotiFUCK:playback")
-        player = SpikePlayer(mainLooper, ::send)
+        player = SpikePlayer(mainLooper) { cmd ->
+            appendLog("diag: system command $cmd") // from the notification, lock screen, Now Bar, watch or Bluetooth
+            send(cmd)
+        }
+        appendLog("diag: notifications enabled=${androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()}")
         session = MediaSession.Builder(this, player).build()
         addSession(session)
         engine = GeckoEngine(
@@ -94,8 +100,15 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun onMedia(m: MediaState) {
-        player.onPageState(PageMessage.State(m.title, m.artist, m.album, null, m.playing, m.positionMs, m.durationMs, false))
-        if (m.title.isNotEmpty()) {
+        val isAd = AdDetector.isAd(m.title, m.artist)
+        if (isAd != inAd) {
+            inAd = isAd
+            engine.muteForAd(isAd)
+            if (isAd) _stats.update { it.copy(adsMuted = it.adsMuted + 1) }
+            appendLog(if (isAd) "audio ad → muted" else "ad over → sound back on")
+        }
+        player.onPageState(PageMessage.State(m.title, m.artist, m.album, null, m.playing, m.positionMs, m.durationMs, isAd))
+        if (m.title.isNotEmpty() && !isAd) {
             val track = m.title to m.artist
             if (track != lastTrack) {
                 val screenOff = !powerManager.isInteractive
@@ -120,7 +133,21 @@ class PlaybackService : MediaSessionService() {
         _stats.update { it.copy(log = (it.log + line).takeLast(MAX_LOG)) }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession {
+        appendLog("diag: media controller connected: ${controllerInfo.packageName}")
+        return session
+    }
+
+    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
+        if (notificationUpdates < 5) {
+            notificationUpdates++
+            appendLog(
+                "diag: notification update (foreground=$startInForegroundRequired, playing=${session.player.isPlaying}, " +
+                    "state=${session.player.playbackState})"
+            )
+        }
+        super.onUpdateNotification(session, startInForegroundRequired)
+    }
 
     override fun onBind(intent: Intent?): IBinder? =
         if (intent?.action == ACTION_LOCAL_BIND) binder else super.onBind(intent)

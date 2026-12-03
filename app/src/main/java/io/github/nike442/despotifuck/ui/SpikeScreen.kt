@@ -70,7 +70,8 @@ fun SpikeScreen(stats: SpikeStats, showWeb: Boolean, fullWeb: Boolean, session: 
         Text("Now: ${stats.title.ifEmpty { "—" }} · ${stats.artist}", style = MaterialTheme.typography.titleMedium)
         Text("Playing: ${if (stats.playing) "yes" else "no"}")
         Text("Track changes: ${stats.trackChanges}   (screen off: ${stats.trackChangesScreenOff})")
-        Text("Ads blocked: ${stats.requestsBlocked}   Player restarts: ${stats.playerRestarts}")
+        Text("Audio ads muted: ${stats.adsMuted}   Ad requests blocked: ${stats.requestsBlocked}")
+        Text("Player restarts: ${stats.playerRestarts}")
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = a.onPrev) { Text("⏮") }

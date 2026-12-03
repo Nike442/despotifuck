@@ -102,7 +102,7 @@ class MainActivity : ComponentActivity() {
                     "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}"
             )
             appendLine(
-                "engine=gecko loggedIn=${stats.loggedIn} playing=${stats.playing} blocked=${stats.requestsBlocked} " +
+                "engine=gecko loggedIn=${stats.loggedIn} playing=${stats.playing} adsMuted=${stats.adsMuted} blocked=${stats.requestsBlocked} " +
                     "desktop=${stats.desktop} restarts=${stats.playerRestarts}"
             )
             stats.log.forEach { appendLine(it) }
