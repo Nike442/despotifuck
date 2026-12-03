@@ -48,6 +48,9 @@ class PlaybackService : MediaSessionService() {
     private lateinit var powerManager: PowerManager
     private var lastTrack: Pair<String, String>? = null
     private var inAd = false
+    private val throttle = CommandThrottle(minGapMs = 500)
+    private lateinit var liveChip: LiveChip
+    private val seenControllers = mutableSetOf<String>()
     private var notificationUpdates = 0
 
     override fun onCreate() {
@@ -59,7 +62,25 @@ class PlaybackService : MediaSessionService() {
             send(cmd)
         }
         appendLog("diag: notifications enabled=${androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()}")
-        session = MediaSession.Builder(this, player).build()
+        session = MediaSession.Builder(this, player).setCallback(object : MediaSession.Callback {
+            override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+                if (seenControllers.add(controller.packageName)) appendLog("diag: controller connected: ${controller.packageName}")
+                return super.onConnect(session, controller)
+            }
+
+            override fun onMediaButtonEvent(
+                session: MediaSession,
+                controllerInfo: MediaSession.ControllerInfo,
+                intent: Intent,
+            ): Boolean {
+                @Suppress("DEPRECATION")
+                val key = intent.getParcelableExtra<android.view.KeyEvent>(Intent.EXTRA_KEY_EVENT)
+                appendLog("diag: media button ${key?.keyCode} action=${key?.action} from ${controllerInfo.packageName}")
+                return super.onMediaButtonEvent(session, controllerInfo, intent)
+            }
+        }).build()
+        liveChip = LiveChip(this)
+        appendLog("diag: status-bar chip allowed=${liveChip.canPromote()}")
         addSession(session)
         engine = GeckoEngine(
             context = this,
@@ -73,6 +94,10 @@ class PlaybackService : MediaSessionService() {
 
     /** Commands from the app UI and the system media controls (JSON strings, see SpikePlayer.CMD_*). */
     fun send(command: String) {
+        if (!throttle.allow(command)) {
+            appendLog("diag: skip ignored (too fast)")
+            return
+        }
         when (command) {
             SpikePlayer.CMD_PLAY -> engine.play()
             SpikePlayer.CMD_PAUSE -> engine.pause()
@@ -104,6 +129,7 @@ class PlaybackService : MediaSessionService() {
         if (isAd != inAd) {
             inAd = isAd
             engine.muteForAd(isAd)
+            if (isAd) engine.traceRequests(AD_TRACE_SECONDS)
             if (isAd) _stats.update { it.copy(adsMuted = it.adsMuted + 1) }
             appendLog(if (isAd) "audio ad → muted" else "ad over → sound back on")
         }
@@ -125,6 +151,7 @@ class PlaybackService : MediaSessionService() {
             }
         }
         _stats.update { it.copy(title = m.title, artist = m.artist, playing = m.playing) }
+        liveChip.update(if (isAd) "Ad (muted)" else m.title, m.artist, m.playing)
         if (m.playing && !wakeLock.isHeld) wakeLock.acquire(WAKE_LOCK_MAX_MS)
         if (!m.playing && wakeLock.isHeld) wakeLock.release()
     }
@@ -154,6 +181,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         if (wakeLock.isHeld) wakeLock.release()
+        liveChip.clear()
         session.release()
         player.release()
         engine.close()
@@ -162,7 +190,8 @@ class PlaybackService : MediaSessionService() {
 
     companion object {
         const val ACTION_LOCAL_BIND = "io.github.nike442.despotifuck.LOCAL_BIND"
-        private const val MAX_LOG = 200
+        private const val MAX_LOG = 300
+        private const val AD_TRACE_SECONDS = 20
         private const val WAKE_LOCK_MAX_MS = 4L * 60 * 60 * 1000
     }
 }

@@ -252,12 +252,23 @@ class GeckoEngine(
         }
 
         override fun onDisconnect(port: WebExtension.Port) {
+            if (extensionPort === port) extensionPort = null
             onLog("diag: extension disconnected (it reconnects by itself)")
         }
     }
 
+    private var extensionPort: WebExtension.Port? = null
+
+    /** Ask the extension to log which servers the page contacts for the next [seconds] (used during ads). */
+    fun traceRequests(seconds: Int) {
+        val port = extensionPort
+        if (port == null) onLog("diag: no extension connection, can't trace") else
+            port.postMessage(org.json.JSONObject().put("cmd", "trace").put("seconds", seconds))
+    }
+
     private val messageDelegate = object : WebExtension.MessageDelegate {
         override fun onConnect(port: WebExtension.Port) {
+            extensionPort = port
             port.setDelegate(portDelegate)
             onLog("diag: extension connected")
         }

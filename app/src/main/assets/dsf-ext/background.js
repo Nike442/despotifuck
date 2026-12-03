@@ -7,6 +7,8 @@
 "use strict";
 
 let port = null;
+let traceUntil = 0;
+let traced = {};
 let filter = null;
 const queue = [];
 
@@ -27,6 +29,13 @@ function connect() {
     setTimeout(connect, 2000);
     return;
   }
+  port.onMessage.addListener(function (msg) {
+    if (msg && msg.cmd === "trace") {
+      traceUntil = Date.now() + (msg.seconds || 20) * 1000;
+      traced = {};
+      send({ type: "log", msg: "trace: recording servers for " + (msg.seconds || 20) + "s" });
+    }
+  });
   port.onDisconnect.addListener(function () {
     port = null;
     setTimeout(connect, 2000); // the app may not have registered its side yet
@@ -46,6 +55,16 @@ fetch(browser.runtime.getURL("rules.txt"))
 
 browser.webRequest.onBeforeRequest.addListener(
   function (details) {
+    if (Date.now() < traceUntil) {
+      try {
+        const u = new URL(details.url);
+        const key = u.hostname + "/" + (u.pathname.split("/")[1] || "") + " [" + details.type + "]";
+        if (!traced[key]) {
+          traced[key] = true;
+          send({ type: "log", msg: "trace: " + key });
+        }
+      } catch (e) {}
+    }
     if (filter && filter.shouldBlock(details.url)) {
       send({ type: "blocked", url: details.url });
       return { cancel: true };
