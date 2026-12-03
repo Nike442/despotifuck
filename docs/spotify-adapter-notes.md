@@ -6,7 +6,7 @@ Everything the app knows about Spotify's web player lives in `app/src/main/asset
 
 | What | Value | Source | Verified |
 |---|---|---|---|
-| Desktop user-agent | Chrome 142 / Windows 10 (`SpotifyConfig.DESKTOP_UA`) | chosen | no |
+| User-agent | WebView default (mobile web player). Desktop UA kept only as a debug toggle | M0 finding | **yes** |
 | Next button | `[data-testid="control-button-skip-forward"]` | seed (known web-player test id) | no |
 | Previous button | `[data-testid="control-button-skip-back"]` | seed | no |
 | Play/pause button | `[data-testid="control-button-playpause"]` | seed | no |
@@ -20,4 +20,8 @@ Everything the app knows about Spotify's web player lives in `app/src/main/asset
 
 ## Findings from M0
 
-_To fill in from Niko's checklist results and the debug log._
+- **Grey login page (v0.0.1–v0.0.6):** our bug, not Spotify's. Hosting the WebView directly as a Compose `AndroidView` gave the page a 0-height viewport, so `MAIN` (overflow:auto) clipped everything. Fixed by wrapping it in a MATCH_PARENT `FrameLayout`.
+- **Desktop disguise breaks things:** with the Windows Chrome UA, `accounts.spotify.com/login/code/send` returns HTTP 400 ("Oops! Something went wrong") and the desktop web player never starts playback. Likely cause: UA says Windows, client hints say Android. **The mobile web player logs in (email + password) and plays.**
+- Login state is read from the `sp_dc` session cookie (`SessionCookies`), not from page buttons. The desktop `data-testid` selectors in `adapter.js` probably don't exist on the mobile player. The media-session hooks still report state (`playing=true` seen).
+- Android can kill the WebView renderer (`RENDERER GONE crashed=false`). The service now rebuilds the WebView and reloads.
+- Harmless console noise: reCAPTCHA `requestStorageAccess: Permission denied`, React #421 on the mobile player, 404 on `social-connect/v2/sessions/current`.
