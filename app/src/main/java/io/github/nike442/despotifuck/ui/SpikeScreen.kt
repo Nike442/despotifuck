@@ -1,0 +1,79 @@
+package io.github.nike442.despotifuck.ui
+
+import android.webkit.WebView
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import io.github.nike442.despotifuck.AppInfo
+import io.github.nike442.despotifuck.engine.SpikeStats
+
+@Composable
+fun SpikeScreen(
+    stats: SpikeStats,
+    showWeb: Boolean,
+    webView: WebView?,
+    onToggleWeb: () -> Unit,
+    onPrev: () -> Unit,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onBattery: () -> Unit,
+    onAttachWeb: (WebView) -> Unit,
+    onDetachWeb: (WebView) -> Unit,
+) {
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(AppInfo.LABEL + " — spike", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+
+        if (stats.loggedIn == false && !showWeb) {
+            Button(onClick = onToggleWeb, modifier = Modifier.fillMaxWidth()) { Text("Log in", fontSize = 20.sp) }
+        }
+
+        Text(
+            "Status: " + when (stats.loggedIn) {
+                true -> "Logged in"
+                false -> "Logged out"
+                null -> "Loading…"
+            }
+        )
+        Text("Now: ${stats.title.ifEmpty { "—" }} · ${stats.artist}", style = MaterialTheme.typography.titleMedium)
+        Text("Playing: ${if (stats.playing) "yes" else "no"}")
+        Text("Track changes: ${stats.trackChanges}   (screen off: ${stats.trackChangesScreenOff})")
+        Text("Ads seen: ${stats.adsSeen}   Requests blocked: ${stats.requestsBlocked}")
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onPrev) { Text("⏮") }
+            Button(onClick = onPlayPause) { Text(if (stats.playing) "⏸" else "▶") }
+            Button(onClick = onNext) { Text("⏭") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onToggleWeb) { Text(if (showWeb) "Hide web player" else "Show web player") }
+            OutlinedButton(onClick = onBattery) { Text("Battery: set Unrestricted") }
+        }
+
+        if (showWeb && webView != null) {
+            AndroidView(
+                factory = { webView.also(onAttachWeb) },
+                onRelease = onDetachWeb,
+                modifier = Modifier.fillMaxWidth().weight(1f),
+            )
+        } else {
+            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+                items(stats.log.asReversed()) { line -> Text(line, fontSize = 11.sp) }
+            }
+        }
+    }
+}
