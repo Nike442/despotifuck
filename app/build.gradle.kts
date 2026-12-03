@@ -1,12 +1,11 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
 
 android {
     namespace = "io.github.nike442.despotifuck"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         ndk { abiFilters += "arm64-v8a" } // GeckoView is pulled in for 64-bit ARM only (Niko's phone)
@@ -46,12 +45,6 @@ android {
                 exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
             }
         }
-    }
-}
-
-kotlin {
-    compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
