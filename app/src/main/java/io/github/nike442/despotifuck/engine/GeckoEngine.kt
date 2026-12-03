@@ -44,6 +44,7 @@ class GeckoEngine(
     private var media = MediaState()
     private var currentUrl: String = SpotifyConfig.HOME_URL
     private var desktop = true
+    private var resumeAfterRebuild = false
 
     init {
         installExtension()
@@ -141,6 +142,11 @@ class GeckoEngine(
             override fun onActivated(session: GeckoSession, mediaSession: MediaSession) {
                 this@GeckoEngine.mediaSession = mediaSession
                 onLog("diag: media session active")
+                if (resumeAfterRebuild) {
+                    resumeAfterRebuild = false
+                    onLog("diag: resuming playback after rebuild")
+                    mediaSession.play()
+                }
             }
 
             override fun onDeactivated(session: GeckoSession, mediaSession: MediaSession) {
@@ -168,6 +174,9 @@ class GeckoEngine(
         }
         s.open(runtime)
         s.setActive(true)
+        // The player is the whole app: ask Gecko to keep this page alive as long as possible,
+        // so Android is less likely to kill its process while music plays in the background.
+        s.setPriorityHint(GeckoSession.PRIORITY_HIGH)
         return s
     }
 
@@ -179,6 +188,7 @@ class GeckoEngine(
     /** Gecko lost the page's process: open a fresh session on the same page and let the UI re-attach. */
     private fun replaceSession(reason: String) {
         onLog("diag: $reason — rebuilding the player")
+        resumeAfterRebuild = media.playing
         val url = currentUrl
         mediaSession = null
         session.close()
