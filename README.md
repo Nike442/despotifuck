@@ -1,0 +1,14 @@
+# DeSpotiFUCK
+
+Personal Android app: a Melo-style interface over Spotify's web player, ads blocked.
+Not affiliated with Spotify. Private, personal use only.
+
+- Design: `docs/superpowers/specs/2026-12-02-despotifuck-design.md`
+- Current plan: `docs/superpowers/plans/2026-12-02-m0-foundation-and-spike.md`
+
+## Builds
+
+GitHub Actions builds the app on every push. Tagging `v*` publishes a Release with
+`DeSpotiFUCK-<tag>.apk` attached — download that on the phone and install it.
+
+Local adapter tests: `node --test tools/adapter-test/`
