@@ -1,0 +1,190 @@
+/*
+ * DeSpotiFUCK page adapter — injected at document start into open.spotify.com
+ * and accounts.spotify.com. The ONLY place that knows about Spotify's page.
+ *
+ * JS -> Kotlin (JSON via the DSF WebMessage object):
+ *   {v:1,type:"state",title,artist,album,artUrl,playing,positionMs,durationMs,isAd}
+ *   {v:1,type:"auth",loggedIn}
+ *   {v:1,type:"log",msg}
+ * Kotlin -> JS: {cmd:"play"|"pause"|"next"|"prev"}
+ */
+(function () {
+  "use strict";
+
+  // ---- CONFIG: everything Spotify-specific. All selectors: VERIFY IN SPIKE. ----
+  const CONFIG = {
+    version: 1,
+    loginHosts: ["accounts.spotify.com"],
+    selectors: {
+      next: '[data-testid="control-button-skip-forward"]',
+      prev: '[data-testid="control-button-skip-back"]',
+      playPause: '[data-testid="control-button-playpause"]',
+      adMarker: '[data-testid="context-item-info-ad-subtitle"]',
+      loginButton: '[data-testid="login-button"]',
+    },
+    tickMs: 1000,
+  };
+
+  const COMMAND_TO_ACTION = {
+    play: "play",
+    pause: "pause",
+    next: "nexttrack",
+    prev: "previoustrack",
+  };
+  const COMMAND_TO_SELECTOR = {
+    play: "playPause",
+    pause: "playPause",
+    next: "next",
+    prev: "prev",
+  };
+
+  function install(win, post) {
+    const ms = win.navigator && win.navigator.mediaSession;
+    const doc = win.document;
+    const handlers = {};
+    let media = null;
+    let lastStateJson = "";
+    let lastLoggedIn = null;
+
+    function log(msg) {
+      post({ v: 1, type: "log", msg: String(msg) });
+    }
+
+    function isLoginPage() {
+      const host = (win.location && win.location.hostname) || "";
+      return CONFIG.loginHosts.indexOf(host) !== -1;
+    }
+
+    function exists(selectorKey) {
+      try {
+        return !!doc.querySelector(CONFIG.selectors[selectorKey]);
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function reportAuth() {
+      const loggedIn = !isLoginPage() && !exists("loginButton");
+      if (loggedIn !== lastLoggedIn) {
+        lastLoggedIn = loggedIn;
+        post({ v: 1, type: "auth", loggedIn: loggedIn });
+      }
+    }
+
+    function snapshot() {
+      const md = ms ? ms.metadata : null;
+      const art = md && md.artwork && md.artwork.length ? md.artwork[md.artwork.length - 1].src : null;
+      const playing = media ? !media.paused : !!ms && ms.playbackState === "playing";
+      const pos = media && isFinite(media.currentTime) ? Math.round(media.currentTime * 1000) : 0;
+      const dur = media && isFinite(media.duration) ? Math.round(media.duration * 1000) : 0;
+      return {
+        v: 1,
+        type: "state",
+        title: (md && md.title) || "",
+        artist: (md && md.artist) || "",
+        album: (md && md.album) || "",
+        artUrl: art || null,
+        playing: playing,
+        positionMs: pos,
+        durationMs: dur,
+        isAd: exists("adMarker"),
+      };
+    }
+
+    function emitState(force) {
+      const s = snapshot();
+      const key = JSON.stringify([s.title, s.artist, s.album, s.artUrl, s.playing, s.isAd]);
+      if (force || key !== lastStateJson) {
+        lastStateJson = key;
+        post(s);
+      }
+    }
+
+    // Capture the page's own media-session handlers, and observe metadata/playbackState.
+    if (ms) {
+      const proto = Object.getPrototypeOf(ms);
+      const nativeSet = proto.setActionHandler;
+      ms.setActionHandler = function (action, handler) {
+        handlers[action] = handler;
+        try {
+          return nativeSet.call(ms, action, handler);
+        } catch (e) {
+          log("setActionHandler failed: " + e);
+        }
+      };
+      ["metadata", "playbackState"].forEach(function (prop) {
+        const d = Object.getOwnPropertyDescriptor(proto, prop);
+        if (!d || !d.set) return;
+        Object.defineProperty(ms, prop, {
+          configurable: true,
+          get: function () {
+            return d.get.call(ms);
+          },
+          set: function (v) {
+            d.set.call(ms, v);
+            emitState(false);
+          },
+        });
+      });
+    }
+
+    // Remember whichever media element actually plays (it may never be in the DOM).
+    if (win.HTMLMediaElement && win.HTMLMediaElement.prototype.play) {
+      const nativePlay = win.HTMLMediaElement.prototype.play;
+      win.HTMLMediaElement.prototype.play = function () {
+        media = this;
+        return nativePlay.apply(this, arguments);
+      };
+    }
+
+    function handleCommand(msg) {
+      const cmd = msg && msg.cmd;
+      const action = COMMAND_TO_ACTION[cmd];
+      if (!action) {
+        log("unknown command: " + JSON.stringify(msg));
+        return;
+      }
+      const h = handlers[action];
+      if (typeof h === "function") {
+        try {
+          h({ action: action });
+          return;
+        } catch (e) {
+          log("handler " + action + " threw: " + e);
+        }
+      }
+      const el = doc.querySelector(CONFIG.selectors[COMMAND_TO_SELECTOR[cmd]]);
+      if (el) {
+        el.click();
+      } else {
+        log("no handler or button for " + cmd);
+      }
+    }
+
+    reportAuth();
+    win.setInterval(function () {
+      reportAuth();
+      const s = snapshot();
+      if (s.playing) post(s); // position tick
+      else emitState(false);
+    }, CONFIG.tickMs);
+
+    return { handleCommand: handleCommand, emitState: emitState };
+  }
+
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = { install: install, CONFIG: CONFIG };
+  } else if (typeof window !== "undefined" && !window.__dsfInstalled && typeof DSF !== "undefined") {
+    window.__dsfInstalled = true;
+    const api = install(window, function (m) {
+      DSF.postMessage(JSON.stringify(m));
+    });
+    DSF.onmessage = function (event) {
+      try {
+        api.handleCommand(JSON.parse(event.data));
+      } catch (e) {
+        DSF.postMessage(JSON.stringify({ v: 1, type: "log", msg: "bad command: " + e }));
+      }
+    };
+  }
+})();

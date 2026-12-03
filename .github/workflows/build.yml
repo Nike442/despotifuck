@@ -21,7 +21,7 @@ jobs:
 
       - name: Adapter tests (adapter.js)
         run: |
-          if [ -d tools/adapter-test ]; then node --test tools/adapter-test/; fi
+          if [ -d tools/adapter-test ]; then node --test "tools/adapter-test/*.test.mjs"; fi
 
       - uses: actions/setup-java@v4
         with:

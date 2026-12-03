@@ -11,4 +11,4 @@ Not affiliated with Spotify. Private, personal use only.
 GitHub Actions builds the app on every push. Tagging `v*` publishes a Release with
 `DeSpotiFUCK-<tag>.apk` attached — download that on the phone and install it.
 
-Local adapter tests: `node --test tools/adapter-test/`
+Local adapter tests: `node --test "tools/adapter-test/*.test.mjs"`
