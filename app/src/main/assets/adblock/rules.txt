@@ -1,0 +1,13 @@
+# DeSpotiFUCK ad filter — SEED LIST, to be tuned during the M0 spike.
+# Syntax: host:<domain> (domain + subdomains) | path:<host>|<pathPrefix> | # comment
+# NEVER add: open.spotify.com, *.spotifycdn.com, api-partner.spotify.com, *.scdn.co,
+#            audio-*.spotify.com, or *.akamaized.net audio paths (that kills playback).
+
+host:doubleclick.net
+host:googlesyndication.com
+host:adeventtracker.spotify.com
+host:ads-fa.spotify.com
+
+path:spclient.wg.spotify.com|/ads/
+path:spclient.wg.spotify.com|/ad-logic/
+path:spclient.wg.spotify.com|/desktop-update/
