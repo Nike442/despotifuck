@@ -2,7 +2,7 @@ package io.github.nike442.despotifuck.engine
 
 import org.json.JSONObject
 
-/** Messages posted by adapter.js (see the header comment in assets/adapter.js). */
+/** Messages from the built-in extension (assets/dsf-ext/background.js) and, later, the page adapter. */
 sealed interface PageMessage {
     data class State(
         val title: String,
@@ -18,6 +18,9 @@ sealed interface PageMessage {
     data class Auth(val loggedIn: Boolean) : PageMessage
 
     data class Log(val msg: String) : PageMessage
+
+    /** The extension cancelled an ad/tracking request. */
+    data class Blocked(val url: String) : PageMessage
 }
 
 object PageMessageParser {
@@ -42,6 +45,7 @@ object PageMessageParser {
                 )
                 "auth" -> PageMessage.Auth(o.getBoolean("loggedIn"))
                 "log" -> PageMessage.Log(o.getString("msg"))
+                "blocked" -> PageMessage.Blocked(o.getString("url"))
                 else -> null
             }
         }

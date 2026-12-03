@@ -30,8 +30,16 @@ class SpikePlayer(looper: Looper, private val send: (String) -> Unit) : SimpleBa
 
     private var snapshot = PlayerSnapshot("", "", null, false, 0, C.TIME_UNSET)
 
+    private var artwork: ByteArray? = null
+
     fun onPageState(s: PageMessage.State) {
         snapshot = toPlayerSnapshot(s)
+        invalidateState()
+    }
+
+    /** Cover art as encoded image bytes (shown on the lock screen, notification and Now Bar). */
+    fun onArtwork(bytes: ByteArray?) {
+        artwork = bytes
         invalidateState()
     }
 
@@ -43,6 +51,7 @@ class SpikePlayer(looper: Looper, private val send: (String) -> Unit) : SimpleBa
                     .setTitle(snapshot.title)
                     .setArtist(snapshot.artist)
                     .setArtworkUri(snapshot.artUri?.let(Uri::parse))
+                    .apply { artwork?.let { setArtworkData(it, MediaMetadata.PICTURE_TYPE_FRONT_COVER) } }
                     .build()
             )
             .setDurationUs(if (snapshot.durationMs == C.TIME_UNSET) C.TIME_UNSET else snapshot.durationMs * 1000)

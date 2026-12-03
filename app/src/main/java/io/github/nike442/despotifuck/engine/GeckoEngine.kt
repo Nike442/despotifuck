@@ -1,0 +1,231 @@
+package io.github.nike442.despotifuck.engine
+
+import android.content.Context
+import android.graphics.Bitmap
+import org.mozilla.geckoview.GeckoResult
+import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.GeckoRuntimeSettings
+import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission
+import org.mozilla.geckoview.GeckoSessionSettings
+import org.mozilla.geckoview.MediaSession
+import org.mozilla.geckoview.WebExtension
+import java.io.ByteArrayOutputStream
+
+/** What the page's media session currently reports (Gecko bridges navigator.mediaSession for us). */
+data class MediaState(
+    val title: String = "",
+    val artist: String = "",
+    val album: String = "",
+    val playing: Boolean = false,
+    val positionMs: Long = 0,
+    val durationMs: Long = 0,
+)
+
+/**
+ * The hidden Spotify player, running in GeckoView (Firefox's engine) in desktop mode — the setup that
+ * plays the desktop web player on Niko's phone, where Android's WebView would not.
+ */
+class GeckoEngine(
+    private val context: Context,
+    private val onLog: (String) -> Unit,
+    private val onMessage: (PageMessage) -> Unit,
+    private val onMedia: (MediaState) -> Unit,
+    private val onArtwork: (ByteArray?) -> Unit,
+    private val onSessionReplaced: () -> Unit,
+) {
+    private val runtime: GeckoRuntime = runtimeFor(context)
+
+    var session: GeckoSession = newSession()
+        private set
+
+    private var mediaSession: MediaSession? = null
+    private var media = MediaState()
+    private var currentUrl: String = SpotifyConfig.HOME_URL
+    private var desktop = true
+
+    init {
+        installExtension()
+        session.loadUri(SpotifyConfig.HOME_URL)
+    }
+
+    // ---- commands -------------------------------------------------------------------------------
+
+    fun play() = withMedia("play") { it.play() }
+    fun pause() = withMedia("pause") { it.pause() }
+    fun next() = withMedia("next") { it.nextTrack() }
+    fun previous() = withMedia("previous") { it.previousTrack() }
+
+    fun reload() {
+        onLog("diag: reload requested")
+        session.loadUri(SpotifyConfig.HOME_URL)
+    }
+
+    fun loadTestPage() {
+        onLog("diag: loading test page")
+        session.loadUri(SpotifyConfig.TEST_URL)
+    }
+
+    /** Desktop (default) vs. mobile site. Desktop is the one that lets free accounts pick songs. */
+    fun setDesktop(on: Boolean) {
+        desktop = on
+        session.settings.userAgentMode =
+            if (on) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP else GeckoSessionSettings.USER_AGENT_MODE_MOBILE
+        session.settings.viewportMode =
+            if (on) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE
+        onLog("diag: desktop mode ${if (on) "ON" else "OFF"}")
+        session.reload()
+    }
+
+    /** Keep the page running at full speed even while no view shows it (screen off, app in background). */
+    fun keepActive() {
+        session.setActive(true)
+    }
+
+    fun close() {
+        session.close()
+    }
+
+    private fun withMedia(name: String, action: (MediaSession) -> Unit) {
+        val ms = mediaSession
+        if (ms == null) onLog("diag: no media session yet, dropped $name") else action(ms)
+    }
+
+    // ---- session --------------------------------------------------------------------------------
+
+    private fun newSession(): GeckoSession {
+        val settings = GeckoSessionSettings.Builder()
+            .usePrivateMode(false)
+            .userAgentMode(GeckoSessionSettings.USER_AGENT_MODE_DESKTOP)
+            .viewportMode(GeckoSessionSettings.VIEWPORT_MODE_DESKTOP)
+            .suspendMediaWhenInactive(false)
+            .build()
+        val s = GeckoSession(settings)
+        s.progressDelegate = object : GeckoSession.ProgressDelegate {
+            override fun onPageStart(session: GeckoSession, url: String) {
+                currentUrl = url
+                onLog("diag: page started ${shortUrl(url)}")
+            }
+
+            override fun onPageStop(session: GeckoSession, success: Boolean) {
+                onLog("diag: page finished (success=$success)")
+            }
+        }
+        s.contentDelegate = object : GeckoSession.ContentDelegate {
+            override fun onCrash(session: GeckoSession) = replaceSession("page process crashed")
+            override fun onKill(session: GeckoSession) = replaceSession("page process killed by Android")
+        }
+        s.permissionDelegate = object : GeckoSession.PermissionDelegate {
+            override fun onContentPermissionRequest(
+                session: GeckoSession,
+                perm: ContentPermission,
+            ): GeckoResult<Int>? {
+                val allow = perm.permission == GeckoSession.PermissionDelegate.PERMISSION_MEDIA_KEY_SYSTEM_ACCESS ||
+                    perm.permission == GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE ||
+                    perm.permission == GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE
+                onLog("diag: permission ${perm.permission} → ${if (allow) "allow" else "deny"}")
+                return GeckoResult.fromValue(if (allow) ContentPermission.VALUE_ALLOW else ContentPermission.VALUE_DENY)
+            }
+        }
+        s.mediaSessionDelegate = object : MediaSession.Delegate {
+            override fun onActivated(session: GeckoSession, mediaSession: MediaSession) {
+                this@GeckoEngine.mediaSession = mediaSession
+                onLog("diag: media session active")
+            }
+
+            override fun onDeactivated(session: GeckoSession, mediaSession: MediaSession) {
+                this@GeckoEngine.mediaSession = null
+                publish(media.copy(playing = false))
+            }
+
+            override fun onMetadata(session: GeckoSession, mediaSession: MediaSession, meta: MediaSession.Metadata) {
+                publish(media.copy(title = meta.title.orEmpty(), artist = meta.artist.orEmpty(), album = meta.album.orEmpty()))
+                val art = meta.artwork
+                if (art == null) {
+                    onArtwork(null)
+                } else {
+                    art.getBitmap(ARTWORK_PX).accept({ bmp -> onArtwork(bmp?.let(::png)) }, { onArtwork(null) })
+                }
+            }
+
+            override fun onPlay(session: GeckoSession, mediaSession: MediaSession) = publish(media.copy(playing = true))
+            override fun onPause(session: GeckoSession, mediaSession: MediaSession) = publish(media.copy(playing = false))
+            override fun onStop(session: GeckoSession, mediaSession: MediaSession) = publish(media.copy(playing = false))
+
+            override fun onPositionState(session: GeckoSession, mediaSession: MediaSession, state: MediaSession.PositionState) {
+                publish(media.copy(positionMs = (state.position * 1000).toLong(), durationMs = (state.duration * 1000).toLong()))
+            }
+        }
+        s.open(runtime)
+        s.setActive(true)
+        return s
+    }
+
+    private fun publish(state: MediaState) {
+        media = state
+        onMedia(state)
+    }
+
+    /** Gecko lost the page's process: open a fresh session on the same page and let the UI re-attach. */
+    private fun replaceSession(reason: String) {
+        onLog("diag: $reason — rebuilding the player")
+        val url = currentUrl
+        mediaSession = null
+        session.close()
+        session = newSession()
+        if (!desktop) setDesktop(false)
+        session.loadUri(url)
+        onSessionReplaced()
+    }
+
+    // ---- built-in extension (ad blocking + login check) ------------------------------------------
+
+    private fun installExtension() {
+        runtime.webExtensionController
+            .ensureBuiltIn(SpotifyConfig.EXTENSION_URI, SpotifyConfig.EXTENSION_ID)
+            .accept({ ext ->
+                if (ext == null) {
+                    onLog("diag: extension missing after install")
+                } else {
+                    ext.setMessageDelegate(messageDelegate, SpotifyConfig.NATIVE_APP)
+                    onLog("diag: extension ready")
+                }
+            }, { e -> onLog("diag: extension install failed: $e") })
+    }
+
+    private val portDelegate = object : WebExtension.PortDelegate {
+        override fun onPortMessage(message: Any, port: WebExtension.Port) {
+            PageMessageParser.parse(message.toString())?.let(onMessage)
+                ?: onLog("diag: unreadable extension message ${message.toString().take(120)}")
+        }
+
+        override fun onDisconnect(port: WebExtension.Port) {
+            onLog("diag: extension disconnected (it reconnects by itself)")
+        }
+    }
+
+    private val messageDelegate = object : WebExtension.MessageDelegate {
+        override fun onConnect(port: WebExtension.Port) {
+            port.setDelegate(portDelegate)
+            onLog("diag: extension connected")
+        }
+    }
+
+    companion object {
+        private const val ARTWORK_PX = 512
+        private var sharedRuntime: GeckoRuntime? = null
+
+        /** GeckoView allows exactly one runtime per process. */
+        private fun runtimeFor(context: Context): GeckoRuntime =
+            sharedRuntime ?: GeckoRuntime.create(
+                context.applicationContext,
+                GeckoRuntimeSettings.Builder().consoleOutput(true).build(),
+            ).also { sharedRuntime = it }
+
+        private fun png(bmp: Bitmap): ByteArray =
+            ByteArrayOutputStream().use { out ->
+                bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+                out.toByteArray()
+            }
+    }
+}

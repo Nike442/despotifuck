@@ -1,5 +1,12 @@
 # Spotify adapter notes
 
+> **2026-12-03: the engine is now GeckoView (Firefox's engine), desktop mode.** Android WebView could log in and
+> play only the *mobile* web player, which limits free accounts to shuffle. The desktop player silently refused to
+> play in WebView (no errors at all; see M0 findings below). Firefox's desktop mode plays it on Niko's phone, so the
+> app now embeds the same engine. Now-playing info and controls come from GeckoView's MediaSession bridge.
+> Ad blocking and the login check live in the built-in extension `app/src/main/assets/dsf-ext/`.
+> `assets/adapter.js` (page hooks) is currently unused and is kept for later page-level work.
+
 Everything the app knows about Spotify's web player lives in `app/src/main/assets/adapter.js` (CONFIG block) and `app/src/main/assets/adblock/rules.txt`. This file records where each value came from and whether it has been verified on a real device.
 
 ## Current values

@@ -6,12 +6,13 @@ plugins {
 
 android {
     namespace = "io.github.nike442.despotifuck"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
+        ndk { abiFilters += "arm64-v8a" } // GeckoView is pulled in for 64-bit ARM only (Niko's phone)
         applicationId = "io.github.nike442.despotifuck"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = System.getenv("DSF_VERSION_NAME") ?: "0.0.0-dev"
     }
@@ -35,9 +36,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
     buildFeatures {
         compose = true
     }
@@ -51,6 +49,12 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -60,7 +64,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.media3.session)
     implementation(libs.androidx.media3.common)
-    implementation(libs.androidx.webkit)
+    implementation(libs.geckoview)
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)
