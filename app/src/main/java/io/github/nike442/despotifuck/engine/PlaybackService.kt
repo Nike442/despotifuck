@@ -25,6 +25,7 @@ data class SpikeStats(
     val trackChangesScreenOff: Int = 0,
     val adsSeen: Int = 0,
     val requestsBlocked: Int = 0,
+    val mobileUa: Boolean = false,
     val log: List<String> = emptyList(),
 )
 
@@ -135,6 +136,19 @@ class PlaybackService : MediaSessionService() {
         webView.loadUrl(TEST_URL)
     }
 
+    /** Summarises what is actually inside the current page. */
+    fun inspectPage() {
+        webView.evaluateJavascript(INSPECT_JS) { result -> appendLog("diag: inspect $result") }
+    }
+
+    /** Experiment: use the WebView's own (mobile) user-agent instead of the desktop one, then reload. */
+    fun setMobileUa(on: Boolean) {
+        webView.settings.userAgentString = if (on) null else SpotifyConfig.DESKTOP_UA
+        _stats.update { it.copy(mobileUa = on) }
+        appendLog("diag: mobile user-agent ${if (on) "ON" else "OFF"}: ${webView.settings.userAgentString.take(120)}")
+        webView.reload()
+    }
+
     fun appendLog(line: String) {
         _stats.update { it.copy(log = (it.log + line).takeLast(MAX_LOG)) }
     }
@@ -156,6 +170,30 @@ class PlaybackService : MediaSessionService() {
         const val ACTION_LOCAL_BIND = "io.github.nike442.despotifuck.LOCAL_BIND"
         private const val MAX_LOG = 200
         const val TEST_URL = "https://example.com/"
+        private val INSPECT_JS = """
+            (function () {
+              try {
+                var b = document.body;
+                var vis = 0;
+                if (b) b.querySelectorAll('input,button,a,form').forEach(function (e) {
+                  var r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0) vis++;
+                });
+                return JSON.stringify({
+                  url: location.host + location.pathname,
+                  ready: document.readyState,
+                  vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio,
+                  bodyChildren: b ? b.children.length : -1,
+                  elements: document.getElementsByTagName('*').length,
+                  scripts: document.scripts.length,
+                  iframes: document.getElementsByTagName('iframe').length,
+                  inputs: document.getElementsByTagName('input').length,
+                  visibleControls: vis,
+                  text: b ? b.innerText.replace(/\s+/g, ' ').slice(0, 200) : null,
+                  rootHtml: b ? b.innerHTML.slice(0, 300) : null
+                });
+              } catch (e) { return 'inspect failed: ' + e; }
+            })()
+        """.trimIndent()
         private const val WAKE_LOCK_MAX_MS = 4L * 60 * 60 * 1000
     }
 }

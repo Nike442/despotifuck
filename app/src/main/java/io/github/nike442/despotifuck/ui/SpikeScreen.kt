@@ -38,6 +38,8 @@ fun SpikeScreen(
     onReload: () -> Unit,
     onTestPage: () -> Unit,
     onCopyLog: () -> Unit,
+    onInspect: () -> Unit,
+    onToggleMobileUa: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(AppInfo.LABEL + " — spike", fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -72,6 +74,10 @@ fun SpikeScreen(
             OutlinedButton(onClick = onReload) { Text("Reload") }
             OutlinedButton(onClick = onTestPage) { Text("Test page") }
             OutlinedButton(onClick = onCopyLog) { Text("Copy log") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onInspect) { Text("Inspect page") }
+            OutlinedButton(onClick = onToggleMobileUa) { Text("Mobile login: ${if (stats.mobileUa) "ON" else "OFF"}") }
         }
 
         if (showWeb && webView != null) {

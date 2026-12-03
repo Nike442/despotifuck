@@ -75,6 +75,8 @@ class MainActivity : ComponentActivity() {
                         onReload = { svc?.reload() },
                         onTestPage = { svc?.loadTestPage() },
                         onCopyLog = { copyLog(stats) },
+                        onInspect = { svc?.inspectPage() },
+                        onToggleMobileUa = { svc?.setMobileUa(!stats.mobileUa) },
                     )
                 }
             }
@@ -95,7 +97,7 @@ class MainActivity : ComponentActivity() {
     private fun copyLog(stats: SpikeStats) {
         val text = buildString {
             appendLine("DeSpotiFUCK ${packageManager.getPackageInfo(packageName, 0).versionName} on ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
-            appendLine("loggedIn=${stats.loggedIn} playing=${stats.playing} blocked=${stats.requestsBlocked}")
+            appendLine("loggedIn=${stats.loggedIn} playing=${stats.playing} blocked=${stats.requestsBlocked} mobileUa=${stats.mobileUa}")
             stats.log.forEach { appendLine(it) }
         }
         val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager

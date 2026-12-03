@@ -18,6 +18,12 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import java.io.ByteArrayInputStream
 
+/** host + path, max 90 chars, no query string (keeps tokens out of the log). */
+internal fun shortUrl(url: String): String {
+    val noQuery = url.substringBefore('?').substringAfter("://")
+    return if (noQuery.length > 90) noQuery.take(90) + "…" else noQuery
+}
+
 object SpotifyWebViewFactory {
     private const val BRIDGE_NAME = "DSF"
     private const val ADAPTER_ASSET = "adapter.js"
@@ -78,14 +84,14 @@ object SpotifyWebViewFactory {
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                if (request.isForMainFrame) {
-                    onLog("diag: MAIN FRAME ERROR ${error.errorCode} ${error.description} for ${request.url}")
-                }
+                val kind = if (request.isForMainFrame) "MAIN FRAME ERROR" else "resource error"
+                onLog("diag: $kind ${error.errorCode} ${error.description} for ${shortUrl(request.url.toString())}")
             }
 
             override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
-                if (request.isForMainFrame) {
-                    onLog("diag: MAIN FRAME HTTP ${response.statusCode} for ${request.url}")
+                if (request.isForMainFrame || response.statusCode >= 400) {
+                    val kind = if (request.isForMainFrame) "MAIN FRAME HTTP" else "resource HTTP"
+                    onLog("diag: $kind ${response.statusCode} for ${shortUrl(request.url.toString())}")
                 }
             }
 
