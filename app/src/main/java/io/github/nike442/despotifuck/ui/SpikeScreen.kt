@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -34,6 +35,9 @@ fun SpikeScreen(
     onBattery: () -> Unit,
     onAttachWeb: (WebView) -> Unit,
     onDetachWeb: (WebView) -> Unit,
+    onReload: () -> Unit,
+    onTestPage: () -> Unit,
+    onCopyLog: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(AppInfo.LABEL + " — spike", fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -64,12 +68,21 @@ fun SpikeScreen(
             OutlinedButton(onClick = onBattery) { Text("Battery: set Unrestricted") }
         }
 
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onReload) { Text("Reload") }
+            OutlinedButton(onClick = onTestPage) { Text("Test page") }
+            OutlinedButton(onClick = onCopyLog) { Text("Copy log") }
+        }
+
         if (showWeb && webView != null) {
             AndroidView(
                 factory = { webView.also(onAttachWeb) },
                 onRelease = onDetachWeb,
                 modifier = Modifier.fillMaxWidth().weight(1f),
             )
+            LazyColumn(Modifier.fillMaxWidth().height(140.dp)) {
+                items(stats.log.asReversed()) { line -> Text(line, fontSize = 10.sp) }
+            }
         } else {
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 items(stats.log.asReversed()) { line -> Text(line, fontSize = 11.sp) }

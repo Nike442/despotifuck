@@ -124,7 +124,18 @@ class PlaybackService : MediaSessionService() {
         if (!s.playing && wakeLock.isHeld) wakeLock.release()
     }
 
-    private fun appendLog(line: String) {
+    fun reload() {
+        appendLog("diag: reload requested")
+        webView.loadUrl(SpotifyConfig.HOME_URL)
+    }
+
+    /** Loads a plain non-Spotify page to tell "WebView can't draw" apart from "Spotify won't load". */
+    fun loadTestPage() {
+        appendLog("diag: loading test page")
+        webView.loadUrl(TEST_URL)
+    }
+
+    fun appendLog(line: String) {
         _stats.update { it.copy(log = (it.log + line).takeLast(MAX_LOG)) }
     }
 
@@ -144,6 +155,7 @@ class PlaybackService : MediaSessionService() {
     companion object {
         const val ACTION_LOCAL_BIND = "io.github.nike442.despotifuck.LOCAL_BIND"
         private const val MAX_LOG = 200
+        const val TEST_URL = "https://example.com/"
         private const val WAKE_LOCK_MAX_MS = 4L * 60 * 60 * 1000
     }
 }

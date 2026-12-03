@@ -2,9 +2,13 @@ package io.github.nike442.despotifuck.engine
 
 import android.annotation.SuppressLint
 import android.content.MutableContextWrapper
+import android.graphics.Bitmap
+import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -42,17 +46,54 @@ object SpotifyWebViewFactory {
         }
         webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
 
+        WebViewCompat.getCurrentWebViewPackage(context)?.let {
+            onLog("diag: WebView ${it.packageName} ${it.versionName}")
+        } ?: onLog("diag: no WebView package found")
+
         webView.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
+                onLog("diag: permission request ${request.resources.joinToString()}")
                 if (PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID in request.resources) {
                     request.grant(arrayOf(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID))
                 } else {
                     request.deny()
                 }
             }
+
+            override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                    onLog("diag: console error: ${message.message().take(200)} (${message.sourceId().takeLast(60)}:${message.lineNumber()})")
+                }
+                return true
+            }
         }
 
         webView.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                onLog("diag: page started $url")
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                onLog("diag: page finished $url (title='${view.title}', progress=${view.progress})")
+            }
+
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                if (request.isForMainFrame) {
+                    onLog("diag: MAIN FRAME ERROR ${error.errorCode} ${error.description} for ${request.url}")
+                }
+            }
+
+            override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+                if (request.isForMainFrame) {
+                    onLog("diag: MAIN FRAME HTTP ${response.statusCode} for ${request.url}")
+                }
+            }
+
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                onLog("diag: RENDERER GONE (crashed=${detail.didCrash()}) — restart the app")
+                return true
+            }
+
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val url = request.url.toString()
                 if (!filter.shouldBlock(url)) return null

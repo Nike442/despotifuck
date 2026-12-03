@@ -72,6 +72,9 @@ class MainActivity : ComponentActivity() {
                         onBattery = ::requestUnrestrictedBattery,
                         onAttachWeb = ::attachWeb,
                         onDetachWeb = ::detachWeb,
+                        onReload = { svc?.reload() },
+                        onTestPage = { svc?.loadTestPage() },
+                        onCopyLog = { copyLog(stats) },
                     )
                 }
             }
@@ -81,6 +84,23 @@ class MainActivity : ComponentActivity() {
     private fun attachWeb(webView: WebView) {
         (webView.parent as? ViewGroup)?.removeView(webView)
         service?.webContext?.baseContext = this
+        webView.post {
+            service?.appendLog(
+                "diag: web player shown ${webView.width}x${webView.height}, attached=${webView.isAttachedToWindow}, " +
+                    "hwAccel=${webView.isHardwareAccelerated}, url=${webView.url}, progress=${webView.progress}"
+            )
+        }
+    }
+
+    private fun copyLog(stats: SpikeStats) {
+        val text = buildString {
+            appendLine("DeSpotiFUCK ${packageManager.getPackageInfo(packageName, 0).versionName} on ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
+            appendLine("loggedIn=${stats.loggedIn} playing=${stats.playing} blocked=${stats.requestsBlocked}")
+            stats.log.forEach { appendLine(it) }
+        }
+        val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("DeSpotiFUCK log", text))
+        android.widget.Toast.makeText(this, "Log copied — paste it to Claude", android.widget.Toast.LENGTH_SHORT).show()
     }
 
     private fun detachWeb(webView: WebView) {
