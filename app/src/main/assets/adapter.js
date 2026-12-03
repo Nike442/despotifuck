@@ -104,7 +104,12 @@
     if (ms) {
       const proto = Object.getPrototypeOf(ms);
       const nativeSet = proto.setActionHandler;
+      const announced = {};
       ms.setActionHandler = function (action, handler) {
+        if (!announced[action]) {
+          announced[action] = true;
+          log("diag: handler registered: " + action);
+        }
         handlers[action] = handler;
         try {
           return nativeSet.call(ms, action, handler);
@@ -128,12 +133,62 @@
       });
     }
 
-    // Remember whichever media element actually plays (it may never be in the DOM).
+    // Remember whichever media element actually plays (it may never be in the DOM),
+    // and report why playback fails.
     if (win.HTMLMediaElement && win.HTMLMediaElement.prototype.play) {
       const nativePlay = win.HTMLMediaElement.prototype.play;
+      const watched = typeof WeakSet !== "undefined" ? new WeakSet() : null;
       win.HTMLMediaElement.prototype.play = function () {
         media = this;
-        return nativePlay.apply(this, arguments);
+        const el = this;
+        if (watched && !watched.has(el) && typeof el.addEventListener === "function") {
+          watched.add(el);
+          el.addEventListener("error", function () {
+            const e = el.error;
+            log("diag: media error code=" + (e && e.code) + " " + (e && e.message));
+          });
+          ["stalled", "waiting", "playing", "encrypted"].forEach(function (ev) {
+            el.addEventListener(ev, function () { log("diag: media " + ev); });
+          });
+        }
+        const result = nativePlay.apply(this, arguments);
+        if (result && typeof result.catch === "function") {
+          result.catch(function (err) {
+            log("diag: play() rejected: " + (err && err.name) + " " + (err && err.message));
+          });
+        }
+        return result;
+      };
+    }
+
+    // Report which DRM configuration the page asks for and whether the device accepts it.
+    const nav = win.navigator;
+    if (nav && typeof nav.requestMediaKeySystemAccess === "function") {
+      const nativeRmksa = nav.requestMediaKeySystemAccess.bind(nav);
+      nav.requestMediaKeySystemAccess = function (keySystem, configs) {
+        let summary = "";
+        try {
+          summary = (configs || []).map(function (c) {
+            return (c.audioCapabilities || []).concat(c.videoCapabilities || []).map(function (cap) {
+              return cap.contentType + " [" + (cap.robustness || "") + "]";
+            }).join(", ") + " persist=" + (c.persistentState || "") + " id=" + (c.distinctiveIdentifier || "");
+          }).join(" | ");
+        } catch (e) {
+          summary = "unreadable config";
+        }
+        log("diag: EME request " + keySystem + " :: " + summary.slice(0, 300));
+        const p = nativeRmksa(keySystem, configs);
+        p.then(function (access) {
+          let chosen = "";
+          try {
+            const c = access.getConfiguration();
+            chosen = (c.audioCapabilities || []).map(function (cap) { return cap.contentType + " [" + cap.robustness + "]"; }).join(", ");
+          } catch (e) {}
+          log("diag: EME ok " + keySystem + " :: " + chosen);
+        }, function (err) {
+          log("diag: EME failed " + keySystem + " :: " + (err && err.name) + " " + (err && err.message));
+        });
+        return p;
       };
     }
 

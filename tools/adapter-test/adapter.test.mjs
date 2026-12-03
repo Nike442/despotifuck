@@ -60,3 +60,35 @@ test("ignoresUnknownCommand", () => {
   assert.doesNotThrow(() => api.handleCommand({ cmd: "explode" }));
   assert.ok(last(posted, "log"), "a log message was posted");
 });
+
+test("logsActionHandlerRegistrationOncePerAction", () => {
+  const { page, posted } = setup();
+  page.mediaSession.setActionHandler("nexttrack", () => {});
+  page.mediaSession.setActionHandler("nexttrack", () => {});
+  const logs = posted.filter((m) => m.type === "log" && m.msg.includes("handler registered: nexttrack"));
+  assert.equal(logs.length, 1);
+});
+
+test("logsEmeRequestAndFailure", async () => {
+  const page = makePage();
+  page.window.navigator.requestMediaKeySystemAccess = () => Promise.reject(Object.assign(new Error("nope"), { name: "NotSupportedError" }));
+  const posted = [];
+  install(page.window, (m) => posted.push(m));
+  const cfg = [{ audioCapabilities: [{ contentType: 'audio/mp4; codecs="mp4a.40.2"', robustness: "SW_SECURE_CRYPTO" }] }];
+  await assert.rejects(page.window.navigator.requestMediaKeySystemAccess("com.widevine.alpha", cfg));
+  const msgs = posted.filter((m) => m.type === "log").map((m) => m.msg);
+  assert.ok(msgs.some((m) => m.includes("EME request com.widevine.alpha") && m.includes("SW_SECURE_CRYPTO")), msgs.join("\n"));
+  assert.ok(msgs.some((m) => m.includes("EME failed") && m.includes("NotSupportedError")), msgs.join("\n"));
+});
+
+test("logsPlayRejection", async () => {
+  const page = makePage();
+  page.window.HTMLMediaElement.prototype.play = function () {
+    return Promise.reject(Object.assign(new Error("blocked"), { name: "NotAllowedError" }));
+  };
+  const posted = [];
+  install(page.window, (m) => posted.push(m));
+  const el = new page.window.HTMLMediaElement();
+  await assert.rejects(el.play());
+  assert.ok(posted.some((m) => m.type === "log" && m.msg.includes("play() rejected: NotAllowedError")));
+});
