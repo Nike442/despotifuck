@@ -24,6 +24,50 @@ internal fun shortUrl(url: String): String {
     return if (noQuery.length > 90) noQuery.take(90) + "…" else noQuery
 }
 
+/**
+ * Makes the desktop disguise consistent: the user-agent string AND the client hints
+ * (navigator.userAgentData / Sec-CH-UA-*) say "Chrome on Windows". Before, only the string did, while the
+ * hints still said "Android, mobile" — the suspected reason Spotify rejected the login and the desktop player.
+ */
+object DesktopDisguise {
+    private var original: androidx.webkit.UserAgentMetadata? = null
+
+    fun apply(settings: android.webkit.WebSettings, on: Boolean, onLog: (String) -> Unit) {
+        settings.userAgentString = if (on) SpotifyConfig.DESKTOP_UA else null
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
+            onLog("diag: USER_AGENT_METADATA not supported — client hints still say Android")
+            return
+        }
+        if (original == null) original = androidx.webkit.WebSettingsCompat.getUserAgentMetadata(settings)
+        val metadata = if (on) desktopMetadata() else original!!
+        androidx.webkit.WebSettingsCompat.setUserAgentMetadata(settings, metadata)
+        onLog("diag: client hints now platform=${metadata.platform} mobile=${metadata.isMobile}")
+    }
+
+    private fun desktopMetadata(): androidx.webkit.UserAgentMetadata {
+        fun brand(name: String, major: String, full: String) =
+            androidx.webkit.UserAgentMetadata.BrandVersion.Builder()
+                .setBrand(name).setMajorVersion(major).setFullVersion(full).build()
+        return androidx.webkit.UserAgentMetadata.Builder()
+            .setBrandVersionList(
+                listOf(
+                    brand("Google Chrome", SpotifyConfig.DESKTOP_CHROME_MAJOR, SpotifyConfig.DESKTOP_CHROME_FULL),
+                    brand("Chromium", SpotifyConfig.DESKTOP_CHROME_MAJOR, SpotifyConfig.DESKTOP_CHROME_FULL),
+                    brand("Not_A Brand", "24", "24.0.0.0"),
+                )
+            )
+            .setFullVersion(SpotifyConfig.DESKTOP_CHROME_FULL)
+            .setPlatform("Windows")
+            .setPlatformVersion("15.0.0")
+            .setArchitecture("x86")
+            .setBitness(64)
+            .setModel("")
+            .setMobile(false)
+            .setWow64(false)
+            .build()
+    }
+}
+
 object SpotifyWebViewFactory {
     private const val BRIDGE_NAME = "DSF"
     private const val ADAPTER_ASSET = "adapter.js"

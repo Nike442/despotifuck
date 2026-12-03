@@ -75,7 +75,7 @@ class PlaybackService : MediaSessionService() {
         )
         // Give the detached WebView a phone-sized layout so the page renders while hidden.
         wv.layout(0, 0, 1080, 2000)
-        if (_stats.value.desktopUa) wv.settings.userAgentString = SpotifyConfig.DESKTOP_UA
+        if (_stats.value.desktopUa) DesktopDisguise.apply(wv.settings, true, ::appendLog)
         return wv
     }
 
@@ -178,7 +178,7 @@ class PlaybackService : MediaSessionService() {
 
     /** Experiment only: the old desktop disguise. Off by default (mobile web player works, desktop doesn't). */
     fun setDesktopUa(on: Boolean) {
-        webView.settings.userAgentString = if (on) SpotifyConfig.DESKTOP_UA else null
+        DesktopDisguise.apply(webView.settings, on, ::appendLog)
         _stats.update { it.copy(desktopUa = on) }
         appendLog("diag: desktop user-agent ${if (on) "ON" else "OFF"}: ${webView.settings.userAgentString.take(120)}")
         webView.reload()
@@ -306,6 +306,7 @@ class PlaybackService : MediaSessionService() {
                 var bcs = btn ? getComputedStyle(btn) : null;
                 return JSON.stringify({
                   url: location.host + location.pathname,
+                  uaData: navigator.userAgentData ? navigator.userAgentData.platform + ' mobile=' + navigator.userAgentData.mobile : 'none',
                   ready: document.readyState,
                   visibility: document.visibilityState,
                   focus: document.hasFocus(),
