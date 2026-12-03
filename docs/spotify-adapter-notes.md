@@ -32,3 +32,10 @@ Everything the app knows about Spotify's web player lives in `app/src/main/asset
 - Login state is read from the `sp_dc` session cookie (`SessionCookies`), not from page buttons. The desktop `data-testid` selectors in `adapter.js` probably don't exist on the mobile player. The media-session hooks still report state (`playing=true` seen).
 - Android can kill the WebView renderer (`RENDERER GONE crashed=false`). The service now rebuilds the WebView and reloads.
 - Harmless console noise: reCAPTCHA `requestStorageAccess: Permission denied`, React #421 on the mobile player, 404 on `social-connect/v2/sessions/current`.
+
+## Findings with GeckoView (v0.1.x, 2026-12-03)
+
+- Login (email + password) works in desktop mode. Picking specific songs works (desktop free tier). Screen-off playback through many track changes works.
+- Now-playing info comes from Gecko's MediaSession bridge (title, artist, artwork, position). The notification card, lock-screen Now Bar and system commands (play/pause/next/prev) all work. Samsung's status-bar chip is a per-app Samsung setting.
+- Ads: uBlock Origin (installed from AMO on first run, 1.77.4 at the time) plus our rules block trackers and banners. Audio ads that still play report `title="Advertisement"`, empty artist, and get muted + `skipAd()`. Niko: "almost seamless".
+- Android killed Gecko's content process once after rapid skipping (`onKill`). Mitigation: `setPriorityHint(PRIORITY_HIGH)`, plus rebuild with auto-resume.
