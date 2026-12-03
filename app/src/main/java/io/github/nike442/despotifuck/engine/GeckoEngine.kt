@@ -10,6 +10,7 @@ import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission
 import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.MediaSession
 import org.mozilla.geckoview.WebExtension
+import org.mozilla.geckoview.WebExtensionController
 import java.io.ByteArrayOutputStream
 
 /** What the page's media session currently reports (Gecko bridges navigator.mediaSession for us). */
@@ -46,6 +47,7 @@ class GeckoEngine(
 
     init {
         installExtension()
+        ensureUblockOrigin()
         session.loadUri(SpotifyConfig.HOME_URL)
     }
 
@@ -201,6 +203,38 @@ class GeckoEngine(
             }, { e -> onLog("diag: extension install failed: $e") })
     }
 
+    /**
+     * uBlock Origin from addons.mozilla.org, installed once and then kept (and kept updated) by Gecko itself.
+     * Its filter lists cover Spotify's web-player ads far better than our seed rules.
+     */
+    private fun ensureUblockOrigin() {
+        val controller = runtime.webExtensionController
+        controller.setPromptDelegate(object : WebExtensionController.PromptDelegate {
+            override fun onInstallPromptRequest(
+                extension: WebExtension,
+                permissions: Array<String>,
+                origins: Array<String>,
+                dataCollectionPermissions: Array<String>,
+            ): GeckoResult<WebExtension.PermissionPromptResponse>? {
+                val ok = extension.id == UBLOCK_ID
+                onLog("diag: install prompt for ${extension.id} → ${if (ok) "allow" else "deny"}")
+                return GeckoResult.fromValue(WebExtension.PermissionPromptResponse(ok, false, false))
+            }
+        })
+        controller.list().accept({ installed ->
+            val ublock = installed?.firstOrNull { it.id == UBLOCK_ID }
+            if (ublock != null) {
+                onLog("diag: uBlock Origin present (${ublock.metaData.version}, enabled=${ublock.metaData.enabled})")
+            } else {
+                onLog("diag: installing uBlock Origin…")
+                controller.install(UBLOCK_URL).accept(
+                    { ext -> onLog("diag: uBlock Origin installed (${ext?.metaData?.version})") },
+                    { e -> onLog("diag: uBlock Origin install failed: $e") },
+                )
+            }
+        }, { e -> onLog("diag: could not list extensions: $e") })
+    }
+
     private val portDelegate = object : WebExtension.PortDelegate {
         override fun onPortMessage(message: Any, port: WebExtension.Port) {
             PageMessageParser.parse(message.toString())?.let(onMessage)
@@ -221,6 +255,8 @@ class GeckoEngine(
 
     companion object {
         private const val ARTWORK_PX = 512
+        private const val UBLOCK_ID = "uBlock0@raymondhill.net"
+        private const val UBLOCK_URL = "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi"
         private var sharedRuntime: GeckoRuntime? = null
 
         /** GeckoView allows exactly one runtime per process. */
