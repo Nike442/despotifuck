@@ -26,6 +26,7 @@ data class SpikeStats(
     val adsSeen: Int = 0,
     val requestsBlocked: Int = 0,
     val mobileUa: Boolean = false,
+    val softwareRender: Boolean = false,
     val log: List<String> = emptyList(),
 )
 
@@ -149,6 +150,14 @@ class PlaybackService : MediaSessionService() {
         webView.reload()
     }
 
+    /** Experiment: draw the WebView with the CPU instead of the GPU, to test for a graphics/compositing bug. */
+    fun setSoftwareRender(on: Boolean) {
+        webView.setLayerType(if (on) android.view.View.LAYER_TYPE_SOFTWARE else android.view.View.LAYER_TYPE_NONE, null)
+        _stats.update { it.copy(softwareRender = on) }
+        appendLog("diag: software rendering ${if (on) "ON" else "OFF"}")
+        webView.invalidate()
+    }
+
     fun appendLog(line: String) {
         _stats.update { it.copy(log = (it.log + line).takeLast(MAX_LOG)) }
     }
@@ -188,7 +197,9 @@ class PlaybackService : MediaSessionService() {
                 for (var e = target; e && e !== document.documentElement; e = e.parentElement) {
                   var cs = getComputedStyle(e);
                   if (parseFloat(cs.opacity) < 1 || cs.visibility !== 'visible' || cs.display === 'none' ||
-                      cs.transform !== 'none' || cs.animationName !== 'none' || cs.clipPath !== 'none') {
+                      cs.transform !== 'none' || cs.animationName !== 'none' || cs.clipPath !== 'none' ||
+                      cs.filter !== 'none' || (cs.maskImage && cs.maskImage !== 'none') ||
+                      (cs.contentVisibility && cs.contentVisibility !== 'visible') || cs.mixBlendMode !== 'normal') {
                     chain.push(e.tagName + '.' + String(e.className).slice(0, 20) + ' op=' + cs.opacity +
                       ' vis=' + cs.visibility + ' tf=' + cs.transform.slice(0, 30) + ' anim=' + cs.animationName +
                       ' ' + cs.animationPlayState);
@@ -196,6 +207,10 @@ class PlaybackService : MediaSessionService() {
                 }
                 var tr = target ? target.getBoundingClientRect() : null;
                 var mid = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+                var atTarget = tr ? document.elementFromPoint(tr.left + tr.width / 2, tr.top + tr.height / 2) : null;
+                var btn = document.querySelector('button[type=submit], button');
+                var tcs = target ? getComputedStyle(target) : null;
+                var bcs = btn ? getComputedStyle(btn) : null;
                 return JSON.stringify({
                   url: location.host + location.pathname,
                   ready: document.readyState,
@@ -213,6 +228,12 @@ class PlaybackService : MediaSessionService() {
                   targetRect: tr ? [Math.round(tr.left), Math.round(tr.top), Math.round(tr.width), Math.round(tr.height)] : null,
                   hiddenBy: chain,
                   atCenter: mid ? mid.tagName + '.' + String(mid.className).slice(0, 30) : null,
+                  atTarget: atTarget ? atTarget.tagName + '.' + String(atTarget.className).slice(0, 30) : null,
+                  targetColor: tcs ? tcs.color : null,
+                  bodyBg: getComputedStyle(document.body).backgroundColor,
+                  htmlBg: getComputedStyle(document.documentElement).backgroundColor,
+                  button: btn ? (btn.innerText || '').slice(0, 20) + ' bg=' + bcs.backgroundColor + ' color=' + bcs.color : null,
+                  animations: document.getAnimations ? document.getAnimations().length : null,
                   text: b ? b.innerText.replace(/\s+/g, ' ').slice(0, 120) : null
                 });
               } catch (e) { return 'inspect failed: ' + e; }

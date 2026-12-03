@@ -42,6 +42,7 @@ fun SpikeScreen(
     onToggleMobileUa: () -> Unit,
     fullWeb: Boolean,
     onToggleFullWeb: () -> Unit,
+    onToggleSoftware: () -> Unit,
 ) {
     if (fullWeb && webView != null) {
         Column(Modifier.fillMaxSize()) {
@@ -49,6 +50,9 @@ fun SpikeScreen(
                 Button(onClick = onToggleFullWeb) { Text("Exit full screen") }
                 OutlinedButton(onClick = onInspect) { Text("Inspect") }
                 OutlinedButton(onClick = onCopyLog) { Text("Copy log") }
+            }
+            OutlinedButton(onClick = onToggleSoftware, modifier = Modifier.padding(horizontal = 8.dp)) {
+                Text("Software drawing: ${if (stats.softwareRender) "ON" else "OFF"}")
             }
             AndroidView(
                 factory = { webView.also(onAttachWeb) },
