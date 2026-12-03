@@ -1,4 +1,4 @@
-# DeSpotiFUCK ad filter — SEED LIST, to be tuned during the M0 spike.
+# DeSpotiFUCK ad filter (runs next to uBlock Origin; these are Spotify-specific extras).
 # Syntax: host:<domain> (domain + subdomains) | path:<host>|<pathPrefix> | # comment
 # NEVER add: open.spotify.com, *.spotifycdn.com, api-partner.spotify.com, *.scdn.co,
 #            audio-*.spotify.com, or *.akamaized.net audio paths (that kills playback).
@@ -11,3 +11,11 @@ host:ads-fa.spotify.com
 path:spclient.wg.spotify.com|/ads/
 path:spclient.wg.spotify.com|/ad-logic/
 path:spclient.wg.spotify.com|/desktop-update/
+
+# Spotify audio ads: the ad's MP3 is fetched from here (seen in the ad trace, v0.1.4). Music audio uses
+# other hosts (audio-*.spotify.com, *.akamaized.net, audio*-fa.scdn.co), which must never be listed.
+host:adstudio-assets.scdn.co
+
+# Ad trackers that uBlock let through during an ad (v0.1.4 trace)
+host:amazon-adsystem.com
+host:researchnow.com

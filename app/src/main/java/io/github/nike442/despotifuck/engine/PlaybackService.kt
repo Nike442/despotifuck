@@ -81,6 +81,7 @@ class PlaybackService : MediaSessionService() {
         }).build()
         liveChip = LiveChip(this)
         appendLog("diag: status-bar chip allowed=${liveChip.canPromote()}")
+        logProcessesLater()
         addSession(session)
         engine = GeckoEngine(
             context = this,
@@ -154,6 +155,17 @@ class PlaybackService : MediaSessionService() {
         liveChip.update(if (isAd) "Ad (muted)" else m.title, m.artist, m.playing)
         if (m.playing && !wakeLock.isHeld) wakeLock.acquire(WAKE_LOCK_MAX_MS)
         if (!m.playing && wakeLock.isHeld) wakeLock.release()
+    }
+
+    /** Which processes the app runs as, and under which user id: tells whether Gecko's sound counts as "us". */
+    private fun logProcessesLater() {
+        android.os.Handler(mainLooper).postDelayed({
+            val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            val mine = android.os.Process.myUid()
+            am.runningAppProcesses.orEmpty().forEach { p ->
+                appendLog("diag: process ${p.processName.substringAfterLast(':')} uid=${p.uid}${if (p.uid == mine) " (app)" else " (OTHER uid)"}")
+            }
+        }, 15_000)
     }
 
     fun appendLog(line: String) {
