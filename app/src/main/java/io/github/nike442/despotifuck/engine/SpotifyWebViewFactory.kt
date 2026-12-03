@@ -36,13 +36,14 @@ object SpotifyWebViewFactory {
         onBlocked: (String) -> Unit,
         onReply: (JavaScriptReplyProxy) -> Unit,
         onLog: (String) -> Unit,
+        onRendererGone: () -> Unit,
     ): WebView {
         val webView = WebView(context)
         with(webView.settings) {
             javaScriptEnabled = true
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
-            userAgentString = SpotifyConfig.DESKTOP_UA
+            // Mobile web player (the WebView's own user-agent): the desktop disguise breaks login and playback.
             useWideViewPort = true
             loadWithOverviewMode = true
         }
@@ -76,11 +77,11 @@ object SpotifyWebViewFactory {
 
         webView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-                onLog("diag: page started $url")
+                onLog("diag: page started ${shortUrl(url)}")
             }
 
             override fun onPageFinished(view: WebView, url: String) {
-                onLog("diag: page finished $url (title='${view.title}', progress=${view.progress})")
+                onLog("diag: page finished ${shortUrl(url)} (title='${view.title}', progress=${view.progress})")
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -96,7 +97,8 @@ object SpotifyWebViewFactory {
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                onLog("diag: RENDERER GONE (crashed=${detail.didCrash()}) — restart the app")
+                onLog("diag: RENDERER GONE (crashed=${detail.didCrash()}) — rebuilding the web player")
+                onRendererGone()
                 return true
             }
 

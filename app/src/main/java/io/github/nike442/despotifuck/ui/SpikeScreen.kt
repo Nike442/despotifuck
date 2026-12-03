@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -58,7 +59,7 @@ fun SpikeScreen(
                     Text("Software drawing: ${if (stats.softwareRender) "ON" else "OFF"}")
                 }
             }
-            WebHost(webView, onAttachWeb, onDetachWeb, Modifier.fillMaxWidth().weight(1f))
+            key(webView) { WebHost(webView, onAttachWeb, onDetachWeb, Modifier.fillMaxWidth().weight(1f)) }
         }
         return
     }
@@ -79,7 +80,7 @@ fun SpikeScreen(
         Text("Now: ${stats.title.ifEmpty { "—" }} · ${stats.artist}", style = MaterialTheme.typography.titleMedium)
         Text("Playing: ${if (stats.playing) "yes" else "no"}")
         Text("Track changes: ${stats.trackChanges}   (screen off: ${stats.trackChangesScreenOff})")
-        Text("Ads seen: ${stats.adsSeen}   Requests blocked: ${stats.requestsBlocked}")
+        Text("Ads seen: ${stats.adsSeen}   Requests blocked: ${stats.requestsBlocked}   Player restarts: ${stats.rendererRestarts}")
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onPrev) { Text("⏮") }
@@ -98,12 +99,12 @@ fun SpikeScreen(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onInspect) { Text("Inspect page") }
-            OutlinedButton(onClick = onToggleMobileUa) { Text("Mobile login: ${if (stats.mobileUa) "ON" else "OFF"}") }
+            OutlinedButton(onClick = onToggleMobileUa) { Text("Desktop mode: ${if (stats.desktopUa) "ON" else "OFF"}") }
         }
         OutlinedButton(onClick = onToggleFullWeb) { Text("Full-screen web player") }
 
         if (showWeb && webView != null) {
-            WebHost(webView, onAttachWeb, onDetachWeb, Modifier.fillMaxWidth().weight(1f))
+            key(webView) { WebHost(webView, onAttachWeb, onDetachWeb, Modifier.fillMaxWidth().weight(1f)) }
             LazyColumn(Modifier.fillMaxWidth().height(140.dp)) {
                 items(stats.log.asReversed()) { line -> Text(line, fontSize = 10.sp) }
             }

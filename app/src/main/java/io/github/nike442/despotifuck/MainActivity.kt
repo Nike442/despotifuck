@@ -25,6 +25,7 @@ import androidx.media3.common.util.UnstableApi
 import io.github.nike442.despotifuck.engine.PlaybackService
 import io.github.nike442.despotifuck.engine.SpikePlayer
 import io.github.nike442.despotifuck.engine.SpikeStats
+import io.github.nike442.despotifuck.engine.shortUrl
 import io.github.nike442.despotifuck.ui.SpikeScreen
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -77,7 +78,7 @@ class MainActivity : ComponentActivity() {
                         onTestPage = { svc?.loadTestPage() },
                         onCopyLog = { copyLog(stats) },
                         onInspect = { svc?.inspectPage() },
-                        onToggleMobileUa = { svc?.setMobileUa(!stats.mobileUa) },
+                        onToggleMobileUa = { svc?.setDesktopUa(!stats.desktopUa) },
                         onToggleSoftware = { svc?.setSoftwareRender(!stats.softwareRender) },
                         onForceShow = { svc?.forceShow() },
                         fullWeb = fullWeb,
@@ -96,7 +97,7 @@ class MainActivity : ComponentActivity() {
         webView.postDelayed({
             service?.appendLog(
                 "diag: web player shown ${webView.width}x${webView.height}, attached=${webView.isAttachedToWindow}, " +
-                    "hwAccel=${webView.isHardwareAccelerated}, url=${webView.url}, progress=${webView.progress}"
+                    "hwAccel=${webView.isHardwareAccelerated}, url=${webView.url?.let { shortUrl(it) }}, progress=${webView.progress}"
             )
         }, 300)
     }
@@ -104,7 +105,7 @@ class MainActivity : ComponentActivity() {
     private fun copyLog(stats: SpikeStats) {
         val text = buildString {
             appendLine("DeSpotiFUCK ${packageManager.getPackageInfo(packageName, 0).versionName} on ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
-            appendLine("loggedIn=${stats.loggedIn} playing=${stats.playing} blocked=${stats.requestsBlocked} mobileUa=${stats.mobileUa} software=${stats.softwareRender}")
+            appendLine("loggedIn=${stats.loggedIn} playing=${stats.playing} blocked=${stats.requestsBlocked} desktopUa=${stats.desktopUa} restarts=${stats.rendererRestarts} software=${stats.softwareRender}")
             stats.log.forEach { appendLine(it) }
         }
         val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
@@ -114,7 +115,7 @@ class MainActivity : ComponentActivity() {
 
     private fun detachWeb(webView: WebView) {
         service?.webContext?.baseContext = applicationContext
-        webView.layout(0, 0, 1280, 800)
+        webView.layout(0, 0, 1080, 2000)
     }
 
     private fun requestUnrestrictedBattery() {

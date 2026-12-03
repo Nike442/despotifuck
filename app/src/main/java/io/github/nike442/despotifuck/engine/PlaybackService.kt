@@ -25,7 +25,8 @@ data class SpikeStats(
     val trackChangesScreenOff: Int = 0,
     val adsSeen: Int = 0,
     val requestsBlocked: Int = 0,
-    val mobileUa: Boolean = false,
+    val desktopUa: Boolean = false,
+    val rendererRestarts: Int = 0,
     val softwareRender: Boolean = false,
     val log: List<String> = emptyList(),
 )
@@ -54,25 +55,58 @@ class PlaybackService : MediaSessionService() {
     private var replyProxy: JavaScriptReplyProxy? = null
     private var lastTrack: Pair<String, String>? = null
     private var inAd = false
+    private lateinit var adFilter: AdFilter
+
+    private fun buildWebView(): WebView {
+        val wv = SpotifyWebViewFactory.create(
+            context = webContext,
+            filter = adFilter,
+            onMessage = ::onPageMessage,
+            onBlocked = { url ->
+                _stats.update { it.copy(requestsBlocked = it.requestsBlocked + 1) }
+                appendLog("blocked ${shortUrl(url)}")
+            },
+            onReply = { replyProxy = it },
+            onLog = { line ->
+                appendLog(line)
+                if (line.startsWith("diag: page finished")) refreshLogin()
+            },
+            onRendererGone = { android.os.Handler(mainLooper).post(::rebuildWebView) },
+        )
+        // Give the detached WebView a phone-sized layout so the page renders while hidden.
+        wv.layout(0, 0, 1080, 2000)
+        if (_stats.value.desktopUa) wv.settings.userAgentString = SpotifyConfig.DESKTOP_UA
+        return wv
+    }
+
+    /** Android killed the page's renderer: the old WebView is unusable, so replace it and reload. */
+    private fun rebuildWebView() {
+        val old = webView
+        val url = old.url ?: SpotifyConfig.HOME_URL
+        (old.parent as? android.view.ViewGroup)?.removeView(old)
+        old.destroy()
+        replyProxy = null
+        webView = buildWebView()
+        _stats.update { it.copy(rendererRestarts = it.rendererRestarts + 1) }
+        appendLog("diag: web player rebuilt, reloading ${shortUrl(url)}")
+        webView.loadUrl(url)
+    }
+
+    /** Login state comes from Spotify's session cookie, not from guessing at page buttons. */
+    private fun refreshLogin() {
+        val cookies = android.webkit.CookieManager.getInstance()
+        val loggedIn = SessionCookies.isLoggedIn(cookies.getCookie(SpotifyConfig.HOME_URL))
+        if (loggedIn && _stats.value.loggedIn != true) cookies.flush()
+        _stats.update { it.copy(loggedIn = loggedIn) }
+    }
 
     override fun onCreate() {
         super.onCreate()
         powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "DeSpotiFUCK:playback")
         webContext = MutableContextWrapper(applicationContext)
-        webView = SpotifyWebViewFactory.create(
-            context = webContext,
-            filter = AdFilter.fromAsset(this),
-            onMessage = ::onPageMessage,
-            onBlocked = { url ->
-                _stats.update { it.copy(requestsBlocked = it.requestsBlocked + 1) }
-                appendLog("blocked $url")
-            },
-            onReply = { replyProxy = it },
-            onLog = ::appendLog,
-        )
-        // Give the detached WebView a desktop-sized layout so the page renders while hidden.
-        webView.layout(0, 0, 1280, 800)
+        adFilter = AdFilter.fromAsset(this)
+        webView = buildWebView()
         webView.loadUrl(SpotifyConfig.HOME_URL)
 
         player = SpikePlayer(mainLooper, ::send)
@@ -92,7 +126,7 @@ class PlaybackService : MediaSessionService() {
     private fun onPageMessage(msg: PageMessage) {
         when (msg) {
             is PageMessage.State -> onState(msg)
-            is PageMessage.Auth -> _stats.update { it.copy(loggedIn = msg.loggedIn) }
+            is PageMessage.Auth -> refreshLogin()
             is PageMessage.Log -> appendLog("page: ${msg.msg}")
         }
     }
@@ -142,11 +176,11 @@ class PlaybackService : MediaSessionService() {
         webView.evaluateJavascript(INSPECT_JS) { result -> appendLog("diag: inspect $result") }
     }
 
-    /** Experiment: use the WebView's own (mobile) user-agent instead of the desktop one, then reload. */
-    fun setMobileUa(on: Boolean) {
-        webView.settings.userAgentString = if (on) null else SpotifyConfig.DESKTOP_UA
-        _stats.update { it.copy(mobileUa = on) }
-        appendLog("diag: mobile user-agent ${if (on) "ON" else "OFF"}: ${webView.settings.userAgentString.take(120)}")
+    /** Experiment only: the old desktop disguise. Off by default (mobile web player works, desktop doesn't). */
+    fun setDesktopUa(on: Boolean) {
+        webView.settings.userAgentString = if (on) SpotifyConfig.DESKTOP_UA else null
+        _stats.update { it.copy(desktopUa = on) }
+        appendLog("diag: desktop user-agent ${if (on) "ON" else "OFF"}: ${webView.settings.userAgentString.take(120)}")
         webView.reload()
     }
 
