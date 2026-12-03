@@ -189,7 +189,8 @@ class PlaybackService : MediaSessionService() {
               try {
                 var st = document.createElement('style');
                 st.textContent = 'html,body{opacity:1!important;visibility:visible!important;filter:none!important;' +
-                  'pointer-events:auto!important}';
+                  'pointer-events:auto!important;height:auto!important;min-height:100vh!important;' +
+                  'max-height:none!important;overflow:visible!important}';
                 document.head.appendChild(st);
                 var n = 0;
                 document.querySelectorAll('[inert]').forEach(function (e) { e.removeAttribute('inert'); n++; });
@@ -205,8 +206,31 @@ class PlaybackService : MediaSessionService() {
                 var cs = getComputedStyle(e), r = e.getBoundingClientRect();
                 return 'class=' + String(e.className).slice(0, 120) + ' op=' + cs.opacity + ' vis=' + cs.visibility +
                   ' pe=' + cs.pointerEvents + ' filter=' + cs.filter + ' display=' + cs.display +
+                  ' h=' + cs.height + ' minH=' + cs.minHeight + ' ovf=' + cs.overflowX + '/' + cs.overflowY +
                   ' inert=' + e.hasAttribute('inert') + ' rect=' + [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] +
                   ' style=' + (e.getAttribute('style') || '').slice(0, 120);
+              }
+              function unitProbe() {
+                var out = {};
+                ['vh', 'svh', 'lvh', 'dvh'].forEach(function (u) {
+                  var d = document.createElement('div');
+                  d.style.cssText = 'position:absolute;top:0;left:0;width:1px;visibility:hidden;height:100' + u;
+                  document.documentElement.appendChild(d);
+                  out[u] = Math.round(d.getBoundingClientRect().height);
+                  d.remove();
+                });
+                return out;
+              }
+              function clipChain(t) {
+                var out = [];
+                for (var e = t; e; e = e.parentElement) {
+                  var cs = getComputedStyle(e), r = e.getBoundingClientRect();
+                  if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
+                    out.push(e.tagName + '.' + String(e.className).slice(0, 20) + ' ovf=' + cs.overflowX + '/' + cs.overflowY +
+                      ' h=' + Math.round(r.height));
+                  }
+                }
+                return out;
               }
               function chainPointer(t) {
                 var out = [];
@@ -269,11 +293,13 @@ class PlaybackService : MediaSessionService() {
                   htmlBg: getComputedStyle(document.documentElement).backgroundColor,
                   button: btn ? (btn.innerText || '').slice(0, 20) + ' bg=' + bcs.backgroundColor + ' color=' + bcs.color : null,
                   animations: document.getAnimations ? document.getAnimations().length : null,
+                  units: unitProbe(),
                   root: describe(document.documentElement),
                   body: describe(document.body),
                   inertCount: document.querySelectorAll('[inert]').length,
                   ariaHiddenCount: document.querySelectorAll('[aria-hidden=true]').length,
                   targetPointer: chainPointer(target),
+                  clippedBy: clipChain(target),
                   text: b ? b.innerText.replace(/\s+/g, ' ').slice(0, 120) : null
                 });
               } catch (e) { return 'inspect failed: ' + e; }

@@ -58,11 +58,7 @@ fun SpikeScreen(
                     Text("Software drawing: ${if (stats.softwareRender) "ON" else "OFF"}")
                 }
             }
-            AndroidView(
-                factory = { webView.also(onAttachWeb) },
-                onRelease = onDetachWeb,
-                modifier = Modifier.fillMaxWidth().weight(1f),
-            )
+            WebHost(webView, onAttachWeb, onDetachWeb, Modifier.fillMaxWidth().weight(1f))
         }
         return
     }
@@ -107,11 +103,7 @@ fun SpikeScreen(
         OutlinedButton(onClick = onToggleFullWeb) { Text("Full-screen web player") }
 
         if (showWeb && webView != null) {
-            AndroidView(
-                factory = { webView.also(onAttachWeb) },
-                onRelease = onDetachWeb,
-                modifier = Modifier.fillMaxWidth().weight(1f),
-            )
+            WebHost(webView, onAttachWeb, onDetachWeb, Modifier.fillMaxWidth().weight(1f))
             LazyColumn(Modifier.fillMaxWidth().height(140.dp)) {
                 items(stats.log.asReversed()) { line -> Text(line, fontSize = 10.sp) }
             }
@@ -121,4 +113,33 @@ fun SpikeScreen(
             }
         }
     }
+}
+
+/**
+ * Hosts the service-owned WebView inside a per-composable container. Removing it only from *this*
+ * container on release avoids the race where an old host's release detached the WebView from the new host.
+ */
+@Composable
+private fun WebHost(
+    webView: WebView,
+    onAttach: (WebView) -> Unit,
+    onDetach: (WebView) -> Unit,
+    modifier: Modifier,
+) {
+    AndroidView(
+        factory = { ctx ->
+            android.widget.FrameLayout(ctx).also { container ->
+                (webView.parent as? android.view.ViewGroup)?.removeView(webView)
+                container.addView(webView, android.view.ViewGroup.LayoutParams(-1, -1))
+                onAttach(webView)
+            }
+        },
+        onRelease = { container ->
+            if (webView.parent === container) {
+                container.removeView(webView)
+                onDetach(webView)
+            }
+        },
+        modifier = modifier,
+    )
 }

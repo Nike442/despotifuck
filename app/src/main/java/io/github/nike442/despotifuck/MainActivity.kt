@@ -92,14 +92,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun attachWeb(webView: WebView) {
-        (webView.parent as? ViewGroup)?.removeView(webView)
         service?.webContext?.baseContext = this
-        webView.post {
+        webView.postDelayed({
             service?.appendLog(
                 "diag: web player shown ${webView.width}x${webView.height}, attached=${webView.isAttachedToWindow}, " +
                     "hwAccel=${webView.isHardwareAccelerated}, url=${webView.url}, progress=${webView.progress}"
             )
-        }
+        }, 300)
     }
 
     private fun copyLog(stats: SpikeStats) {
@@ -114,7 +113,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun detachWeb(webView: WebView) {
-        (webView.parent as? ViewGroup)?.removeView(webView)
         service?.webContext?.baseContext = applicationContext
         webView.layout(0, 0, 1280, 800)
     }
@@ -126,7 +124,10 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        service?.webView?.let(::detachWeb)
+        service?.webView?.let { wv ->
+            (wv.parent as? ViewGroup)?.removeView(wv)
+            detachWeb(wv)
+        }
         unbindService(connection)
         super.onDestroy()
     }
