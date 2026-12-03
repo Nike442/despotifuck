@@ -5,7 +5,11 @@ plugins {
 
 android {
     namespace = "io.github.nike442.despotifuck"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2 // GeckoView 161 compiles against Android 37.2
+        }
+    }
 
     defaultConfig {
         ndk { abiFilters += "arm64-v8a" } // GeckoView is pulled in for 64-bit ARM only (Niko's phone)
