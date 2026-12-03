@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
                         onInspect = { svc?.inspectPage() },
                         onToggleMobileUa = { svc?.setMobileUa(!stats.mobileUa) },
                         onToggleSoftware = { svc?.setSoftwareRender(!stats.softwareRender) },
+                        onForceShow = { svc?.forceShow() },
                         fullWeb = fullWeb,
                         onToggleFullWeb = {
                             fullWeb = !fullWeb

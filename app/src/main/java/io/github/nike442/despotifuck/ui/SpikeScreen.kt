@@ -43,6 +43,7 @@ fun SpikeScreen(
     fullWeb: Boolean,
     onToggleFullWeb: () -> Unit,
     onToggleSoftware: () -> Unit,
+    onForceShow: () -> Unit,
 ) {
     if (fullWeb && webView != null) {
         Column(Modifier.fillMaxSize()) {
@@ -51,8 +52,11 @@ fun SpikeScreen(
                 OutlinedButton(onClick = onInspect) { Text("Inspect") }
                 OutlinedButton(onClick = onCopyLog) { Text("Copy log") }
             }
-            OutlinedButton(onClick = onToggleSoftware, modifier = Modifier.padding(horizontal = 8.dp)) {
-                Text("Software drawing: ${if (stats.softwareRender) "ON" else "OFF"}")
+            Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onForceShow) { Text("Force show") }
+                OutlinedButton(onClick = onToggleSoftware) {
+                    Text("Software drawing: ${if (stats.softwareRender) "ON" else "OFF"}")
+                }
             }
             AndroidView(
                 factory = { webView.also(onAttachWeb) },

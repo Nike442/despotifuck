@@ -158,6 +158,11 @@ class PlaybackService : MediaSessionService() {
         webView.invalidate()
     }
 
+    /** Experiment: undo common "hide the page until X" tricks on the current page. */
+    fun forceShow() {
+        webView.evaluateJavascript(FORCE_SHOW_JS) { result -> appendLog("diag: force show $result") }
+    }
+
     fun appendLog(line: String) {
         _stats.update { it.copy(log = (it.log + line).takeLast(MAX_LOG)) }
     }
@@ -179,8 +184,38 @@ class PlaybackService : MediaSessionService() {
         const val ACTION_LOCAL_BIND = "io.github.nike442.despotifuck.LOCAL_BIND"
         private const val MAX_LOG = 200
         const val TEST_URL = "https://example.com/"
+        private val FORCE_SHOW_JS = """
+            (function () {
+              try {
+                var st = document.createElement('style');
+                st.textContent = 'html,body{opacity:1!important;visibility:visible!important;filter:none!important;' +
+                  'pointer-events:auto!important}';
+                document.head.appendChild(st);
+                var n = 0;
+                document.querySelectorAll('[inert]').forEach(function (e) { e.removeAttribute('inert'); n++; });
+                return 'ok, removed inert from ' + n;
+              } catch (e) { return 'failed: ' + e; }
+            })()
+        """.trimIndent()
+
         private val INSPECT_JS = """
             (function () {
+              function describe(e) {
+                if (!e) return null;
+                var cs = getComputedStyle(e), r = e.getBoundingClientRect();
+                return 'class=' + String(e.className).slice(0, 120) + ' op=' + cs.opacity + ' vis=' + cs.visibility +
+                  ' pe=' + cs.pointerEvents + ' filter=' + cs.filter + ' display=' + cs.display +
+                  ' inert=' + e.hasAttribute('inert') + ' rect=' + [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] +
+                  ' style=' + (e.getAttribute('style') || '').slice(0, 120);
+              }
+              function chainPointer(t) {
+                var out = [];
+                for (var e = t; e; e = e.parentElement) {
+                  var cs = getComputedStyle(e);
+                  if (cs.pointerEvents === 'none' || e.hasAttribute('inert')) out.push(e.tagName + '.' + String(e.className).slice(0, 20));
+                }
+                return out;
+              }
               try {
                 var w = window;
                 if (!w.__dsfRaf) {
@@ -234,6 +269,11 @@ class PlaybackService : MediaSessionService() {
                   htmlBg: getComputedStyle(document.documentElement).backgroundColor,
                   button: btn ? (btn.innerText || '').slice(0, 20) + ' bg=' + bcs.backgroundColor + ' color=' + bcs.color : null,
                   animations: document.getAnimations ? document.getAnimations().length : null,
+                  root: describe(document.documentElement),
+                  body: describe(document.body),
+                  inertCount: document.querySelectorAll('[inert]').length,
+                  ariaHiddenCount: document.querySelectorAll('[aria-hidden=true]').length,
+                  targetPointer: chainPointer(target),
                   text: b ? b.innerText.replace(/\s+/g, ' ').slice(0, 120) : null
                 });
               } catch (e) { return 'inspect failed: ' + e; }
