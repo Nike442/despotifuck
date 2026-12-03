@@ -27,7 +27,16 @@ export function makePage({ hostname = "open.spotify.com" } = {}) {
     play() { this.paused = false; return Promise.resolve(); }
   }
 
+  const listeners = {};
+  class FakeWebSocket {
+    constructor(url) { this.url = url; this.handlers = {}; FakeWebSocket.last = this; }
+    addEventListener(type, fn) { (this.handlers[type] = this.handlers[type] || []).push(fn); }
+    fire(type, ev) { (this.handlers[type] || []).forEach((fn) => fn(ev || {})); }
+  }
   const window = {
+    addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); },
+    WebSocket: FakeWebSocket,
+    console: { warn: () => {} },
     navigator: { mediaSession },
     document: {
       querySelector: (sel) => elements[sel] || null,
@@ -41,6 +50,7 @@ export function makePage({ hostname = "open.spotify.com" } = {}) {
 
   return {
     window,
+    fire(type, ev) { (listeners[type] || []).forEach((fn) => fn(ev)); },
     mediaSession,
     addElement(sel) {
       const el = { clicked: 0, click() { this.clicked++; } };

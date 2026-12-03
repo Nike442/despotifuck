@@ -161,6 +161,68 @@
       };
     }
 
+    // Silent failures: promise rejections nobody handled, console warnings, websocket drops.
+    function errText(e) {
+      if (!e) return String(e);
+      return ((e.name ? e.name + " " : "") + (e.message || String(e))).slice(0, 200);
+    }
+    function hostPath(url) {
+      try {
+        const u = String(url).split("?")[0].replace(/^[a-z]+:\/\//, "");
+        return u.slice(0, 90);
+      } catch (e) {
+        return "?";
+      }
+    }
+    if (typeof win.addEventListener === "function") {
+      win.addEventListener("unhandledrejection", function (ev) {
+        log("diag: unhandled rejection: " + errText(ev && ev.reason));
+      });
+    }
+    let warnCount = 0;
+    if (win.console && typeof win.console.warn === "function") {
+      const nativeWarn = win.console.warn;
+      win.console.warn = function () {
+        if (warnCount < 60) {
+          warnCount++;
+          try {
+            log("diag: warn: " + Array.prototype.map.call(arguments, function (a) {
+              return a && a.message ? errText(a) : String(a);
+            }).join(" ").slice(0, 200));
+          } catch (e) {}
+        }
+        return nativeWarn.apply(this, arguments);
+      };
+    }
+    if (typeof win.WebSocket === "function") {
+      const NativeWS = win.WebSocket;
+      const Wrapped = function (url, protocols) {
+        const ws = protocols === undefined ? new NativeWS(url) : new NativeWS(url, protocols);
+        const where = hostPath(url);
+        log("diag: websocket open " + where);
+        try {
+          ws.addEventListener("close", function (ev) {
+            log("diag: websocket closed " + where + " code=" + (ev && ev.code) + " " + ((ev && ev.reason) || ""));
+          });
+          ws.addEventListener("error", function () { log("diag: websocket error " + where); });
+        } catch (e) {}
+        return ws;
+      };
+      Wrapped.prototype = NativeWS.prototype;
+      ["CONNECTING", "OPEN", "CLOSING", "CLOSED"].forEach(function (k) { Wrapped[k] = NativeWS[k]; });
+      win.WebSocket = Wrapped;
+    }
+    if (typeof win.fetch === "function") {
+      const nativeFetch = win.fetch.bind(win);
+      win.fetch = function (input, init) {
+        const target = hostPath(input && input.url ? input.url : input);
+        return nativeFetch(input, init).catch(function (err) {
+          log("diag: fetch failed " + target + " :: " + errText(err));
+          throw err;
+        });
+      };
+    }
+
     // Report which DRM configuration the page asks for and whether the device accepts it.
     const nav = win.navigator;
     if (nav && typeof nav.requestMediaKeySystemAccess === "function") {

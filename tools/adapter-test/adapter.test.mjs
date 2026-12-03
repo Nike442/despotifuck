@@ -92,3 +92,25 @@ test("logsPlayRejection", async () => {
   await assert.rejects(el.play());
   assert.ok(posted.some((m) => m.type === "log" && m.msg.includes("play() rejected: NotAllowedError")));
 });
+
+test("logsUnhandledRejections", () => {
+  const { page, posted } = setup();
+  page.fire("unhandledrejection", { reason: Object.assign(new Error("device not registered"), { name: "PlaybackError" }) });
+  assert.ok(posted.some((m) => m.type === "log" && m.msg.includes("unhandled rejection: PlaybackError device not registered")));
+});
+
+test("logsWebSocketLifecycle", () => {
+  const { page, posted } = setup();
+  const ws = new page.window.WebSocket("wss://gue1-dealer.spotify.com/?access_token=SECRET");
+  ws.fire("close", { code: 1006, reason: "" });
+  const msgs = posted.filter((m) => m.type === "log").map((m) => m.msg);
+  assert.ok(msgs.some((m) => m.includes("websocket open gue1-dealer.spotify.com/")), msgs.join("\n"));
+  assert.ok(msgs.some((m) => m.includes("websocket closed gue1-dealer.spotify.com/ code=1006")), msgs.join("\n"));
+  assert.ok(!msgs.some((m) => m.includes("SECRET")), "token must not be logged");
+});
+
+test("logsConsoleWarnings", () => {
+  const { page, posted } = setup();
+  page.window.console.warn("Unable to transfer playback");
+  assert.ok(posted.some((m) => m.type === "log" && m.msg.includes("warn: Unable to transfer playback")));
+});
