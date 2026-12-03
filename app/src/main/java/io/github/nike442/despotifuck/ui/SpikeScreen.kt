@@ -40,7 +40,24 @@ fun SpikeScreen(
     onCopyLog: () -> Unit,
     onInspect: () -> Unit,
     onToggleMobileUa: () -> Unit,
+    fullWeb: Boolean,
+    onToggleFullWeb: () -> Unit,
 ) {
+    if (fullWeb && webView != null) {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onToggleFullWeb) { Text("Exit full screen") }
+                OutlinedButton(onClick = onInspect) { Text("Inspect") }
+                OutlinedButton(onClick = onCopyLog) { Text("Copy log") }
+            }
+            AndroidView(
+                factory = { webView.also(onAttachWeb) },
+                onRelease = onDetachWeb,
+                modifier = Modifier.fillMaxWidth().weight(1f),
+            )
+        }
+        return
+    }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(AppInfo.LABEL + " — spike", fontSize = 22.sp, fontWeight = FontWeight.Bold)
 
@@ -79,6 +96,7 @@ fun SpikeScreen(
             OutlinedButton(onClick = onInspect) { Text("Inspect page") }
             OutlinedButton(onClick = onToggleMobileUa) { Text("Mobile login: ${if (stats.mobileUa) "ON" else "OFF"}") }
         }
+        OutlinedButton(onClick = onToggleFullWeb) { Text("Full-screen web player") }
 
         if (showWeb && webView != null) {
             AndroidView(

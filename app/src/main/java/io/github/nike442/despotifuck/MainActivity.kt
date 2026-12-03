@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
 
     private var service by mutableStateOf<PlaybackService?>(null)
     private var showWeb by mutableStateOf(false)
+    private var fullWeb by mutableStateOf(false)
     private val noStats = MutableStateFlow(SpikeStats())
 
     private val connection = object : ServiceConnection {
@@ -77,6 +78,11 @@ class MainActivity : ComponentActivity() {
                         onCopyLog = { copyLog(stats) },
                         onInspect = { svc?.inspectPage() },
                         onToggleMobileUa = { svc?.setMobileUa(!stats.mobileUa) },
+                        fullWeb = fullWeb,
+                        onToggleFullWeb = {
+                            fullWeb = !fullWeb
+                            svc?.appendLog("diag: full-screen web player ${if (fullWeb) "ON" else "OFF"}")
+                        },
                     )
                 }
             }

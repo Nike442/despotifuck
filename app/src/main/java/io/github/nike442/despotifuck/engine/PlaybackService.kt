@@ -173,23 +173,47 @@ class PlaybackService : MediaSessionService() {
         private val INSPECT_JS = """
             (function () {
               try {
+                var w = window;
+                if (!w.__dsfRaf) {
+                  w.__dsfRaf = { n: 0, t: Date.now() };
+                  (function f() { w.__dsfRaf.n++; requestAnimationFrame(f); })();
+                }
                 var b = document.body;
                 var vis = 0;
                 if (b) b.querySelectorAll('input,button,a,form').forEach(function (e) {
                   var r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0) vis++;
                 });
+                var target = document.querySelector('h1') || document.querySelector('input');
+                var chain = [];
+                for (var e = target; e && e !== document.documentElement; e = e.parentElement) {
+                  var cs = getComputedStyle(e);
+                  if (parseFloat(cs.opacity) < 1 || cs.visibility !== 'visible' || cs.display === 'none' ||
+                      cs.transform !== 'none' || cs.animationName !== 'none' || cs.clipPath !== 'none') {
+                    chain.push(e.tagName + '.' + String(e.className).slice(0, 20) + ' op=' + cs.opacity +
+                      ' vis=' + cs.visibility + ' tf=' + cs.transform.slice(0, 30) + ' anim=' + cs.animationName +
+                      ' ' + cs.animationPlayState);
+                  }
+                }
+                var tr = target ? target.getBoundingClientRect() : null;
+                var mid = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
                 return JSON.stringify({
                   url: location.host + location.pathname,
                   ready: document.readyState,
+                  visibility: document.visibilityState,
+                  focus: document.hasFocus(),
+                  rafFrames: w.__dsfRaf.n, rafMs: Date.now() - w.__dsfRaf.t,
+                  fonts: document.fonts ? document.fonts.status : null,
                   vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio,
+                  scrollY: scrollY, docH: document.documentElement.scrollHeight,
                   bodyChildren: b ? b.children.length : -1,
                   elements: document.getElementsByTagName('*').length,
-                  scripts: document.scripts.length,
-                  iframes: document.getElementsByTagName('iframe').length,
                   inputs: document.getElementsByTagName('input').length,
                   visibleControls: vis,
-                  text: b ? b.innerText.replace(/\s+/g, ' ').slice(0, 200) : null,
-                  rootHtml: b ? b.innerHTML.slice(0, 300) : null
+                  target: target ? target.tagName + ' ' + (target.innerText || target.placeholder || '').slice(0, 30) : null,
+                  targetRect: tr ? [Math.round(tr.left), Math.round(tr.top), Math.round(tr.width), Math.round(tr.height)] : null,
+                  hiddenBy: chain,
+                  atCenter: mid ? mid.tagName + '.' + String(mid.className).slice(0, 30) : null,
+                  text: b ? b.innerText.replace(/\s+/g, ' ').slice(0, 120) : null
                 });
               } catch (e) { return 'inspect failed: ' + e; }
             })()
