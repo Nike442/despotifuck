@@ -33,6 +33,14 @@ class PageMessageTest {
     }
 
     @Test
+    fun parse_blocked() {
+        assertEquals(
+            PageMessage.Blocked("https://ads.example/x"),
+            PageMessageParser.parse("""{"v":1,"type":"blocked","url":"https://ads.example/x"}"""),
+        )
+    }
+
+    @Test
     fun parse_malformedJson_returnsNull() {
         assertNull(PageMessageParser.parse("{"))
     }
