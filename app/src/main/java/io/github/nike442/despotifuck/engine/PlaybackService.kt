@@ -51,6 +51,26 @@ class PlaybackService : MediaSessionService() {
     private val throttle = CommandThrottle(minGapMs = 500)
     private lateinit var liveChip: LiveChip
     private val seenControllers = mutableSetOf<String>()
+    private var lastMedia = MediaState()
+    private var lastMediaAt = 0L
+    private val chipTicker = object : Runnable {
+        override fun run() {
+            refreshChip()
+            android.os.Handler(mainLooper).postDelayed(this, CHIP_TICK_MS)
+        }
+    }
+
+    /** Position moves on its own between Gecko's updates, so estimate it for the chip's progress ring. */
+    private fun refreshChip() {
+        val m = lastMedia
+        val elapsed = if (m.playing) android.os.SystemClock.elapsedRealtime() - lastMediaAt else 0
+        val progress = if (m.durationMs > 0) {
+            (((m.positionMs + elapsed).coerceAtMost(m.durationMs)) * LiveChip.PROGRESS_MAX / m.durationMs).toInt()
+        } else {
+            null
+        }
+        liveChip.update(if (inAd) "Ad (muted)" else m.title, m.artist, m.playing, progress)
+    }
     private var notificationUpdates = 0
 
     override fun onCreate() {
@@ -68,6 +88,29 @@ class PlaybackService : MediaSessionService() {
                 return super.onConnect(session, controller)
             }
 
+            @Deprecated("diagnostics only")
+            override fun onPlayerCommandRequest(
+                session: MediaSession,
+                controller: MediaSession.ControllerInfo,
+                playerCommand: Int,
+            ): Int {
+                if (controller.packageName != packageName) {
+                    appendLog("diag: ${controller.packageName} requested player command $playerCommand")
+                }
+                @Suppress("DEPRECATION")
+                return super.onPlayerCommandRequest(session, controller, playerCommand)
+            }
+
+            override fun onCustomCommand(
+                session: MediaSession,
+                controller: MediaSession.ControllerInfo,
+                customCommand: androidx.media3.session.SessionCommand,
+                args: android.os.Bundle,
+            ): com.google.common.util.concurrent.ListenableFuture<androidx.media3.session.SessionResult> {
+                appendLog("diag: custom command '${customCommand.customAction}' from ${controller.packageName}")
+                return super.onCustomCommand(session, controller, customCommand, args)
+            }
+
             override fun onMediaButtonEvent(
                 session: MediaSession,
                 controllerInfo: MediaSession.ControllerInfo,
@@ -81,7 +124,7 @@ class PlaybackService : MediaSessionService() {
         }).build()
         liveChip = LiveChip(this)
         appendLog("diag: status-bar chip allowed=${liveChip.canPromote()}")
-        logProcessesLater()
+        android.os.Handler(mainLooper).postDelayed(chipTicker, CHIP_TICK_MS)
         addSession(session)
         engine = GeckoEngine(
             context = this,
@@ -152,20 +195,11 @@ class PlaybackService : MediaSessionService() {
             }
         }
         _stats.update { it.copy(title = m.title, artist = m.artist, playing = m.playing) }
-        liveChip.update(if (isAd) "Ad (muted)" else m.title, m.artist, m.playing)
+        lastMedia = m
+        lastMediaAt = android.os.SystemClock.elapsedRealtime()
+        refreshChip()
         if (m.playing && !wakeLock.isHeld) wakeLock.acquire(WAKE_LOCK_MAX_MS)
         if (!m.playing && wakeLock.isHeld) wakeLock.release()
-    }
-
-    /** Which processes the app runs as, and under which user id: tells whether Gecko's sound counts as "us". */
-    private fun logProcessesLater() {
-        android.os.Handler(mainLooper).postDelayed({
-            val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
-            val mine = android.os.Process.myUid()
-            am.runningAppProcesses.orEmpty().forEach { p ->
-                appendLog("diag: process ${p.processName.substringAfterLast(':')} uid=${p.uid}${if (p.uid == mine) " (app)" else " (OTHER uid)"}")
-            }
-        }, 15_000)
     }
 
     fun appendLog(line: String) {
@@ -204,6 +238,7 @@ class PlaybackService : MediaSessionService() {
         const val ACTION_LOCAL_BIND = "io.github.nike442.despotifuck.LOCAL_BIND"
         private const val MAX_LOG = 300
         private const val AD_TRACE_SECONDS = 20
+        private const val CHIP_TICK_MS = 5_000L
         private const val WAKE_LOCK_MAX_MS = 4L * 60 * 60 * 1000
     }
 }

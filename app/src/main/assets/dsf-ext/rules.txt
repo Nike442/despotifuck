@@ -12,9 +12,8 @@ path:spclient.wg.spotify.com|/ads/
 path:spclient.wg.spotify.com|/ad-logic/
 path:spclient.wg.spotify.com|/desktop-update/
 
-# Spotify audio ads: the ad's MP3 is fetched from here (seen in the ad trace, v0.1.4). Music audio uses
-# other hosts (audio-*.spotify.com, *.akamaized.net, audio*-fa.scdn.co), which must never be listed.
-host:adstudio-assets.scdn.co
+# Do NOT block adstudio-assets.scdn.co (the ad MP3): the desktop player then hangs on the ad with
+# "Spotify can't play this right now" (v0.1.5). The app mutes + skips ads instead.
 
 # Ad trackers that uBlock let through during an ad (v0.1.4 trace)
 host:amazon-adsystem.com

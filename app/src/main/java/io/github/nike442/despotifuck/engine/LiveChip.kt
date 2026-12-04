@@ -35,14 +35,18 @@ class LiveChip(private val context: Context) {
     /** null on Android < 16; otherwise whether the system currently allows our chip. */
     fun canPromote(): Boolean? = if (Build.VERSION.SDK_INT >= 36) nm.canPostPromotedNotifications() else null
 
-    fun update(title: String, artist: String, playing: Boolean) {
+    /**
+     * Shows/refreshes the chip. [progress] is 0..1000 of the current track (null = unknown).
+     * Same track + same progress bucket = no re-post, so calling this often is cheap.
+     */
+    fun update(title: String, artist: String, playing: Boolean, progress: Int?) {
         if (Build.VERSION.SDK_INT < 36) return
         if (!playing || title.isEmpty()) {
             if (shown != null) nm.cancel(ID)
             shown = null
             return
         }
-        val key = "$title|$artist"
+        val key = "$title|$artist|${progress?.div(20)}"
         if (key == shown) return
         shown = key
         val open = PendingIntent.getActivity(
@@ -60,6 +64,13 @@ class LiveChip(private val context: Context) {
             .setOnlyAlertOnce(true)
             .setRequestPromotedOngoing(true)
             .setContentIntent(open)
+            .setStyle(
+                // Progress style is what One UI turns into the full pill (name + progress ring) next to the clock.
+                Notification.ProgressStyle()
+                    .addProgressSegment(Notification.ProgressStyle.Segment(PROGRESS_MAX))
+                    .setProgress(progress ?: 0)
+                    .setProgressIndeterminate(progress == null)
+            )
             .build()
         nm.notify(ID, notification)
     }
@@ -72,5 +83,6 @@ class LiveChip(private val context: Context) {
     companion object {
         private const val CHANNEL = "now_playing_chip"
         private const val ID = 4242
+        const val PROGRESS_MAX = 1000
     }
 }

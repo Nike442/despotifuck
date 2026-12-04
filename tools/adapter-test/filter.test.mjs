@@ -38,9 +38,15 @@ test("shippedRulesNeverBlockCoreSpotifyOrAudio", () => {
 test("shippedRulesBlockSpotifyAdAudioAndAdTrackers", () => {
   const shipped = create(readFileSync(new URL("../../app/src/main/assets/dsf-ext/rules.txt", import.meta.url), "utf8").split("\n"));
   for (const u of [
-    "https://adstudio-assets.scdn.co/mp3/c5b31207ddddbc02876d67d185ab921f4876603f.mp3",
     "https://aax-events-cell02-cf.us-east.3px.axp.amazon-adsystem.com/e/x",
     "https://s.amazon-adsystem.com/adapt",
     "https://tag.researchnow.com/t/beacon",
   ]) assert.equal(shipped.shouldBlock(u), true, u);
+});
+
+test("adAudioIsNotBlockedBecauseThePlayerStallsOnIt", () => {
+  // v0.1.5: blocking the ad MP3 made the desktop player hang ("Spotify can't play this right now").
+  // Ads are muted + skipped by the app instead.
+  const shipped = create(readFileSync(new URL("../../app/src/main/assets/dsf-ext/rules.txt", import.meta.url), "utf8").split("\n"));
+  assert.equal(shipped.shouldBlock("https://adstudio-assets.scdn.co/mp3/a56ea773511e0cda20926349887409977d545bd7.mp3"), false);
 });
