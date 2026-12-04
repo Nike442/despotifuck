@@ -84,7 +84,19 @@ class PlaybackService : MediaSessionService() {
         appendLog("diag: notifications enabled=${androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()}")
         session = MediaSession.Builder(this, player).setCallback(object : MediaSession.Callback {
             override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-                if (seenControllers.add(controller.packageName)) appendLog("diag: controller connected: ${controller.packageName}")
+                val legacy = controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION
+                if (seenControllers.add(controller.packageName)) {
+                    appendLog(
+                        "diag: controller connected: ${controller.packageName} " +
+                            "(version=${controller.controllerVersion}, legacy=$legacy, trusted=${controller.isTrusted})"
+                    )
+                }
+                // Experiment (v0.1.7): the Galaxy Watch reads our song over Media3 but its presses never arrive.
+                // Refuse its Media3 connection so it falls back to the standard Android media session, like the lock screen.
+                if (controller.packageName == WATCH_PLUGIN && !legacy) {
+                    appendLog("diag: refusing Media3 link for the watch so it uses the standard media session")
+                    return MediaSession.ConnectionResult.reject()
+                }
                 return super.onConnect(session, controller)
             }
 
@@ -122,7 +134,7 @@ class PlaybackService : MediaSessionService() {
                 return super.onMediaButtonEvent(session, controllerInfo, intent)
             }
         }).build()
-        liveChip = LiveChip(this)
+        liveChip = LiveChip(this, ::appendLog)
         appendLog("diag: status-bar chip allowed=${liveChip.canPromote()}")
         android.os.Handler(mainLooper).postDelayed(chipTicker, CHIP_TICK_MS)
         addSession(session)
@@ -239,6 +251,7 @@ class PlaybackService : MediaSessionService() {
         private const val MAX_LOG = 300
         private const val AD_TRACE_SECONDS = 20
         private const val CHIP_TICK_MS = 5_000L
+        private const val WATCH_PLUGIN = "com.samsung.wearable.watch7plugin"
         private const val WAKE_LOCK_MAX_MS = 4L * 60 * 60 * 1000
     }
 }

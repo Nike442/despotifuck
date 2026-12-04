@@ -15,7 +15,8 @@ import io.github.nike442.despotifuck.R
  * next to the clock and in the Now Bar. The media card itself (MediaStyle) can't be promoted, so this is
  * a second, silent notification that only exists while music plays.
  */
-class LiveChip(private val context: Context) {
+class LiveChip(private val context: Context, private val onLog: (String) -> Unit = {}) {
+    private var reported = false
     private val nm = context.getSystemService(NotificationManager::class.java)
     private var shown: String? = null
 
@@ -73,6 +74,15 @@ class LiveChip(private val context: Context) {
             )
             .build()
         nm.notify(ID, notification)
+        if (!reported) {
+            reported = true
+            val posted = nm.activeNotifications.firstOrNull { it.id == ID }?.notification
+            onLog(
+                "diag: chip promotable=${notification.hasPromotableCharacteristics()} " +
+                    "promoted=${posted?.let { it.flags and Notification.FLAG_PROMOTED_ONGOING != 0 }} " +
+                    "canPost=${nm.canPostPromotedNotifications()}"
+            )
+        }
     }
 
     fun clear() {
