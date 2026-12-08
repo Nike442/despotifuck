@@ -24,7 +24,26 @@
     },
     ops: {
       me: { op: "profileAttributes", variables: {} },
+      playlists: {
+        op: "libraryV3",
+        variables: {
+          filters: ["Playlists"], order: null, textFilter: "",
+          features: ["LIKED_SONGS", "YOUR_EPISODES_V2", "PRERELEASES", "PRERELEASES_V2", "CLIPS", "EVENTS"],
+          limit: "$limit", offset: "$offset", flatten: true, expandedFolders: [], folderUri: null,
+          includeFoldersWhenFlattening: false,
+        },
+      },
+      playlist: {
+        op: "fetchPlaylist",
+        variables: {
+          uri: "$uri", offset: "$offset", limit: "$limit",
+          enableWatchFeedEntrypoint: true, includeEpisodeContentRatingsV2: true,
+        },
+      },
+      liked: { op: "fetchLibraryTracks", variables: { offset: "$offset", limit: "$limit" } },
     },
+    /** What the web player plays Liked Songs as: one fixed id for every account (bundle's likedSongsUri). */
+    likedSongsUri: "spotify:playlist:37i9dQZF1F5p3rmiWPIYgZ",
     /** Where the page's own player device id shows up (first group), on a *spclient* host. */
     deviceIdFrom: [
       "/track-playback/v1/devices/([^/]+)",

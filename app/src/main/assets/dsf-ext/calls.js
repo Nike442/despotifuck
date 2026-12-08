@@ -83,9 +83,26 @@
       }
     }
 
+    async function op(name, args, read) {
+      const spec = config.ops[name];
+      const raw = await query(spec.op, fill(spec.variables, args));
+      return shaped(read, raw);
+    }
+
     const fns = {
-      me: async function () {
-        return shaped(normalize.me, await query(config.ops.me.op, fill(config.ops.me.variables, {})));
+      me: function () {
+        return op("me", {}, normalize.me);
+      },
+      "library.playlists": function (args) {
+        return op("playlists", { offset: args.offset, limit: args.limit }, normalize.playlists);
+      },
+      "playlist.tracks": function (args) {
+        return op("playlist", { uri: args.uri, offset: args.offset, limit: args.limit }, normalize.playlist);
+      },
+      "liked.tracks": function (args) {
+        return op("liked", { offset: args.offset, limit: args.limit }, function (raw) {
+          return normalize.liked(raw, config.likedSongsUri);
+        });
       },
     };
 

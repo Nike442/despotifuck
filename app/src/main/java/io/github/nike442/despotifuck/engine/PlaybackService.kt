@@ -7,8 +7,8 @@ import android.os.Binder
 import android.os.IBinder
 import android.os.PowerManager
 import io.github.nike442.despotifuck.spotify.CallResult
-import io.github.nike442.despotifuck.spotify.Models
 import io.github.nike442.despotifuck.spotify.SpotifyCalls
+import io.github.nike442.despotifuck.spotify.SpotifyLibrary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -49,6 +49,10 @@ class PlaybackService : Service() {
 
     /** Spotify API calls through the built-in extension, using the web player's own session. */
     lateinit var calls: SpotifyCalls
+        private set
+
+    /** The user's library (playlists, playlist songs, Liked Songs), for the app's screens. */
+    lateinit var library: SpotifyLibrary
         private set
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -106,6 +110,7 @@ class PlaybackService : Service() {
             onSessionReplaced = { _stats.update { it.copy(playerRestarts = it.playerRestarts + 1) } },
         )
         calls = SpotifyCalls(send = engine::postToExtension)
+        library = SpotifyLibrary(calls)
     }
 
     /** Commands from the app UI and the system media controls (see PlayerCommand). */
@@ -220,16 +225,28 @@ class PlaybackService : Service() {
         }
     }
 
-    /** Read-only checks of the Spotify bridge; logs results only, never names or titles. */
+    /** Read-only checks of the Spotify bridge; logs counts and timings only, never names or titles. */
     private suspend fun selfTest() {
-        val started = android.os.SystemClock.elapsedRealtime()
-        fun ms() = android.os.SystemClock.elapsedRealtime() - started
-        when (val r = calls.call("me", org.json.JSONObject())) {
-            is CallResult.Ok -> appendLog(
-                runCatching { Models.me(r.value) }
-                    .fold({ "selftest: me ok ${ms()}ms" }, { "selftest: me failed unreadable-answer" })
-            )
-            is CallResult.Failed -> appendLog("selftest: me failed ${r.error}")
+        suspend fun <T> check(fn: String, block: suspend () -> CallResult<T>, describe: (T) -> String): T? {
+            val started = android.os.SystemClock.elapsedRealtime()
+            val r = block()
+            val ms = android.os.SystemClock.elapsedRealtime() - started
+            return when (r) {
+                is CallResult.Ok -> r.value.also {
+                    appendLog(listOf("selftest: $fn ok", describe(it), "${ms}ms").filter(String::isNotEmpty).joinToString(" "))
+                }
+                is CallResult.Failed -> null.also { appendLog("selftest: $fn failed ${r.error}") }
+            }
+        }
+        check("me", { library.me() }) { "" } ?: return
+        val playlists = check("library.playlists", { library.playlists() }) { "items=${it.size}" }
+        playlists?.firstOrNull()?.let { first ->
+            check("playlist.tracks", { library.playlistTracks(first.uri, offset = 0, limit = 5) }) {
+                "items=${it.page.items.size} total=${it.page.total}"
+            }
+        }
+        check("liked.tracks", { library.likedTracks(offset = 0, limit = 5) }) {
+            "items=${it.page.items.size} total=${it.page.total}"
         }
     }
 
