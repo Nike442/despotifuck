@@ -22,15 +22,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.media3.common.util.UnstableApi
 import io.github.nike442.despotifuck.engine.PlaybackService
-import io.github.nike442.despotifuck.engine.SpikePlayer
+import io.github.nike442.despotifuck.engine.PlayerCommand
 import io.github.nike442.despotifuck.engine.SpikeStats
 import io.github.nike442.despotifuck.ui.SpikeActions
 import io.github.nike442.despotifuck.ui.SpikeScreen
 import kotlinx.coroutines.flow.MutableStateFlow
 
-@UnstableApi
 class MainActivity : ComponentActivity() {
 
     private var service by mutableStateOf<PlaybackService?>(null)
@@ -76,9 +74,9 @@ class MainActivity : ComponentActivity() {
                                 fullWeb = !fullWeb
                                 svc?.appendLog("diag: full screen ${if (fullWeb) "ON" else "OFF"}")
                             },
-                            onPrev = { svc?.send(SpikePlayer.CMD_PREV) },
-                            onPlayPause = { svc?.send(if (stats.playing) SpikePlayer.CMD_PAUSE else SpikePlayer.CMD_PLAY) },
-                            onNext = { svc?.send(SpikePlayer.CMD_NEXT) },
+                            onPrev = { svc?.send(PlayerCommand.PREV) },
+                            onPlayPause = { svc?.send(if (stats.playing) PlayerCommand.PAUSE else PlayerCommand.PLAY) },
+                            onNext = { svc?.send(PlayerCommand.NEXT) },
                             onBattery = ::requestUnrestrictedBattery,
                             onReload = { svc?.engine?.reload() },
                             onTestPage = { svc?.engine?.loadTestPage() },

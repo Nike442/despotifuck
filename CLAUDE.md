@@ -47,8 +47,10 @@ Tests: Kotlin unit tests run in CI (`:app:testDebugUnitTest`); JS tests run loca
 - `docs/spotify-adapter-notes.md`: everything learned about Spotify's web player, with dates. Read this first.
 - `docs/spike/M0-checklist.md`: the spike's on-phone checklist.
 - `app/src/main/java/.../engine/`: `GeckoEngine` (runtime, session, media session bridge, crash rebuild, uBlock install),
-  `PlaybackService` (Media3 session, ad mute, skip throttle, chip), `LiveChip` (Android 16 Live Update),
-  `SpikePlayer` (Media3 player facade), `PageMessage`/`AdDetector`/`CommandThrottle` (pure, unit-tested).
+  `PlaybackService` (plain service: ad mute, skip throttle, chip), `SystemMediaSession` (Android's own
+  `android.media.session.MediaSession` + hand-built MediaStyle card; Media3 was dropped 2026-12-08 for the watch),
+  `LiveChip` (Android 16 Live Update), `SystemMediaState`/`PlayerCommand`/`PageMessage`/`AdDetector`/`CommandThrottle`
+  (pure, unit-tested).
 - `app/src/main/assets/dsf-ext/`: built-in extension: `rules.txt` (extra blocks; **never** block
   `adstudio-assets.scdn.co`, as the player hangs), `background.js` (blocking, `sp_dc` login check, `trace` during ads).
 

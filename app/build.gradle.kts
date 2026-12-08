@@ -59,8 +59,6 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.media3.session)
-    implementation(libs.androidx.media3.common)
     implementation(libs.geckoview)
     implementation(libs.kotlinx.coroutines.android)
 

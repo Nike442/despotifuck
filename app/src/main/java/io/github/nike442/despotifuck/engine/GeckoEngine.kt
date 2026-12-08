@@ -11,7 +11,6 @@ import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.MediaSession
 import org.mozilla.geckoview.WebExtension
 import org.mozilla.geckoview.WebExtensionController
-import java.io.ByteArrayOutputStream
 
 /** What the page's media session currently reports (Gecko bridges navigator.mediaSession for us). */
 data class MediaState(
@@ -32,7 +31,7 @@ class GeckoEngine(
     private val onLog: (String) -> Unit,
     private val onMessage: (PageMessage) -> Unit,
     private val onMedia: (MediaState) -> Unit,
-    private val onArtwork: (ByteArray?) -> Unit,
+    private val onArtwork: (Bitmap?) -> Unit,
     private val onSessionReplaced: () -> Unit,
 ) {
     private val runtime: GeckoRuntime = runtimeFor(context)
@@ -160,7 +159,7 @@ class GeckoEngine(
                 if (art == null) {
                     onArtwork(null)
                 } else {
-                    art.getBitmap(ARTWORK_PX).accept({ bmp -> onArtwork(bmp?.let(::png)) }, { onArtwork(null) })
+                    art.getBitmap(ARTWORK_PX).accept({ bmp -> onArtwork(bmp) }, { onArtwork(null) })
                 }
             }
 
@@ -286,11 +285,5 @@ class GeckoEngine(
                 context.applicationContext,
                 GeckoRuntimeSettings.Builder().consoleOutput(true).build(),
             ).also { sharedRuntime = it }
-
-        private fun png(bmp: Bitmap): ByteArray =
-            ByteArrayOutputStream().use { out ->
-                bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
-                out.toByteArray()
-            }
     }
 }

@@ -46,7 +46,7 @@ class SystemMediaStateTest {
         )
         for (m in listOf(media(), media(playing = false), media(title = ""))) {
             val actions = SystemMediaState.playback(m).actions
-            needed.forEach { assertTrue("action $it missing for $m", actions and it != 0L) }
+            needed.forEach { assertTrue("action $it missing for $m", (actions and it) != 0L) }
         }
     }
 

@@ -10,37 +10,37 @@ class CommandThrottleTest {
 
     @Test
     fun firstSkipIsAllowed() {
-        assertTrue(throttle.allow(SpikePlayer.CMD_NEXT))
+        assertTrue(throttle.allow(PlayerCommand.NEXT))
     }
 
     @Test
     fun rapidSecondSkipIsDropped() {
-        throttle.allow(SpikePlayer.CMD_NEXT)
+        throttle.allow(PlayerCommand.NEXT)
         clock = 200
-        assertFalse(throttle.allow(SpikePlayer.CMD_NEXT))
+        assertFalse(throttle.allow(PlayerCommand.NEXT))
     }
 
     @Test
     fun skipAfterTheGapIsAllowed() {
-        throttle.allow(SpikePlayer.CMD_NEXT)
+        throttle.allow(PlayerCommand.NEXT)
         clock = 200
-        throttle.allow(SpikePlayer.CMD_NEXT) // dropped, does not restart the window
+        throttle.allow(PlayerCommand.NEXT) // dropped, does not restart the window
         clock = 500
-        assertTrue(throttle.allow(SpikePlayer.CMD_NEXT))
+        assertTrue(throttle.allow(PlayerCommand.NEXT))
     }
 
     @Test
     fun nextAndPreviousShareTheWindow() {
-        throttle.allow(SpikePlayer.CMD_NEXT)
+        throttle.allow(PlayerCommand.NEXT)
         clock = 100
-        assertFalse(throttle.allow(SpikePlayer.CMD_PREV))
+        assertFalse(throttle.allow(PlayerCommand.PREV))
     }
 
     @Test
     fun playAndPauseAreNeverThrottled() {
-        throttle.allow(SpikePlayer.CMD_NEXT)
-        assertTrue(throttle.allow(SpikePlayer.CMD_PAUSE))
-        assertTrue(throttle.allow(SpikePlayer.CMD_PLAY))
-        assertTrue(throttle.allow(SpikePlayer.CMD_PAUSE))
+        throttle.allow(PlayerCommand.NEXT)
+        assertTrue(throttle.allow(PlayerCommand.PAUSE))
+        assertTrue(throttle.allow(PlayerCommand.PLAY))
+        assertTrue(throttle.allow(PlayerCommand.PAUSE))
     }
 }

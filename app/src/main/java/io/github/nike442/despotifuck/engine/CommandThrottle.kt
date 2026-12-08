@@ -8,7 +8,7 @@ class CommandThrottle(private val minGapMs: Long, private val now: () -> Long = 
     private var lastSkipAt: Long? = null
 
     fun allow(command: String): Boolean {
-        if (command != SpikePlayer.CMD_NEXT && command != SpikePlayer.CMD_PREV) return true
+        if (command != PlayerCommand.NEXT && command != PlayerCommand.PREV) return true
         val t = now()
         val last = lastSkipAt
         if (last != null && t - last < minGapMs) return false
