@@ -41,7 +41,6 @@ import io.github.nike442.despotifuck.ui.nav.Nav
 import io.github.nike442.despotifuck.ui.nav.Route
 import io.github.nike442.despotifuck.ui.nav.Tab
 import io.github.nike442.despotifuck.ui.theme.DsfColors
-import io.github.nike442.despotifuck.ui.theme.DsfText
 import io.github.nike442.despotifuck.ui.theme.GradientHeight
 import io.github.nike442.despotifuck.ui.theme.TopGradient
 import org.mozilla.geckoview.GeckoSession
@@ -96,9 +95,18 @@ fun AppShell(
                             onDebug = { nav = nav.push(Route.Debug) },
                         )
                         Route.Search -> SearchScreen()
-                        Route.Library -> ComingNext("Your Library")
-                        is Route.Playlist -> ComingNext(top.name)
-                        Route.Liked -> ComingNext("Liked Songs")
+                        Route.Library -> LibraryScreen(
+                            playlists = playlists,
+                            onRetry = { playlistsAttempt++ },
+                            onOpen = { nav = nav.push(Route.Playlist(it.uri, it.name)) },
+                            onLiked = { nav = nav.push(Route.Liked) },
+                        )
+                        is Route.Playlist -> if (library == null) Spinner() else TrackListScreen(top, top.name, library) { offset, limit ->
+                            library.playlistTracks(top.uri, offset, limit)
+                        }
+                        Route.Liked -> if (library == null) Spinner() else TrackListScreen(top, "Liked Songs", library) { offset, limit ->
+                            library.likedTracks(offset, limit)
+                        }
                         Route.Debug -> debug()
                     }
                 }
@@ -117,14 +125,6 @@ fun AppShell(
                 BottomBar(nav.tab) { nav = nav.select(it) }
             }
         }
-    }
-}
-
-@Composable
-private fun ComingNext(title: String) {
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(title, style = DsfText.PageHeading)
-        Text("Arrives in the next build.", style = DsfText.RowSubtitle)
     }
 }
 
