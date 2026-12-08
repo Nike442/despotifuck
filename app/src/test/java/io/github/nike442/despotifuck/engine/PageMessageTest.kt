@@ -67,4 +67,26 @@ class PageMessageTest {
             PageMessageParser.parse("""{"v":1,"type":"dump","name":"x","body":"{}"}"""),
         )
     }
+
+    @Test
+    fun parse_resultOk_keepsDataJson() {
+        val msg = PageMessageParser.parse("""{"v":1,"type":"result","id":3,"ok":true,"data":{"v":1,"userId":"u"}}""")
+        val r = msg as PageMessage.Result
+        assertEquals(3, r.id)
+        assertNull(r.error)
+        assertEquals("u", org.json.JSONObject(r.data!!).getString("userId"))
+    }
+
+    @Test
+    fun parse_resultError() {
+        assertEquals(
+            PageMessage.Result(4, null, "http-500"),
+            PageMessageParser.parse("""{"v":1,"type":"result","id":4,"ok":false,"error":"http-500"}"""),
+        )
+    }
+
+    @Test
+    fun parse_resultWithoutId_returnsNull() {
+        assertNull(PageMessageParser.parse("""{"v":1,"type":"result","ok":false,"error":"x"}"""))
+    }
 }
