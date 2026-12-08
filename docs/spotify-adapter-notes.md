@@ -57,3 +57,50 @@ Everything the app knows about Spotify's web player lives in `app/src/main/asset
   option "Live notifications for all apps" existed in the beta), so this is Samsung's side.
 - One UI also posts its own media live activity for our session (`com.android.systemui`, channel
   `MediaOngoingActivity`); that's what feeds the Now Bar.
+
+## Web player API (2026-12-08)
+
+Recorded with the API trace (`--es dsf_debug trace-api`) while Niko used the web player, then read-only probes
+(`--es dsf_debug "probe <op> <json>"`) for the answers: the page's service worker serves its own API calls, so
+`filterResponseData` can't see them ("ServiceWorker fallback redirection"). Raw dumps stay in `logs/` (never
+committed); `tools/adapter-test/fixtures/` holds the same shapes with fake values.
+
+**Session.** Every request to `api-partner.spotify.com` carries the headers we copy: `authorization` (Bearer),
+`client-token`, `app-platform`, `spotify-app-version`. Our calls send them plus
+`content-type: application/json;charset=UTF-8`, from the extension's background page.
+
+**Queries.** `POST https://api-partner.spotify.com/pathfinder/v2/query` with
+`{variables, operationName, extensions:{persistedQuery:{version:1, sha256Hash}}}`. Answers are `{data:…}`; a failed
+query has `errors` and no `data`.
+
+| What | Operation | Variables (`$` = our input) | Answer |
+|---|---|---|---|
+| Who am I | `profileAttributes` | `{}` | `data.me.profile {username, name, uri, …}` |
+| Library playlists | `libraryV3` | `{filters:["Playlists"], order:null, textFilter:"", features:["LIKED_SONGS","YOUR_EPISODES_V2","PRERELEASES","PRERELEASES_V2","CLIPS","EVENTS"], limit:$limit, offset:$offset, flatten:true, expandedFolders:[], folderUri:null, includeFoldersWhenFlattening:false}` | `data.me.libraryV3 {items[], totalCount, pagingInfo}`; each `items[].item` is `{__typename, _uri, data}`: `PlaylistResponseWrapper`/`Playlist` (`name`, `uri`, `images.items[0].sources[]`, `ownerV2.data.name`), `LibraryPseudoPlaylistResponseWrapper`/`PseudoPlaylist` (Liked Songs `spotify:collection:tracks`, comes first and counts in the total), `LibraryFolderResponseWrapper`/`Folder` |
+| Playlist songs | `fetchPlaylist` (`fetchPlaylistContents` for later pages, same hash) | `{uri:$uri, offset:$offset, limit:$limit, enableWatchFeedEntrypoint:true, includeEpisodeContentRatingsV2:true}` | `data.playlistV2 {name, ownerV2.data.name, images.items[0].sources[], content {items[], totalCount}}`; each item has `uid` and `itemV2 {__typename, data}`: `TrackResponseWrapper`/`Track` (`uri`, `name`, `artists.items[].profile.name`, `albumOfTrack {name, coverArt.sources[]}`, `trackDuration.totalMilliseconds`, `playability.playable`), `EpisodeOrChapterResponseWrapper`/`Episode`, `LocalTrackResponseWrapper`/`LocalTrack` (`name`, `artistName`, `albumName`, `localTrackDuration`; never playable here) |
+| Liked Songs | `fetchLibraryTracks` | `{offset:$offset, limit:$limit}` | `data.me.library.tracks {items[], totalCount}`; each item is `{addedAt, track {_uri, data}}` where `data` is a `Track` **without** `uri` (use `_uri`), with `duration` instead of `trackDuration`, and no `uid` |
+
+Image `sources[]` come in several sizes (often 640/300/60 or 300/64/640); playlist mosaics from
+`pickasso.spotifycdn.com` have `width: null`.
+
+**Hashes.** Defined in the web player's bundles (`https://open.spotifycdn.com/cdn/build/web-player/*.js`) as
+`new a3.l("fetchPlaylist","query","<64 hex>",null)`; regex `"([A-Za-z0-9_]+)","(query|mutation)","([0-9a-f]{64})"`.
+The extension scans each bundle the page loads (about 110 operations) and falls back to `config.js`. Several
+operations share one hash (`fetchPlaylist`, `fetchPlaylistContents`, `fetchPlaylistMetadata`; `getAlbum`,
+`queryAlbumTracks`). Seen for M2: `getAlbum`, `queryAlbumTracks`, `getTrack`, `queryArtistOverview`,
+`searchSuggestions` in the main bundle; `searchDesktop` lives in a chunk loaded only when searching.
+
+**Device id.** The web player registers itself at `PUT https://<spclient>/track-playback/v1/devices/<id>/state`
+(also seen in `connect-state/v1/devices/hobs_<id>` and in the command URL). `<spclient>` was
+`gue1-spclient.spotify.com`; take it from the traffic, don't hard-code it.
+
+**Playing.** The page tells its own device what to play:
+`POST https://<spclient>/connect-state/v1/player/command/from/$device/to/$device` with the same session headers.
+- Play a list at a song:
+  `{"command":{"context":{"uri":$context,"url":"context://"+$context,"metadata":{}},"play_origin":{"feature_identifier":"playlist","feature_version":"web-player_<build>","referrer_identifier":"your_library"},"options":{"license":"tft","skip_to":{"track_uid":$uid,"track_index":$index,"track_uri":$track},"player_options_override":{}},"logging_params":{"page_instance_ids":[uuid],"interaction_ids":[uuid],"command_id":<32 hex>},"endpoint":"play"}}`
+- Play from the top: the same with `"skip_to":{}`.
+- Shuffle-play: the page first sends a separate command
+  `{"command":{"shuffling_context":true,"modes":{"context_enhancement":"NONE"},"logging_params":{…},"endpoint":"set_options"}}`,
+  then the plain play.
+- **Liked Songs** is played as the fixed context `spotify:playlist:37i9dQZF1F5p3rmiWPIYgZ` (the bundle's
+  `likedSongsUri`, the same for every account), with `feature_identifier` `your_library`; its songs have no `uid`.
