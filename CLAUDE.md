@@ -56,16 +56,13 @@ Tests: Kotlin unit tests run in CI (`:app:testDebugUnitTest`); JS tests run loca
 
 ## Status (2026-12-08)
 Working on the phone: login, picking specific songs, long screen-off playback, ads (uBlock + mute/skipAd, "almost
-seamless"), notification card, lock-screen Now Bar, earbuds, page-process crash recovery, skip throttle.
+seamless"), notification card, lock-screen Now Bar, earbuds, page-process crash recovery, skip throttle,
+**Galaxy Watch buttons** (fixed 2026-12-08 by dropping Media3 for the platform `MediaSession`; the log line
+`diag: system command … from com.samsung.wearable.watch7plugin` shows each watch press arriving).
 
 Open, in order:
-1. **Galaxy Watch buttons do nothing.** The watch plugin connects over Media3 (controller 1.9.0, untrusted) and shows
-   the song, but its commands never reach the session callbacks (not even `onPlayerCommandRequest`). Refusing its Media3
-   link made it drop our song entirely. Melo (Media3) has no watch support, while the official Spotify app (platform
-   `MediaSession`) works. Plan: replace the Media3 session with a platform `android.media.session.MediaSession` plus a
-   hand-built MediaStyle notification, then confirm with `dumpsys media_session` while pressing watch buttons.
-2. **Status-bar chip shows only the DF icon.** `hasPromotableCharacteristics()=true`, `canPostPromotedNotifications()=true`.
+1. **Status-bar chip shows only the DF icon.** `hasPromotableCharacteristics()=true`, `canPostPromotedNotifications()=true`.
    Check `dumpsys notification` for `FLAG_PROMOTED_ONGOING`. If it's set and Samsung still shows only the icon, it's
    One UI gating; tell Niko and move on.
-3. Then the real app: write the build plan for the Melo-style screens (home, search, library, now playing with lyrics
+2. Then the real app: write the build plan for the Melo-style screens (home, search, library, now playing with lyrics
    and queue, add-to-playlist, local music, history) from the design doc, for the S23+ only.

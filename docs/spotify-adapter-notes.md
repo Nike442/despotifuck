@@ -39,3 +39,13 @@ Everything the app knows about Spotify's web player lives in `app/src/main/asset
 - Now-playing info comes from Gecko's MediaSession bridge (title, artist, artwork, position). The notification card, lock-screen Now Bar and system commands (play/pause/next/prev) all work. Samsung's status-bar chip is a per-app Samsung setting.
 - Ads: uBlock Origin (installed from AMO on first run, 1.77.4 at the time) plus our rules block trackers and banners. Audio ads that still play report `title="Advertisement"`, empty artist, and get muted + `skipAd()`. Niko: "almost seamless".
 - Android killed Gecko's content process once after rapid skipping (`onKill`). Mitigation: `setPriorityHint(PRIORITY_HIGH)`, plus rebuild with auto-resume.
+
+## Galaxy Watch (2026-12-08)
+
+- Samsung's watch plugin (`com.samsung.wearable.watch7plugin`) links to a **Media3** session with its own Media3
+  controller (1.9.0 against our 1.5.1): it showed the song, but its presses never reached the session (no callback
+  fired at all). Rejecting its Media3 link made it drop the song. Melo (Media3) has the same problem.
+- Fix: no Media3. `SystemMediaSession` is a plain `android.media.session.MediaSession` (actions play, pause,
+  play/pause, next, previous, stop) plus a hand-built MediaStyle notification. The watch then controls it like the
+  official Spotify app: pause, play, next, previous all verified on Niko's Watch7, and the Now Bar still works.
+- Keep it this way in the real app: don't bring back a Media3 `MediaSession`.
