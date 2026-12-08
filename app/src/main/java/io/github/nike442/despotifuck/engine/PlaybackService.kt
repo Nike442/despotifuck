@@ -194,6 +194,13 @@ class PlaybackService : Service() {
             }
             DebugCommand.ClearDumps -> appendLog("diag: cleared ${DumpWriter.clear(this)} dumps")
             DebugCommand.SelfTest -> appendLog("selftest: not available yet")
+            is DebugCommand.Probe -> {
+                val variables = runCatching { org.json.JSONObject(cmd.variablesJson) }.getOrNull()
+                val sent = variables != null && engine.postToExtension(
+                    org.json.JSONObject().put("cmd", "probe").put("op", cmd.op).put("variables", variables)
+                )
+                appendLog(if (sent) "diag: probe ${cmd.op} sent" else "diag: probe ${cmd.op} not sent (bad JSON or no extension)")
+            }
         }
     }
 

@@ -13,12 +13,24 @@ sealed interface DebugCommand {
     /** Read-only bridge check; logs counts and timings only. */
     data object SelfTest : DebugCommand
 
+    /** Discovery: save the raw answer of one read-only GraphQL query (the extension refuses anything else). */
+    data class Probe(val op: String, val variablesJson: String) : DebugCommand
+
     companion object {
         fun parse(extra: String?): DebugCommand? = when (extra) {
             "trace-api" -> TraceApi(180)
             "clear-dumps" -> ClearDumps
             "selftest" -> SelfTest
-            else -> null
+            else -> parseProbe(extra)
+        }
+
+        /** "probe <operation> [<variables as JSON>]" */
+        private fun parseProbe(extra: String?): Probe? {
+            if (extra == null || !(extra == "probe" || extra.startsWith("probe "))) return null
+            val rest = extra.removePrefix("probe").trim()
+            if (rest.isEmpty()) return null
+            val op = rest.substringBefore(' ')
+            return Probe(op, rest.substringAfter(' ', "").trim().ifEmpty { "{}" })
         }
     }
 }
