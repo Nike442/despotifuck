@@ -1,0 +1,26 @@
+{
+  "command": {
+    "context": {
+      "uri": "$context",
+      "url": "$contextUrl",
+      "metadata": {}
+    },
+    "play_origin": {
+      "feature_identifier": "playlist",
+      "referrer_identifier": "your_library"
+    },
+    "options": {
+      "license": "tft",
+      "skip_to": {
+        "track_uid": "$uid",
+        "track_index": "$index",
+        "track_uri": "$track"
+      },
+      "player_options_override": {}
+    },
+    "logging_params": {
+      "command_id": "$commandId"
+    },
+    "endpoint": "play"
+  }
+}

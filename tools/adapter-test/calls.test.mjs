@@ -95,6 +95,14 @@ test("run_unexpectedShape_reportsBadResponse", async () => {
   assert.equal((await calls.run(call("me"))).error, "bad-response");
 });
 
+test("run_me_returnsNormalizedUser", async () => {
+  const fixture = require("./fixtures/profileAttributes.json");
+  const { calls } = setup(() => response(200, fixture));
+  assert.deepEqual(await calls.run(call("me")), {
+    v: 1, type: "result", id: 7, ok: true, data: { v: 1, userId: "fixtureuser", name: "Fixture Name" },
+  });
+});
+
 test("probe_returnsRawAnswerOfAQuery", async () => {
   const { calls, seen } = setup(() => response(200, { data: { x: 1 } }));
   const r = await calls.probe("profileAttributes", { a: 1 });

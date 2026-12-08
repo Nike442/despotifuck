@@ -1,0 +1,203 @@
+{
+  "data": {
+    "playlistV2": {
+      "__typename": "Playlist",
+      "content": {
+        "__typename": "PlaylistItemsPage",
+        "items": [
+          {
+            "addedAt": {
+              "isoString": "2026-01-01T00:00:00Z"
+            },
+            "addedBy": {
+              "data": {
+                "__typename": "User",
+                "avatar": null,
+                "name": "Fixture Owner",
+                "socialHandle": null,
+                "uri": "spotify:user:fixtureowner",
+                "username": "fixtureowner"
+              }
+            },
+            "attributes": [],
+            "itemV2": {
+              "__typename": "TrackResponseWrapper",
+              "data": {
+                "__typename": "Track",
+                "albumOfTrack": {
+                  "artists": {
+                    "items": [
+                      {
+                        "profile": {
+                          "name": "Fixture Artist"
+                        },
+                        "uri": "spotify:artist:fixtureAr1"
+                      }
+                    ]
+                  },
+                  "coverArt": {
+                    "sources": [
+                      {
+                        "height": 300,
+                        "url": "https://i.scdn.co/image/fixtureC1",
+                        "width": 300
+                      },
+                      {
+                        "height": 64,
+                        "url": "https://i.scdn.co/image/fixtureC1-64",
+                        "width": 64
+                      },
+                      {
+                        "height": 640,
+                        "url": "https://i.scdn.co/image/fixtureC1-640",
+                        "width": 640
+                      }
+                    ]
+                  },
+                  "name": "Fixture Album",
+                  "uri": "spotify:album:fixtureAl1"
+                },
+                "artists": {
+                  "items": [
+                    {
+                      "profile": {
+                        "name": "Fixture Artist"
+                      },
+                      "uri": "spotify:artist:fixtureAr1"
+                    },
+                    {
+                      "profile": {
+                        "name": "Fixture Feat"
+                      },
+                      "uri": "spotify:artist:fixtureAr2"
+                    }
+                  ]
+                },
+                "contentRating": {
+                  "label": "NONE"
+                },
+                "discNumber": 1,
+                "mediaType": "AUDIO",
+                "name": "Fixture Song 1",
+                "playability": {
+                  "playable": true,
+                  "reason": "PLAYABLE"
+                },
+                "trackNumber": 1,
+                "uri": "spotify:track:fixtureT1",
+                "trackDuration": {
+                  "totalMilliseconds": 185000
+                }
+              }
+            },
+            "uid": "fixtureU1"
+          },
+          {
+            "addedAt": {
+              "isoString": "2026-01-01T00:00:00Z"
+            },
+            "addedBy": {
+              "data": {
+                "__typename": "User",
+                "avatar": null,
+                "name": "Fixture Owner",
+                "socialHandle": null,
+                "uri": "spotify:user:fixtureowner",
+                "username": "fixtureowner"
+              }
+            },
+            "attributes": [],
+            "itemV2": {
+              "__typename": "EpisodeOrChapterResponseWrapper",
+              "data": {
+                "__typename": "Episode",
+                "name": "Fixture Episode",
+                "uri": "spotify:episode:fixtureE1",
+                "playability": {
+                  "playable": true,
+                  "reason": "PLAYABLE"
+                }
+              }
+            },
+            "uid": "fixtureU2"
+          },
+          {
+            "addedAt": {
+              "isoString": "2026-01-01T00:00:00Z"
+            },
+            "addedBy": {
+              "data": {
+                "__typename": "User",
+                "avatar": null,
+                "name": "Fixture Owner",
+                "socialHandle": null,
+                "uri": "spotify:user:fixtureowner",
+                "username": "fixtureowner"
+              }
+            },
+            "attributes": [],
+            "itemV2": {
+              "__typename": "LocalTrackResponseWrapper",
+              "data": {
+                "__typename": "LocalTrack",
+                "name": "Fixture Local Song",
+                "uri": "spotify:local:Fixture+Local+Artist::Fixture+Local+Song:200",
+                "artistName": "Fixture Local Artist",
+                "albumName": "",
+                "localTrackDuration": {
+                  "totalMilliseconds": 200000
+                }
+              }
+            },
+            "uid": "fixtureU3"
+          }
+        ],
+        "pagingInfo": {
+          "limit": 100,
+          "offset": 0
+        },
+        "totalCount": 3
+      },
+      "description": "",
+      "followers": 0,
+      "following": true,
+      "format": "",
+      "images": {
+        "items": [
+          {
+            "sources": [
+              {
+                "height": 640,
+                "url": "https://i.scdn.co/image/fixtureA-640",
+                "width": 640
+              },
+              {
+                "height": 300,
+                "url": "https://i.scdn.co/image/fixtureA",
+                "width": 300
+              },
+              {
+                "height": 60,
+                "url": "https://i.scdn.co/image/fixtureA-60",
+                "width": 60
+              }
+            ]
+          }
+        ]
+      },
+      "name": "Fixture Playlist A",
+      "ownerV2": {
+        "data": {
+          "__typename": "User",
+          "avatar": null,
+          "name": "Fixture Owner",
+          "socialHandle": null,
+          "uri": "spotify:user:fixtureowner",
+          "username": "fixtureowner"
+        }
+      },
+      "revisionId": "fixturerev",
+      "uri": "spotify:playlist:fixtureA"
+    }
+  }
+}

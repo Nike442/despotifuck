@@ -1,0 +1,12 @@
+{
+  "command": {
+    "shuffling_context": "$shuffle",
+    "modes": {
+      "context_enhancement": "NONE"
+    },
+    "logging_params": {
+      "command_id": "$commandId"
+    },
+    "endpoint": "set_options"
+  }
+}

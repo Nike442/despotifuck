@@ -1,0 +1,136 @@
+{
+  "data": {
+    "me": {
+      "library": {
+        "tracks": {
+          "__typename": "UserLibraryTrackPage",
+          "items": [
+            {
+              "__typename": "UserLibraryTrackResponse",
+              "addedAt": {
+                "isoString": "2026-01-01T00:00:00Z"
+              },
+              "track": {
+                "_uri": "spotify:track:fixtureL1",
+                "data": {
+                  "__typename": "Track",
+                  "albumOfTrack": {
+                    "artists": {
+                      "items": [
+                        {
+                          "profile": {
+                            "name": "Fixture Artist"
+                          },
+                          "uri": "spotify:artist:fixtureAr1"
+                        }
+                      ]
+                    },
+                    "coverArt": {
+                      "sources": [
+                        {
+                          "height": 300,
+                          "url": "https://i.scdn.co/image/fixtureL1",
+                          "width": 300
+                        }
+                      ]
+                    },
+                    "name": "Fixture Album",
+                    "uri": "spotify:album:fixtureAl1"
+                  },
+                  "artists": {
+                    "items": [
+                      {
+                        "profile": {
+                          "name": "Fixture Artist"
+                        },
+                        "uri": "spotify:artist:fixtureAr1"
+                      }
+                    ]
+                  },
+                  "contentRating": {
+                    "label": "NONE"
+                  },
+                  "discNumber": 1,
+                  "mediaType": "AUDIO",
+                  "name": "Fixture Liked 1",
+                  "playability": {
+                    "playable": true,
+                    "reason": "PLAYABLE"
+                  },
+                  "trackNumber": 1,
+                  "duration": {
+                    "totalMilliseconds": 200001
+                  }
+                }
+              }
+            },
+            {
+              "__typename": "UserLibraryTrackResponse",
+              "addedAt": {
+                "isoString": "2026-01-01T00:00:00Z"
+              },
+              "track": {
+                "_uri": "spotify:track:fixtureL2",
+                "data": {
+                  "__typename": "Track",
+                  "albumOfTrack": {
+                    "artists": {
+                      "items": [
+                        {
+                          "profile": {
+                            "name": "Fixture Artist"
+                          },
+                          "uri": "spotify:artist:fixtureAr1"
+                        }
+                      ]
+                    },
+                    "coverArt": {
+                      "sources": [
+                        {
+                          "height": 300,
+                          "url": "https://i.scdn.co/image/fixtureL2",
+                          "width": 300
+                        }
+                      ]
+                    },
+                    "name": "Fixture Album",
+                    "uri": "spotify:album:fixtureAl1"
+                  },
+                  "artists": {
+                    "items": [
+                      {
+                        "profile": {
+                          "name": "Fixture Artist"
+                        },
+                        "uri": "spotify:artist:fixtureAr1"
+                      }
+                    ]
+                  },
+                  "contentRating": {
+                    "label": "NONE"
+                  },
+                  "discNumber": 1,
+                  "mediaType": "AUDIO",
+                  "name": "Fixture Liked 2",
+                  "playability": {
+                    "playable": true,
+                    "reason": "PLAYABLE"
+                  },
+                  "trackNumber": 1,
+                  "duration": {
+                    "totalMilliseconds": 200002
+                  }
+                }
+              }
+            }
+          ],
+          "pagingInfo": {
+            "limit": 100,
+            "offset": 0
+          },
+          "totalCount": 2
+        }
+      }
+    }
+  }
+}

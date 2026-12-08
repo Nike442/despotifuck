@@ -1,0 +1,15 @@
+{
+  "data": {
+    "me": {
+      "profile": {
+        "accountId": "fixtureaccount",
+        "avatar": null,
+        "avatarBackgroundColor": -1,
+        "name": "Fixture Name",
+        "socialHandle": null,
+        "uri": "spotify:user:fixtureuser",
+        "username": "fixtureuser"
+      }
+    }
+  }
+}
