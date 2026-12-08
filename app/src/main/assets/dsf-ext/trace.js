@@ -34,9 +34,10 @@
     } catch (e) {
       return method + " ?";
     }
-    const path = u.pathname
-      .split("/")
-      .map(function (seg) {
+    const segs = u.pathname.split("/");
+    const path = segs
+      .map(function (seg, i) {
+        if (i > 0 && segs[i - 1] === "user" && seg) return ":id"; // user names are personal
         return ID_SEGMENT.some(function (re) { return re.test(seg); }) ? ":id" : seg;
       })
       .join("/");

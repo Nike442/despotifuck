@@ -51,3 +51,10 @@ test("describe_dropsQueryString", () => {
 test("describe_garbage_isSafe", () => {
   assert.equal(describe("GET", "not a url"), "GET ?");
 });
+
+test("describe_hidesUserNames", () => {
+  assert.equal(
+    describe("GET", "https://spclient.wg.spotify.com/recently-played/v3/user/someuser123abc/recently-played"),
+    "GET spclient.wg.spotify.com/recently-played/v3/user/:id/recently-played"
+  );
+});
