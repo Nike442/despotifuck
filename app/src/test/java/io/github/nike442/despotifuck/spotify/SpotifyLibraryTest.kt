@@ -126,4 +126,36 @@ class SpotifyLibraryTest {
         assertEquals(5, args.getInt("limit"))
         assertEquals("spotify:playlist:x", (r as CallResult.Ok).value.contextUri)
     }
+
+    @Test
+    fun play_sendsArgs() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Ok(JSONObject("""{"v":1}""")) }
+
+        val r = library(caller).play("spotify:playlist:fixtureA", "spotify:track:fixtureT1", "fixtureU1", trackIndex = 2, shuffle = true)
+
+        assertEquals(CallResult.Ok(Unit), r)
+        val (fn, args) = caller.seen.single()
+        assertEquals("player.play", fn)
+        assertEquals("spotify:playlist:fixtureA", args.getString("context"))
+        assertEquals("spotify:track:fixtureT1", args.getString("track"))
+        assertEquals("fixtureU1", args.getString("uid"))
+        assertEquals(2, args.getInt("index"))
+        assertEquals(true, args.getBoolean("shuffle"))
+    }
+
+    @Test
+    fun play_leavesOutMissingArgs() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Ok(JSONObject("""{"v":1}""")) }
+
+        library(caller).play("spotify:playlist:fixtureA")
+
+        assertEquals(listOf("context"), caller.seen.single().second.keys().asSequence().toList())
+    }
+
+    @Test
+    fun play_failure_isReturned() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Failed("no-device") }
+
+        assertEquals(CallResult.Failed("no-device"), library(caller).play("spotify:playlist:fixtureA"))
+    }
 }

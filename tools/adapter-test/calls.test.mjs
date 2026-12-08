@@ -29,7 +29,7 @@ function setup(answer, { loggedIn = true, bundle = '"profileAttributes","query",
     seen.push({ url: url, init: init, body: init && init.body ? JSON.parse(init.body) : null });
     return answer(url, init, seen.length);
   };
-  return { calls: create({ config: config, session: session, hashes: h, normalize: normalize, fetch: fetch }), seen: seen };
+  return { calls: create({ config: config, session: session, hashes: h, normalize: normalize, fetch: fetch }), seen: seen, session: session };
 }
 
 const call = (fn, args) => ({ cmd: "call", id: 7, fn: fn, args: args || {} });
@@ -132,6 +132,73 @@ test("run_likedTracks_usesLikedSongsContextWithoutAskingWhoIAm", async () => {
   assert.deepEqual(seen.map((s) => s.body.operationName), ["fetchLibraryTracks"]);
   assert.equal(answer.data.contextUri, config.likedSongsUri);
   assert.equal(config.likedSongsUri, "spotify:playlist:37i9dQZF1F5p3rmiWPIYgZ");
+});
+
+const DEVICE = "d".repeat(40);
+const SPCLIENT = "https://gue1-spclient.spotify.com";
+const PLAY_URL = SPCLIENT + "/connect-state/v1/player/command/from/" + DEVICE + "/to/" + DEVICE;
+
+function playSetup(status = 200, { deviceSeen = true } = {}) {
+  const s = setup(() => response(status, { ack_id: "fixture" }));
+  if (deviceSeen) s.session.observe("PUT", SPCLIENT + "/track-playback/v1/devices/" + DEVICE + "/state", []);
+  return s;
+}
+
+function withoutCommandId(body) {
+  const copy = structuredClone(body);
+  assert.match(copy.command.logging_params.command_id, /^[0-9a-f]{32}$/);
+  delete copy.command.logging_params.command_id;
+  return copy;
+}
+
+test("play_postsCommandToOwnDevice", async () => {
+  const { calls, seen } = playSetup();
+  const args = { context: "spotify:playlist:fixtureA", track: "spotify:track:fixtureT1", uid: "fixtureU1", index: 2 };
+  const answer = await calls.run(call("player.play", args));
+  assert.deepEqual(answer, { v: 1, type: "result", id: 7, ok: true, data: { v: 1 } });
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].url, PLAY_URL);
+  assert.equal(seen[0].init.method, "POST");
+  assert.equal(seen[0].init.headers.authorization, "Bearer fixture-token");
+  const expected = fill(require("./fixtures/play-command.json"), Object.assign({ contextUrl: "context://spotify:playlist:fixtureA", commandId: "x" }, args));
+  delete expected.command.logging_params.command_id;
+  assert.deepEqual(withoutCommandId(seen[0].body), expected);
+});
+
+test("play_withoutTrack_sendsEmptySkipTo", async () => {
+  const { calls, seen } = playSetup();
+  await calls.run(call("player.play", { context: "spotify:playlist:fixtureA" }));
+  assert.deepEqual(seen[0].body.command.options.skip_to, {});
+  assert.equal(seen[0].body.command.context.uri, "spotify:playlist:fixtureA");
+});
+
+test("play_shuffle_setsShuffleOptionFirst", async () => {
+  for (const shuffle of [true, false]) {
+    const { calls, seen } = playSetup();
+    await calls.run(call("player.play", { context: "spotify:playlist:fixtureA", shuffle: shuffle }));
+    assert.deepEqual(seen.map((x) => x.body.command.endpoint), ["set_options", "play"]);
+    assert.equal(seen[0].url, PLAY_URL);
+    const expected = fill(require("./fixtures/shuffle-command.json"), { shuffle: shuffle, commandId: "x" });
+    delete expected.command.logging_params.command_id;
+    assert.deepEqual(withoutCommandId(seen[0].body), expected);
+  }
+});
+
+test("play_beforeDeviceSeen_reportsNoDevice", async () => {
+  const { calls, seen } = playSetup(200, { deviceSeen: false });
+  assert.equal((await calls.run(call("player.play", { context: "spotify:playlist:fixtureA" }))).error, "no-device");
+  assert.equal(seen.length, 0);
+});
+
+test("play_httpError_reportsStatus", async () => {
+  const { calls } = playSetup(403);
+  assert.equal((await calls.run(call("player.play", { context: "spotify:playlist:fixtureA" }))).error, "http-403");
+});
+
+test("play_withoutContext_reportsBadArgs", async () => {
+  const { calls, seen } = playSetup();
+  assert.equal((await calls.run(call("player.play", {}))).error, "bad-args");
+  assert.equal(seen.length, 0);
 });
 
 test("probe_returnsRawAnswerOfAQuery", async () => {

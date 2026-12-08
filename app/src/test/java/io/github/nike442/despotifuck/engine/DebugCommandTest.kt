@@ -43,4 +43,9 @@ class DebugCommandTest {
         assertNull(DebugCommand.parse("probe"))
         assertNull(DebugCommand.parse("probe "))
     }
+
+    @Test
+    fun playTest() {
+        assertEquals(DebugCommand.PlayTest, DebugCommand.parse("play-test"))
+    }
 }
