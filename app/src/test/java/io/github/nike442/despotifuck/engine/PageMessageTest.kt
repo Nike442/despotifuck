@@ -59,4 +59,12 @@ class PageMessageTest {
     fun parse_wrongVersion_returnsNull() {
         assertNull(PageMessageParser.parse(fullState.replace("\"v\":1", "\"v\":2")))
     }
+
+    @Test
+    fun parse_dump() {
+        assertEquals(
+            PageMessage.Dump("x", "{}"),
+            PageMessageParser.parse("""{"v":1,"type":"dump","name":"x","body":"{}"}"""),
+        )
+    }
 }
