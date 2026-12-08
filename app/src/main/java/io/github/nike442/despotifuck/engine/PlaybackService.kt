@@ -6,10 +6,18 @@ import android.content.Intent
 import android.os.Binder
 import android.os.IBinder
 import android.os.PowerManager
+import io.github.nike442.despotifuck.spotify.CallResult
+import io.github.nike442.despotifuck.spotify.Models
+import io.github.nike442.despotifuck.spotify.SpotifyCalls
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 data class SpikeStats(
     val title: String = "",
@@ -38,6 +46,12 @@ class PlaybackService : Service() {
 
     lateinit var engine: GeckoEngine
         private set
+
+    /** Spotify API calls through the built-in extension, using the web player's own session. */
+    lateinit var calls: SpotifyCalls
+        private set
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private lateinit var mediaSession: SystemMediaSession
     private lateinit var wakeLock: PowerManager.WakeLock
@@ -91,6 +105,7 @@ class PlaybackService : Service() {
             onArtwork = { mediaSession.setArtwork(it) },
             onSessionReplaced = { _stats.update { it.copy(playerRestarts = it.playerRestarts + 1) } },
         )
+        calls = SpotifyCalls(send = engine::postToExtension)
     }
 
     /** Commands from the app UI and the system media controls (see PlayerCommand). */
@@ -126,6 +141,7 @@ class PlaybackService : Service() {
                 DumpWriter.write(this, msg.name, msg.body)
                 appendLog("diag: dump saved ${DumpWriter.safeName(msg.name)} (${msg.body.length} chars)")
             }
+            is PageMessage.Result -> calls.onResult(msg)
         }
     }
 
@@ -193,7 +209,7 @@ class PlaybackService : Service() {
                 )
             }
             DebugCommand.ClearDumps -> appendLog("diag: cleared ${DumpWriter.clear(this)} dumps")
-            DebugCommand.SelfTest -> appendLog("selftest: not available yet")
+            DebugCommand.SelfTest -> scope.launch { selfTest() }
             is DebugCommand.Probe -> {
                 val variables = runCatching { org.json.JSONObject(cmd.variablesJson) }.getOrNull()
                 val sent = variables != null && engine.postToExtension(
@@ -204,10 +220,24 @@ class PlaybackService : Service() {
         }
     }
 
+    /** Read-only checks of the Spotify bridge; logs results only, never names or titles. */
+    private suspend fun selfTest() {
+        val started = android.os.SystemClock.elapsedRealtime()
+        fun ms() = android.os.SystemClock.elapsedRealtime() - started
+        when (val r = calls.call("me", org.json.JSONObject())) {
+            is CallResult.Ok -> appendLog(
+                runCatching { Models.me(r.value) }
+                    .fold({ "selftest: me ok ${ms()}ms" }, { "selftest: me failed unreadable-answer" })
+            )
+            is CallResult.Failed -> appendLog("selftest: me failed ${r.error}")
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? =
         if (intent?.action == ACTION_LOCAL_BIND) binder else null
 
     override fun onDestroy() {
+        scope.cancel()
         if (wakeLock.isHeld) wakeLock.release()
         liveChip.clear()
         mediaSession.release()
