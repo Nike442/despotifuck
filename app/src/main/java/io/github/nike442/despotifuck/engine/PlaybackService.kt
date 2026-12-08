@@ -215,6 +215,7 @@ class PlaybackService : Service() {
             }
             DebugCommand.ClearDumps -> appendLog("diag: cleared ${DumpWriter.clear(this)} dumps")
             DebugCommand.SelfTest -> scope.launch { selfTest() }
+            DebugCommand.PlayTest -> scope.launch { playTest() }
             is DebugCommand.Probe -> {
                 val variables = runCatching { org.json.JSONObject(cmd.variablesJson) }.getOrNull()
                 val sent = variables != null && engine.postToExtension(
@@ -247,6 +248,22 @@ class PlaybackService : Service() {
         }
         check("liked.tracks", { library.likedTracks(offset = 0, limit = 5) }) {
             "items=${it.page.items.size} total=${it.page.total}"
+        }
+    }
+
+    /** Plays the first playlist from its 3rd song; logs the outcome only. */
+    private suspend fun playTest() {
+        val first = (library.playlists() as? CallResult.Ok)?.value?.firstOrNull()
+            ?: return appendLog("playtest: no playlist")
+        val page = when (val r = library.playlistTracks(first.uri, offset = 0, limit = 5)) {
+            is CallResult.Ok -> r.value
+            is CallResult.Failed -> return appendLog("playtest: tracks failed ${r.error}")
+        }
+        val index = minOf(2, page.page.items.lastIndex)
+        val track = page.page.items.getOrNull(index) ?: return appendLog("playtest: empty playlist")
+        when (val r = library.play(page.contextUri, track.uri, track.uid, trackIndex = page.page.offset + index)) {
+            is CallResult.Ok -> appendLog("playtest: play sent (song ${index + 1})")
+            is CallResult.Failed -> appendLog("playtest: play failed ${r.error}")
         }
     }
 

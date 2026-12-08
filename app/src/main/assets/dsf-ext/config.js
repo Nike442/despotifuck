@@ -42,6 +42,34 @@
       },
       liked: { op: "fetchLibraryTracks", variables: { offset: "$offset", limit: "$limit" } },
     },
+    /**
+     * Playing: the page's player is told what to play by a command sent to its own device (recorded 2026-12-08).
+     * POST <spclient origin> + path. A shuffle choice is its own command, sent first.
+     */
+    play: {
+      path: "/connect-state/v1/player/command/from/$device/to/$device",
+      body: {
+        command: {
+          context: { uri: "$context", url: "$contextUrl", metadata: {} },
+          play_origin: { feature_identifier: "playlist", referrer_identifier: "your_library" },
+          options: {
+            license: "tft",
+            skip_to: { track_uid: "$uid", track_index: "$index", track_uri: "$track" },
+            player_options_override: {},
+          },
+          logging_params: { command_id: "$commandId" },
+          endpoint: "play",
+        },
+      },
+      shuffleBody: {
+        command: {
+          shuffling_context: "$shuffle",
+          modes: { context_enhancement: "NONE" },
+          logging_params: { command_id: "$commandId" },
+          endpoint: "set_options",
+        },
+      },
+    },
     /** What the web player plays Liked Songs as: one fixed id for every account (bundle's likedSongsUri). */
     likedSongsUri: "spotify:playlist:37i9dQZF1F5p3rmiWPIYgZ",
     /** Where the page's own player device id shows up (first group), on a *spclient* host. */

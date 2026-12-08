@@ -34,6 +34,14 @@
     return result === DROP ? {} : result;
   }
 
+  /** n random hex digits (command ids). */
+  function randomHex(n) {
+    const bytes = new Uint8Array(Math.ceil(n / 2));
+    if (typeof crypto !== "undefined" && crypto.getRandomValues) crypto.getRandomValues(bytes);
+    else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    return Array.from(bytes, function (b) { return (b < 16 ? "0" : "") + b.toString(16); }).join("").slice(0, n);
+  }
+
   function create(deps) {
     const config = deps.config;
     const session = deps.session;
@@ -75,6 +83,42 @@
       return body;
     }
 
+    /** POSTs a player command to the page's own device. */
+    async function command(body) {
+      const headers = session.headers();
+      if (!headers) throw new Failure("no-session");
+      const device = session.deviceId();
+      const origin = session.spclient();
+      if (!device || !origin) throw new Failure("no-device");
+      let res;
+      try {
+        res = await fetch(origin + config.play.path.split("$device").join(device), {
+          method: "POST",
+          headers: Object.assign({ "content-type": "application/json;charset=UTF-8" }, headers),
+          body: JSON.stringify(body),
+        });
+      } catch (e) {
+        throw new Failure("network");
+      }
+      if (!res.ok) throw new Failure("http-" + res.status);
+    }
+
+    /** args {context, track?, uid?, index?, shuffle?}: shuffle true/false sets shuffle first; absent leaves it. */
+    async function play(args) {
+      const context = args.context;
+      if (typeof context !== "string" || context.length === 0) throw new Failure("bad-args");
+      if (typeof args.shuffle === "boolean") {
+        await command(fill(config.play.shuffleBody, { shuffle: args.shuffle, commandId: randomHex(32) }));
+      }
+      const body = fill(config.play.body, {
+        context: context, contextUrl: "context://" + context,
+        track: args.track, uid: args.uid, index: args.index, commandId: randomHex(32),
+      });
+      if (!body.command.options.skip_to) body.command.options.skip_to = {}; // what the page sends to play from the top
+      await command(body);
+      return { v: 1 };
+    }
+
     function shaped(fn, raw) {
       try {
         return fn(raw);
@@ -104,6 +148,7 @@
           return normalize.liked(raw, config.likedSongsUri);
         });
       },
+      "player.play": play,
     };
 
     async function run(msg) {

@@ -13,6 +13,9 @@ sealed interface DebugCommand {
     /** Read-only bridge check; logs counts and timings only. */
     data object SelfTest : DebugCommand
 
+    /** Plays the first playlist from its 3rd song (starts music: only with Niko's OK). */
+    data object PlayTest : DebugCommand
+
     /** Discovery: save the raw answer of one read-only GraphQL query (the extension refuses anything else). */
     data class Probe(val op: String, val variablesJson: String) : DebugCommand
 
@@ -21,6 +24,7 @@ sealed interface DebugCommand {
             "trace-api" -> TraceApi(180)
             "clear-dumps" -> ClearDumps
             "selftest" -> SelfTest
+            "play-test" -> PlayTest
             else -> parseProbe(extra)
         }
 

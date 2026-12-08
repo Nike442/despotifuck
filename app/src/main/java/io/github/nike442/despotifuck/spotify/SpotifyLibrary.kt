@@ -36,6 +36,25 @@ class SpotifyLibrary(
     suspend fun likedTracks(offset: Int, limit: Int = 100): CallResult<TrackPage> =
         get("liked.tracks", JSONObject().put("offset", offset).put("limit", limit), Models::trackPage)
 
+    /**
+     * Plays [contextUri] (a playlist, or Liked Songs as given in its [TrackPage.contextUri]), from [trackUri] when
+     * given. [shuffle] true/false sets shuffle first; null leaves it as it is.
+     */
+    suspend fun play(
+        contextUri: String,
+        trackUri: String? = null,
+        trackUid: String? = null,
+        trackIndex: Int? = null,
+        shuffle: Boolean? = null,
+    ): CallResult<Unit> {
+        val args = JSONObject().put("context", contextUri)
+        trackUri?.let { args.put("track", it) }
+        trackUid?.let { args.put("uid", it) }
+        trackIndex?.let { args.put("index", it) }
+        shuffle?.let { args.put("shuffle", it) }
+        return get("player.play", args) { }
+    }
+
     private suspend fun <T> get(fn: String, args: JSONObject, parse: (JSONObject) -> T): CallResult<T> {
         var r = caller.call(fn, args)
         if (r is CallResult.Failed && r.error == AUTH_EXPIRED) {
