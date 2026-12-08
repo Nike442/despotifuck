@@ -7,7 +7,7 @@
     "gecko": { "id": "dsf@despotifuck.local" }
   },
   "background": {
-    "scripts": ["filter.js", "trace.js", "background.js"]
+    "scripts": ["filter.js", "trace.js", "config.js", "session.js", "hashes.js", "normalize.js", "calls.js", "background.js"]
   },
   "permissions": [
     "nativeMessaging",

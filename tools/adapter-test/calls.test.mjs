@@ -1,0 +1,111 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const config = require("../../app/src/main/assets/dsf-ext/config.js");
+const sessions = require("../../app/src/main/assets/dsf-ext/session.js");
+const hashes = require("../../app/src/main/assets/dsf-ext/hashes.js");
+const normalize = require("../../app/src/main/assets/dsf-ext/normalize.js");
+const { create, fill } = require("../../app/src/main/assets/dsf-ext/calls.js");
+
+const API = "https://api-partner.spotify.com/pathfinder/v2/query";
+const AUTH = [
+  { name: "authorization", value: "Bearer fixture-token" },
+  { name: "client-token", value: "fixture-client" },
+];
+
+function response(status, body) {
+  return { ok: status >= 200 && status < 300, status: status, json: async () => body, text: async () => JSON.stringify(body) };
+}
+
+function setup(answer, { loggedIn = true, bundle = '"profileAttributes","query","' + "9".repeat(64) + '"' } = {}) {
+  const session = sessions.create(config);
+  if (loggedIn) session.observe("POST", API, AUTH);
+  const h = hashes.create(Object.assign({}, config, { fallbackHashes: {} }));
+  h.scan(bundle);
+  const seen = [];
+  const fetch = async (url, init) => {
+    seen.push({ url: url, init: init, body: init && init.body ? JSON.parse(init.body) : null });
+    return answer(url, init, seen.length);
+  };
+  return { calls: create({ config: config, session: session, hashes: h, normalize: normalize, fetch: fetch }), seen: seen };
+}
+
+const call = (fn, args) => ({ cmd: "call", id: 7, fn: fn, args: args || {} });
+
+test("fill_replacesPlaceholdersDeep", () => {
+  assert.deepEqual(fill({ a: "$offset", b: { c: "$uri" }, d: 1 }, { offset: 5, uri: "x" }), { a: 5, b: { c: "x" }, d: 1 });
+});
+
+test("fill_dropsKeysForMissingArgs", () => {
+  assert.deepEqual(fill({ a: "$track", b: { c: "$uid" }, d: "keep" }, {}), { d: "keep" });
+});
+
+test("fill_keepsLiterallyEmptyObjectsAndArrays", () => {
+  assert.deepEqual(fill({ m: {}, l: ["$x", "y"], n: null }, { x: 1 }), { m: {}, l: [1, "y"], n: null });
+});
+
+test("run_unknownFn_reportsUnknownFn", async () => {
+  const { calls } = setup(() => response(200, {}));
+  assert.deepEqual(await calls.run(call("explode")), { v: 1, type: "result", id: 7, ok: false, error: "unknown-fn" });
+});
+
+test("run_beforeTokenSeen_reportsNoSession", async () => {
+  const { calls, seen } = setup(() => response(200, {}), { loggedIn: false });
+  assert.equal((await calls.run(call("me"))).error, "no-session");
+  assert.equal(seen.length, 0);
+});
+
+test("run_postsPersistedQueryWithCapturedHeaders", async () => {
+  const { calls, seen } = setup(() => response(200, { data: {} }));
+  await calls.run(call("me"));
+  assert.equal(seen[0].url, config.pathfinderUrl);
+  assert.equal(seen[0].init.method, "POST");
+  assert.equal(seen[0].init.headers.authorization, "Bearer fixture-token");
+  assert.equal(seen[0].init.headers["client-token"], "fixture-client");
+  assert.equal(seen[0].body.operationName, config.ops.me.op);
+  assert.deepEqual(seen[0].body.extensions, { persistedQuery: { version: 1, sha256Hash: "9".repeat(64) } });
+});
+
+test("run_missingHash_reportsNoHash", async () => {
+  const { calls } = setup(() => response(200, {}), { bundle: "" });
+  assert.equal((await calls.run(call("me"))).error, "no-hash:" + config.ops.me.op);
+});
+
+test("run_http401_reportsHttp401", async () => {
+  const { calls } = setup(() => response(401, {}));
+  assert.equal((await calls.run(call("me"))).error, "http-401");
+});
+
+test("run_graphqlErrorsWithoutData_reportsApiError", async () => {
+  const { calls } = setup(() => response(200, { errors: [{ message: "PersistedQueryNotFound" }] }));
+  assert.equal((await calls.run(call("me"))).error, "api-error");
+});
+
+test("run_networkFailure_reportsNetwork", async () => {
+  const { calls } = setup(() => {
+    throw new TypeError("NetworkError when attempting to fetch resource.");
+  });
+  assert.equal((await calls.run(call("me"))).error, "network");
+});
+
+test("run_unexpectedShape_reportsBadResponse", async () => {
+  const { calls } = setup(() => response(200, { data: {} }));
+  assert.equal((await calls.run(call("me"))).error, "bad-response");
+});
+
+test("probe_returnsRawAnswerOfAQuery", async () => {
+  const { calls, seen } = setup(() => response(200, { data: { x: 1 } }));
+  const r = await calls.probe("profileAttributes", { a: 1 });
+  assert.deepEqual(r, { ok: true, body: '{"data":{"x":1}}' });
+  assert.deepEqual(seen[0].body.variables, { a: 1 });
+});
+
+test("probe_refusesMutationsAndUnknownOps", async () => {
+  const bundle = '"addToPlaylist","mutation","' + "2".repeat(64) + '"';
+  const { calls, seen } = setup(() => response(200, {}), { bundle: bundle });
+  assert.equal((await calls.probe("addToPlaylist", {})).error, "not-a-query");
+  assert.equal((await calls.probe("libraryV3", {})).error, "not-a-query");
+  assert.equal(seen.length, 0);
+});

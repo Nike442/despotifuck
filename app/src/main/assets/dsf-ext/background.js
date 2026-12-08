@@ -36,6 +36,13 @@ function connect() {
       send({ type: "log", msg: "trace: recording servers for " + (msg.seconds || 20) + "s" });
     } else if (msg && msg.cmd === "trace-api") {
       startApiTrace(msg.seconds || 180);
+    } else if (msg && msg.cmd === "call") {
+      calls.run(msg).then(send);
+    } else if (msg && msg.cmd === "probe") {
+      calls.probe(msg.op, msg.variables).then(function (r) {
+        if (r.ok) send({ type: "dump", name: msg.op + ".response", body: r.body });
+        else send({ type: "log", msg: "probe " + msg.op + " failed: " + r.error });
+      });
     }
   });
   port.onDisconnect.addListener(function () {
@@ -198,4 +205,40 @@ browser.webRequest.onBeforeSendHeaders.addListener(
   },
   { urls: ["https://api-partner.spotify.com/*", "https://*.spotify.com/*"] },
   ["requestHeaders"]
+);
+
+// ---- Bridge: Spotify's API with the page's own session (see session.js, hashes.js, calls.js) ----
+
+const session = DsfSession.create(DsfConfig);
+const hashes = DsfHashes.create(DsfConfig);
+const calls = DsfCalls.create({
+  config: DsfConfig,
+  session: session,
+  hashes: hashes,
+  normalize: DsfNormalize,
+  fetch: function (url, init) { return fetch(url, init); },
+});
+const scannedBundles = {};
+
+browser.webRequest.onBeforeSendHeaders.addListener(
+  function (details) {
+    session.observe(details.method, details.url, details.requestHeaders);
+  },
+  { urls: ["https://api-partner.spotify.com/*", "https://*.spotify.com/*"] },
+  ["requestHeaders"]
+);
+
+browser.webRequest.onBeforeRequest.addListener(
+  function (details) {
+    if (scannedBundles[details.url] || !hashes.isBundle(details.url)) return;
+    scannedBundles[details.url] = true;
+    fetch(details.url)
+      .then(function (r) { return r.text(); })
+      .then(function (text) {
+        const n = hashes.scan(text);
+        if (n > 0) send({ type: "log", msg: "diag: hashes: " + n + " from " + details.url.split("/").pop() });
+      })
+      .catch(function (e) { send({ type: "log", msg: "diag: could not read bundle: " + e }); });
+  },
+  { urls: ["https://open.spotifycdn.com/*"] }
 );
