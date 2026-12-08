@@ -1,0 +1,154 @@
+package io.github.nike442.despotifuck.ui
+
+import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.nike442.despotifuck.engine.SpikeStats
+import io.github.nike442.despotifuck.spotify.PlaylistSummary
+import io.github.nike442.despotifuck.spotify.SpotifyLibrary
+import io.github.nike442.despotifuck.ui.nav.Nav
+import io.github.nike442.despotifuck.ui.nav.Route
+import io.github.nike442.despotifuck.ui.nav.Tab
+import io.github.nike442.despotifuck.ui.theme.DsfColors
+import io.github.nike442.despotifuck.ui.theme.DsfText
+import io.github.nike442.despotifuck.ui.theme.GradientHeight
+import io.github.nike442.despotifuck.ui.theme.TopGradient
+import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.GeckoView
+
+class ShellActions(
+    val onPrev: () -> Unit,
+    val onPlayPause: () -> Unit,
+    val onNext: () -> Unit,
+    val onWebShown: (GeckoView) -> Unit,
+    val onWebHidden: () -> Unit,
+)
+
+/** The app: tabs (Home, Search, Library), the screen on top of the current tab, the mini-player, the login gate. */
+@Composable
+fun AppShell(
+    stats: SpikeStats,
+    art: Bitmap?,
+    session: GeckoSession?,
+    library: SpotifyLibrary?,
+    a: ShellActions,
+    debug: @Composable () -> Unit,
+) {
+    var nav by remember { mutableStateOf(Nav.start()) }
+    var playlistsAttempt by remember { mutableIntStateOf(0) }
+    var playlists by remember { mutableStateOf<LoadState<List<PlaylistSummary>>>(LoadState.Loading) }
+    val loggedOut = stats.loggedIn == false
+
+    // One list for Home and Library, loaded once (again after logging in, or on Retry).
+    LaunchedEffect(library, playlistsAttempt, loggedOut) {
+        if (library == null || loggedOut) return@LaunchedEffect
+        playlists = LoadState.Loading
+        playlists = retryWhileStarting { library.playlists() }.toLoadState()
+    }
+
+    BackHandler(enabled = nav.back() != null) { nav.back()?.let { nav = it } }
+
+    Box(Modifier.fillMaxSize().background(DsfColors.Background)) {
+        Box(Modifier.fillMaxWidth().height(GradientHeight).background(TopGradient))
+        if (loggedOut) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                LoginScreen(session, a.onWebShown, a.onWebHidden)
+            }
+        } else {
+            Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    when (val top = nav.top) {
+                        Route.Home -> HomeScreen(
+                            playlists = playlists,
+                            onRetry = { playlistsAttempt++ },
+                            onOpen = { nav = nav.push(Route.Playlist(it.uri, it.name)) },
+                            onDebug = { nav = nav.push(Route.Debug) },
+                        )
+                        Route.Search -> SearchScreen()
+                        Route.Library -> ComingNext("Your Library")
+                        is Route.Playlist -> ComingNext(top.name)
+                        Route.Liked -> ComingNext("Liked Songs")
+                        Route.Debug -> debug()
+                    }
+                }
+                if (stats.title.isNotEmpty()) {
+                    MiniPlayer(
+                        title = stats.title,
+                        artist = stats.artist,
+                        playing = stats.playing,
+                        art = art,
+                        onPrev = a.onPrev,
+                        onPlayPause = a.onPlayPause,
+                        onNext = a.onNext,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                    )
+                }
+                BottomBar(nav.tab) { nav = nav.select(it) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComingNext(title: String) {
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(title, style = DsfText.PageHeading)
+        Text("Arrives in the next build.", style = DsfText.RowSubtitle)
+    }
+}
+
+@Composable
+private fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(DsfColors.Background).navigationBarsPadding().height(64.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TabItem(Icons.Filled.Home, "Home", selected == Tab.HOME) { onSelect(Tab.HOME) }
+        TabItem(Icons.Filled.Search, "Search", selected == Tab.SEARCH) { onSelect(Tab.SEARCH) }
+        TabItem(Icons.AutoMirrored.Filled.List, "Library", selected == Tab.LIBRARY) { onSelect(Tab.LIBRARY) }
+    }
+}
+
+@Composable
+private fun RowScope.TabItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+    val color = if (selected) DsfColors.Accent else DsfColors.TextSecondary
+    Column(
+        Modifier.weight(1f).fillMaxHeight().clickable(onClick = onClick),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, contentDescription = null, tint = color)
+        Text(label, fontSize = 12.sp, color = color)
+    }
+}

@@ -14,10 +14,9 @@ import android.os.IBinder
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.darkColorScheme
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,8 +24,11 @@ import androidx.compose.runtime.setValue
 import io.github.nike442.despotifuck.engine.PlaybackService
 import io.github.nike442.despotifuck.engine.PlayerCommand
 import io.github.nike442.despotifuck.engine.SpikeStats
+import io.github.nike442.despotifuck.ui.AppShell
+import io.github.nike442.despotifuck.ui.ShellActions
 import io.github.nike442.despotifuck.ui.SpikeActions
 import io.github.nike442.despotifuck.ui.SpikeScreen
+import io.github.nike442.despotifuck.ui.theme.DsfTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
@@ -35,6 +37,7 @@ class MainActivity : ComponentActivity() {
     private var showWeb by mutableStateOf(false)
     private var fullWeb by mutableStateOf(false)
     private val noStats = MutableStateFlow(SpikeStats())
+    private val noArt = MutableStateFlow<android.graphics.Bitmap?>(null)
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -48,6 +51,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -59,37 +66,55 @@ class MainActivity : ComponentActivity() {
         forwardDebug(getIntent())
 
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
-                Surface {
-                    val svc = service
-                    val stats by (svc?.stats ?: noStats).collectAsState()
-                    SpikeScreen(
-                        stats = stats,
-                        showWeb = showWeb,
-                        fullWeb = fullWeb,
-                        // re-read on every recomposition: the engine swaps sessions after a page-process crash
-                        session = svc?.engine?.session,
-                        a = SpikeActions(
-                            onToggleWeb = { showWeb = !showWeb },
-                            onToggleFullWeb = {
-                                fullWeb = !fullWeb
-                                svc?.appendLog("diag: full screen ${if (fullWeb) "ON" else "OFF"}")
-                            },
-                            onPrev = { svc?.send(PlayerCommand.PREV) },
-                            onPlayPause = { svc?.send(if (stats.playing) PlayerCommand.PAUSE else PlayerCommand.PLAY) },
-                            onNext = { svc?.send(PlayerCommand.NEXT) },
-                            onBattery = ::requestUnrestrictedBattery,
-                            onReload = { svc?.engine?.reload() },
-                            onTestPage = { svc?.engine?.loadTestPage() },
-                            onCopyLog = { copyLog(stats) },
-                            onToggleDesktop = { svc?.setDesktop(!stats.desktop) },
-                            onWebShown = { view ->
-                                view.postDelayed({ svc?.appendLog("diag: web player shown ${view.width}x${view.height}") }, 300)
-                            },
-                            onWebHidden = { svc?.engine?.keepActive() },
-                        ),
-                    )
+            DsfTheme {
+                val svc = service
+                val stats by (svc?.stats ?: noStats).collectAsState()
+                val art by (svc?.art ?: noArt).collectAsState()
+                // re-read on every recomposition: the engine swaps sessions after a page-process crash
+                val session = svc?.engine?.session
+                val onWebShown: (org.mozilla.geckoview.GeckoView) -> Unit = { view ->
+                    view.postDelayed({ svc?.appendLog("diag: web player shown ${view.width}x${view.height}") }, 300)
                 }
+                val onWebHidden: () -> Unit = { svc?.engine?.keepActive() }
+                val onPlayPause = { svc?.send(if (stats.playing) PlayerCommand.PAUSE else PlayerCommand.PLAY); Unit }
+                AppShell(
+                    stats = stats,
+                    art = art,
+                    session = session,
+                    library = svc?.library,
+                    a = ShellActions(
+                        onPrev = { svc?.send(PlayerCommand.PREV) },
+                        onPlayPause = onPlayPause,
+                        onNext = { svc?.send(PlayerCommand.NEXT) },
+                        onWebShown = onWebShown,
+                        onWebHidden = onWebHidden,
+                    ),
+                    debug = {
+                        SpikeScreen(
+                            stats = stats,
+                            showWeb = showWeb,
+                            fullWeb = fullWeb,
+                            session = session,
+                            a = SpikeActions(
+                                onToggleWeb = { showWeb = !showWeb },
+                                onToggleFullWeb = {
+                                    fullWeb = !fullWeb
+                                    svc?.appendLog("diag: full screen ${if (fullWeb) "ON" else "OFF"}")
+                                },
+                                onPrev = { svc?.send(PlayerCommand.PREV) },
+                                onPlayPause = onPlayPause,
+                                onNext = { svc?.send(PlayerCommand.NEXT) },
+                                onBattery = ::requestUnrestrictedBattery,
+                                onReload = { svc?.engine?.reload() },
+                                onTestPage = { svc?.engine?.loadTestPage() },
+                                onCopyLog = { copyLog(stats) },
+                                onToggleDesktop = { svc?.setDesktop(!stats.desktop) },
+                                onWebShown = onWebShown,
+                                onWebHidden = onWebHidden,
+                            ),
+                        )
+                    },
+                )
             }
         }
     }

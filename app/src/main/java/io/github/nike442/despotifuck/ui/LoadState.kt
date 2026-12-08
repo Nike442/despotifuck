@@ -1,0 +1,35 @@
+package io.github.nike442.despotifuck.ui
+
+import io.github.nike442.despotifuck.spotify.CallResult
+import kotlinx.coroutines.delay
+
+sealed interface LoadState<out T> {
+    data object Loading : LoadState<Nothing>
+    data class Loaded<T>(val value: T) : LoadState<T>
+    data class Failed(val error: String) : LoadState<Nothing>
+}
+
+fun <T> CallResult<T>.toLoadState(): LoadState<T> = when (this) {
+    is CallResult.Ok -> LoadState.Loaded(value)
+    is CallResult.Failed -> LoadState.Failed(error)
+}
+
+/** Errors that only mean the hidden web player hasn't finished starting. */
+private val STARTING = setOf("no-session", "no-bridge")
+
+/** Runs [block], and again every [pauseMs] while it fails only because Spotify is still starting. */
+suspend fun <T> retryWhileStarting(
+    attempts: Int = 30,
+    pauseMs: Long = 1_000,
+    delayMs: suspend (Long) -> Unit = { delay(it) },
+    block: suspend () -> CallResult<T>,
+): CallResult<T> {
+    var r = block()
+    var tries = 1
+    while (r is CallResult.Failed && r.error in STARTING && tries < attempts) {
+        delayMs(pauseMs)
+        r = block()
+        tries++
+    }
+    return r
+}

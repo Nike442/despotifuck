@@ -19,8 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import io.github.nike442.despotifuck.AppInfo
 import io.github.nike442.despotifuck.engine.SpikeStats
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
@@ -48,13 +46,13 @@ fun SpikeScreen(stats: SpikeStats, showWeb: Boolean, fullWeb: Boolean, session: 
                 Button(onClick = a.onToggleFullWeb) { Text("Exit full screen") }
                 OutlinedButton(onClick = a.onCopyLog) { Text("Copy log") }
             }
-            key(session) { GeckoHost(session, a, Modifier.fillMaxWidth().weight(1f)) }
+            key(session) { GeckoHost(session, a.onWebShown, a.onWebHidden, Modifier.fillMaxWidth().weight(1f)) }
         }
         return
     }
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(AppInfo.LABEL + " — spike (Gecko)", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text("Debug", fontSize = 22.sp, fontWeight = FontWeight.Bold)
 
         if (stats.loggedIn == false && !showWeb) {
             Button(onClick = a.onToggleFullWeb, modifier = Modifier.fillMaxWidth()) { Text("Log in", fontSize = 20.sp) }
@@ -93,7 +91,7 @@ fun SpikeScreen(stats: SpikeStats, showWeb: Boolean, fullWeb: Boolean, session: 
         }
 
         if (showWeb && session != null) {
-            key(session) { GeckoHost(session, a, Modifier.fillMaxWidth().weight(1f)) }
+            key(session) { GeckoHost(session, a.onWebShown, a.onWebHidden, Modifier.fillMaxWidth().weight(1f)) }
             LazyColumn(Modifier.fillMaxWidth().height(140.dp)) {
                 items(stats.log.asReversed()) { line -> Text(line, fontSize = 10.sp) }
             }
@@ -102,43 +100,5 @@ fun SpikeScreen(stats: SpikeStats, showWeb: Boolean, fullWeb: Boolean, session: 
                 items(stats.log.asReversed()) { line -> Text(line, fontSize = 11.sp) }
             }
         }
-    }
-}
-
-/**
- * Shows the service-owned Gecko session. Only one GeckoView may hold a session at a time, so a new host
- * takes it from the previous one, and a host releases it only if it still holds it.
- */
-@Composable
-private fun GeckoHost(session: GeckoSession, a: SpikeActions, modifier: Modifier) {
-    AndroidView(
-        factory = { ctx ->
-            GeckoView(ctx).also { view ->
-                GeckoHosts.attach(view, session)
-                a.onWebShown(view)
-            }
-        },
-        onRelease = { view ->
-            if (GeckoHosts.detach(view)) a.onWebHidden()
-        },
-        modifier = modifier,
-    )
-}
-
-private object GeckoHosts {
-    private var current: GeckoView? = null
-
-    fun attach(view: GeckoView, session: GeckoSession) {
-        current?.let { if (it !== view) it.releaseSession() }
-        view.setSession(session)
-        current = view
-    }
-
-    /** Returns true if this view was the one holding the session. */
-    fun detach(view: GeckoView): Boolean {
-        if (current !== view) return false
-        view.releaseSession()
-        current = null
-        return true
     }
 }

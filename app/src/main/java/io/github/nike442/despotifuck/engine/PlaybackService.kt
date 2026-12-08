@@ -3,6 +3,7 @@ package io.github.nike442.despotifuck.engine
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.os.Binder
 import android.os.IBinder
 import android.os.PowerManager
@@ -43,6 +44,11 @@ class PlaybackService : Service() {
     private val binder = LocalBinder()
     private val _stats = MutableStateFlow(SpikeStats())
     val stats: StateFlow<SpikeStats> = _stats.asStateFlow()
+
+    private val _art = MutableStateFlow<Bitmap?>(null)
+
+    /** Cover of what's playing (from Gecko's media session), for the mini-player. */
+    val art: StateFlow<Bitmap?> = _art.asStateFlow()
 
     lateinit var engine: GeckoEngine
         private set
@@ -106,7 +112,10 @@ class PlaybackService : Service() {
             onLog = ::appendLog,
             onMessage = ::onExtensionMessage,
             onMedia = ::onMedia,
-            onArtwork = { mediaSession.setArtwork(it) },
+            onArtwork = {
+                mediaSession.setArtwork(it)
+                _art.value = it
+            },
             onSessionReplaced = { _stats.update { it.copy(playerRestarts = it.playerRestarts + 1) } },
         )
         calls = SpotifyCalls(send = engine::postToExtension)
