@@ -1,0 +1,50 @@
+package io.github.nike442.despotifuck.ui
+
+import io.github.nike442.despotifuck.spotify.Page
+import io.github.nike442.despotifuck.spotify.PlaylistHeader
+import io.github.nike442.despotifuck.spotify.TrackItem
+import io.github.nike442.despotifuck.spotify.TrackPage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class TrackPagerTest {
+    private val header = PlaylistHeader("Fixture Playlist A", "Fixture Owner", null)
+
+    private fun page(offset: Int, count: Int, total: Int) = TrackPage(
+        Page(offset, total, List(count) { TrackItem("spotify:track:t${offset + it}", null, "T", listOf("A"), "Al", null, 1_000, true) }),
+        "spotify:playlist:fixtureA",
+        header,
+    )
+
+    @Test
+    fun firstOffsetIsZero() {
+        assertEquals(0, TrackPager().nextOffset())
+    }
+
+    @Test
+    fun nextOffsetAdvancesByLimitNotItemCount() {
+        val p = TrackPager().append(page(0, 98, 300))
+        assertEquals(100, p.nextOffset())
+        assertEquals(98, p.items.size)
+        assertEquals(300, p.total)
+        assertEquals("spotify:playlist:fixtureA", p.contextUri)
+        assertEquals(header, p.header)
+    }
+
+    @Test
+    fun doneWhenOffsetReachesTotal() {
+        val p = TrackPager().append(page(0, 100, 150)).append(page(100, 50, 150))
+        assertNull(p.nextOffset())
+        assertEquals(150, p.items.size)
+        assertEquals("spotify:track:t149", p.items.last().uri)
+        assertNull(TrackPager().append(page(0, 0, 0)).nextOffset())
+    }
+
+    @Test
+    fun staleOrDuplicatePageIgnored() {
+        val p = TrackPager().append(page(0, 100, 300))
+        assertEquals(p, p.append(page(0, 100, 300)))
+        assertEquals(p, p.append(page(200, 100, 300)))
+    }
+}
