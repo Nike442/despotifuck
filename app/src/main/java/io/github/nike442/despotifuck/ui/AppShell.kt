@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Home
@@ -68,6 +70,9 @@ fun AppShell(
     var playlistsAttempt by remember { mutableIntStateOf(0) }
     var playlists by remember { mutableStateOf<LoadState<List<PlaylistSummary>>>(LoadState.Loading) }
     val loggedOut = stats.loggedIn == false
+    // kept here, not in the screens, so Back from a playlist returns to the same spot
+    val homeGrid = rememberLazyGridState()
+    val libraryList = rememberLazyListState()
 
     // One list for Home and Library, loaded once (again after logging in, or on Retry).
     LaunchedEffect(library, playlistsAttempt, loggedOut) {
@@ -93,6 +98,7 @@ fun AppShell(
                             onRetry = { playlistsAttempt++ },
                             onOpen = { nav = nav.push(Route.Playlist(it.uri, it.name)) },
                             onDebug = { nav = nav.push(Route.Debug) },
+                            gridState = homeGrid,
                         )
                         Route.Search -> SearchScreen()
                         Route.Library -> LibraryScreen(
@@ -100,6 +106,7 @@ fun AppShell(
                             onRetry = { playlistsAttempt++ },
                             onOpen = { nav = nav.push(Route.Playlist(it.uri, it.name)) },
                             onLiked = { nav = nav.push(Route.Liked) },
+                            listState = libraryList,
                         )
                         is Route.Playlist -> if (library == null) Spinner() else TrackListScreen(top, top.name, library) { offset, limit ->
                             library.playlistTracks(top.uri, offset, limit)

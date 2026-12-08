@@ -10,7 +10,7 @@ const LIKED = "spotify:playlist:37i9dQZF1F5p3rmiWPIYgZ";
 test("playlists_mapsFixture", () => {
   const page = normalize.playlists(fixture("libraryV3"));
   assert.deepEqual(page, {
-    v: 1, offset: 0, total: 4,
+    v: 1, offset: 0, total: 4, next: 4,
     items: [
       { uri: "spotify:playlist:fixtureA", name: "Fixture Playlist A", owner: "Fixture Owner", imageUrl: "https://i.scdn.co/image/fixtureA" },
       { uri: "spotify:playlist:fixtureB", name: "Fixture Playlist B", owner: "Fixture Owner", imageUrl: null },

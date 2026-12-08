@@ -1,7 +1,7 @@
 /*
  * The logged-in page's session, copied from its own requests (webRequest.onBeforeSendHeaders):
- * auth headers for api-partner, plus the spclient host and the page's player device id.
- * Values stay in memory only and are never logged.
+ * auth headers from api-partner (renewed tokens also from the page's frequent spclient requests), plus the
+ * spclient host and the page's player device id. Values stay in memory only and are never logged.
  */
 (function (root) {
   "use strict";
@@ -10,14 +10,17 @@
     let headers = null;
     let spclient = null;
     let deviceId = null;
+    let tokenSince = 0;
+    let waiters = [];
     const devicePatterns = config.deviceIdFrom.map(function (p) { return new RegExp(p); });
 
+    /** Returns true when this request brought a token we didn't have. */
     function observe(method, url, requestHeaders) {
       let u;
       try {
         u = new URL(url);
       } catch (e) {
-        return;
+        return false;
       }
       if (u.hostname.indexOf("spclient") !== -1) {
         for (let i = 0; i < devicePatterns.length; i++) {
@@ -29,13 +32,41 @@
           }
         }
       }
-      if (config.sessionHosts.indexOf(u.hostname) === -1) return;
+      const sessionHost = config.sessionHosts.indexOf(u.hostname) !== -1;
+      const tokenHost = (config.tokenHostParts || []).some(function (part) { return u.hostname.indexOf(part) !== -1; });
+      if (!sessionHost && !tokenHost) return false;
       const found = {};
       (requestHeaders || []).forEach(function (h) {
         const name = String(h.name).toLowerCase();
         if (config.copyHeaders.indexOf(name) !== -1) found[name] = h.value;
       });
-      if (found.authorization) headers = found;
+      if (!found.authorization) return false;
+      if (!sessionHost && headers === null) return false; // the other headers come from api-partner first
+      const before = headers && headers.authorization;
+      headers = Object.assign({}, headers, found); // header by header: a request missing one keeps the old value
+      if (found.authorization === before) return false;
+      tokenSince = Date.now();
+      const woken = waiters;
+      waiters = [];
+      woken.forEach(function (w) { w(true); });
+      return true;
+    }
+
+    /** Resolves true as soon as the token differs from [stale], false after [ms]. */
+    function awaitNewToken(stale, ms) {
+      if (headers && headers.authorization !== stale) return Promise.resolve(true);
+      return new Promise(function (resolve) {
+        let done = false;
+        const finish = function (renewed) {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          waiters = waiters.filter(function (w) { return w !== finish; });
+          resolve(renewed);
+        };
+        const timer = setTimeout(function () { finish(false); }, ms);
+        waiters.push(finish);
+      });
     }
 
     return {
@@ -44,6 +75,9 @@
       headers: function () { return headers ? Object.assign({}, headers) : null; },
       spclient: function () { return spclient; },
       deviceId: function () { return deviceId; },
+      awaitNewToken: awaitNewToken,
+      /** Whole minutes since the current token first appeared (null before any). */
+      tokenAgeMinutes: function () { return headers ? Math.floor((Date.now() - tokenSince) / 60000) : null; },
     };
   }
 

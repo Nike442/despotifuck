@@ -21,7 +21,8 @@ data class TrackItem(
 
 data class PlaylistHeader(val name: String, val owner: String, val imageUrl: String?)
 
-data class Page<T>(val offset: Int, val total: Int, val items: List<T>)
+/** One page of a list; [next] is where the following page starts (offset + every item Spotify sent, kept or not). */
+data class Page<T>(val offset: Int, val total: Int, val items: List<T>, val next: Int)
 
 /** One page of songs; [contextUri] is what the player plays them as. [header] is null for Liked Songs. */
 data class TrackPage(val page: Page<TrackItem>, val contextUri: String, val header: PlaylistHeader?)
@@ -56,7 +57,7 @@ object Models {
 
     private fun <T> page(o: JSONObject, item: (JSONObject) -> T): Page<T> {
         val items = o.getJSONArray("items")
-        return Page(o.getInt("offset"), o.getInt("total"), List(items.length()) { item(items.getJSONObject(it)) })
+        return Page(o.getInt("offset"), o.getInt("total"), List(items.length()) { item(items.getJSONObject(it)) }, o.getInt("next"))
     }
 
     private fun JSONObject.stringOrNull(key: String): String? = if (isNull(key)) null else getString(key)

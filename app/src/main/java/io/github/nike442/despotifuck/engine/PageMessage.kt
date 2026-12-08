@@ -32,6 +32,13 @@ sealed interface PageMessage {
 object PageMessageParser {
     private const val VERSION = 1
 
+    /** For the log, a message [parse] couldn't read: its type and length only (results carry titles). */
+    fun describeUnreadable(json: String): String {
+        val type = runCatching { JSONObject(json).optString("type") }.getOrNull()
+            ?.takeIf { it.matches(Regex("[a-z-]{1,20}")) } ?: "?"
+        return "type=$type length=${json.length}"
+    }
+
     /** Returns null for anything malformed, unknown or from another protocol version. */
     fun parse(json: String): PageMessage? = try {
         val o = JSONObject(json)

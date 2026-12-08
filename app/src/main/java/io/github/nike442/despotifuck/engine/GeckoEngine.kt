@@ -247,7 +247,7 @@ class GeckoEngine(
     private val portDelegate = object : WebExtension.PortDelegate {
         override fun onPortMessage(message: Any, port: WebExtension.Port) {
             PageMessageParser.parse(message.toString())?.let(onMessage)
-                ?: onLog("diag: unreadable extension message ${message.toString().take(120)}")
+                ?: onLog("diag: unreadable extension message ${PageMessageParser.describeUnreadable(message.toString())}")
         }
 
         override fun onDisconnect(port: WebExtension.Port) {

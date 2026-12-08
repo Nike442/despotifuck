@@ -48,59 +48,80 @@
     const hashes = deps.hashes;
     const normalize = deps.normalize;
     const fetch = deps.fetch;
+    /** Diagnostics only: operation names, codes, counts. Never tokens, names or titles. */
+    const log = deps.log || function () {};
 
     function Failure(code) {
       this.code = code;
     }
 
+    /**
+     * POSTs [body] with the page's session. On http-401 (the page's token expired while it sat idle) it waits up
+     * to config.tokenWaitMs for the page to use a renewed token, then tries once more.
+     */
+    async function post(what, url, body) {
+      for (let attempt = 0; ; attempt++) {
+        const headers = session.headers();
+        if (!headers) throw new Failure("no-session");
+        let res;
+        try {
+          res = await fetch(url, {
+            method: "POST",
+            headers: Object.assign({ "content-type": "application/json;charset=UTF-8" }, headers),
+            body: JSON.stringify(body),
+          });
+        } catch (e) {
+          throw new Failure("network");
+        }
+        if (res.status === 401 && attempt === 0) {
+          log("diag: " + what + " got http-401 (token " + session.tokenAgeMinutes() + " min old), waiting for a new one");
+          if (await session.awaitNewToken(headers.authorization, config.tokenWaitMs)) {
+            log("diag: session: token renewed, trying " + what + " again");
+            continue;
+          }
+          log("diag: session: no new token within " + config.tokenWaitMs + "ms");
+        }
+        if (!res.ok) throw new Failure("http-" + res.status);
+        return res;
+      }
+    }
+
+    /** A GraphQL error's name when it is a bare name (e.g. PersistedQueryNotFound); "?" for anything else. */
+    function errorName(errors) {
+      const message = errors && errors[0] && errors[0].message;
+      return typeof message === "string" && /^[A-Za-z][A-Za-z0-9_]{2,60}$/.test(message) ? message : "?";
+    }
+
     async function query(op, variables) {
-      const headers = session.headers();
-      if (!headers) throw new Failure("no-session");
+      if (!session.headers()) throw new Failure("no-session");
       const hash = hashes.get(op);
       if (!hash) throw new Failure("no-hash:" + op);
-      let res;
-      try {
-        res = await fetch(config.pathfinderUrl, {
-          method: "POST",
-          headers: Object.assign({ "content-type": "application/json;charset=UTF-8" }, headers),
-          body: JSON.stringify({
-            variables: variables,
-            operationName: op,
-            extensions: { persistedQuery: { version: 1, sha256Hash: hash } },
-          }),
-        });
-      } catch (e) {
-        throw new Failure("network");
-      }
-      if (!res.ok) throw new Failure("http-" + res.status);
+      const res = await post(op, config.pathfinderUrl, {
+        variables: variables,
+        operationName: op,
+        extensions: { persistedQuery: { version: 1, sha256Hash: hash } },
+      });
       let body;
       try {
         body = await res.json();
       } catch (e) {
         throw new Failure("bad-response");
       }
-      if (!body || (!body.data && body.errors)) throw new Failure("api-error");
+      if (body && !body.data && body.errors) {
+        log("diag: " + op + " api-error " + errorName(body.errors));
+        throw new Failure("api-error");
+      }
+      if (!body) throw new Failure("api-error");
       return body;
     }
 
     /** POSTs a player command to the page's own device. */
     async function command(body) {
-      const headers = session.headers();
-      if (!headers) throw new Failure("no-session");
+      if (!session.headers()) throw new Failure("no-session");
       const device = session.deviceId();
       const origin = session.spclient();
       if (!device || !origin) throw new Failure("no-device");
-      let res;
-      try {
-        res = await fetch(origin + config.play.path.split("$device").join(device), {
-          method: "POST",
-          headers: Object.assign({ "content-type": "application/json;charset=UTF-8" }, headers),
-          body: JSON.stringify(body),
-        });
-      } catch (e) {
-        throw new Failure("network");
-      }
-      if (!res.ok) throw new Failure("http-" + res.status);
+      await post("player command", origin + config.play.path.split("$device").join(device), body);
     }
 
     /** args {context, track?, uid?, index?, shuffle?}: shuffle true/false sets shuffle first; absent leaves it. */
@@ -127,25 +148,34 @@
       }
     }
 
-    async function op(name, args, read) {
+    /** Runs config.ops[name] and reads the answer; item types the reader doesn't know are logged by name. */
+    async function op(fn, name, args, read) {
       const spec = config.ops[name];
       const raw = await query(spec.op, fill(spec.variables, args));
-      return shaped(read, raw);
+      const unknown = {};
+      const report = function (kind) { unknown[kind] = (unknown[kind] || 0) + 1; };
+      try {
+        return shaped(function (r) { return read(r, report); }, raw);
+      } finally {
+        Object.keys(unknown).forEach(function (kind) {
+          log("diag: " + fn + " skipped unknown " + kind + " x" + unknown[kind]);
+        });
+      }
     }
 
     const fns = {
       me: function () {
-        return op("me", {}, normalize.me);
+        return op("me", "me", {}, normalize.me);
       },
       "library.playlists": function (args) {
-        return op("playlists", { offset: args.offset, limit: args.limit }, normalize.playlists);
+        return op("library.playlists", "playlists", { offset: args.offset, limit: args.limit }, normalize.playlists);
       },
       "playlist.tracks": function (args) {
-        return op("playlist", { uri: args.uri, offset: args.offset, limit: args.limit }, normalize.playlist);
+        return op("playlist.tracks", "playlist", { uri: args.uri, offset: args.offset, limit: args.limit }, normalize.playlist);
       },
       "liked.tracks": function (args) {
-        return op("liked", { offset: args.offset, limit: args.limit }, function (raw) {
-          return normalize.liked(raw, config.likedSongsUri);
+        return op("liked.tracks", "liked", { offset: args.offset, limit: args.limit }, function (raw, report) {
+          return normalize.liked(raw, config.likedSongsUri, report);
         });
       },
       "player.play": play,

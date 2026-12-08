@@ -5,8 +5,9 @@ import io.github.nike442.despotifuck.spotify.TrackItem
 import io.github.nike442.despotifuck.spotify.TrackPage
 
 /**
- * The songs of one list, loaded [limit] at a time. Pages advance by [limit], not by how many items a page kept
- * (podcast episodes are dropped), and a page that isn't the next one is ignored.
+ * The songs of one list, asked for [limit] at a time. Pages advance by what Spotify sent (Page.next), not by how
+ * many songs a page kept (podcast episodes are dropped) nor by what was asked; an empty page ends the list.
+ * A page that isn't the next one is ignored.
  */
 data class TrackPager(
     val limit: Int = 100,
@@ -23,7 +24,7 @@ data class TrackPager(
         if (p.page.offset != nextOffset()) return this
         return copy(
             items = items + p.page.items,
-            loadedUpTo = p.page.offset + limit,
+            loadedUpTo = if (p.page.next > p.page.offset) p.page.next else maxOf(p.page.total, p.page.offset),
             total = p.page.total,
             contextUri = p.contextUri,
             header = p.header ?: header,

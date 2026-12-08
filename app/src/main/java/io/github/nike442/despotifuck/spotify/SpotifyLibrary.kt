@@ -11,10 +11,13 @@ import org.json.JSONObject
 class SpotifyLibrary(
     private val caller: Caller,
     private val delayMs: suspend (Long) -> Unit = { delay(it) },
+    /** Diagnostics: function names, error codes and timings only. */
+    private val log: (String) -> Unit = {},
+    private val clockMs: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     suspend fun me(): CallResult<Me> = get("me", JSONObject(), Models::me)
 
-    /** Every playlist in the library (folders flattened), fetched [PLAYLIST_PAGE] at a time. */
+    /** Every playlist in the library (folders flattened), asked for [PLAYLIST_PAGE] at a time. */
     suspend fun playlists(): CallResult<List<PlaylistSummary>> {
         val all = mutableListOf<PlaylistSummary>()
         var offset = 0
@@ -25,8 +28,8 @@ class SpotifyLibrary(
                 is CallResult.Failed -> return r
             }
             all += page.items
-            offset += PLAYLIST_PAGE
-            if (page.items.isEmpty() || offset >= page.total) return CallResult.Ok(all)
+            if (page.next <= offset || page.next >= page.total) return CallResult.Ok(all) // nothing sent, or done
+            offset = page.next
         }
     }
 
@@ -56,12 +59,14 @@ class SpotifyLibrary(
     }
 
     private suspend fun <T> get(fn: String, args: JSONObject, parse: (JSONObject) -> T): CallResult<T> {
+        val started = clockMs()
         var r = caller.call(fn, args)
         if (r is CallResult.Failed && r.error == AUTH_EXPIRED) {
+            log("diag: call $fn got $AUTH_EXPIRED, retrying in ${AUTH_RETRY_DELAY_MS / 1_000}s")
             delayMs(AUTH_RETRY_DELAY_MS)
             r = caller.call(fn, args)
         }
-        return when (r) {
+        val result: CallResult<T> = when (r) {
             is CallResult.Failed -> r
             is CallResult.Ok -> try {
                 CallResult.Ok(parse(r.value))
@@ -69,6 +74,8 @@ class SpotifyLibrary(
                 CallResult.Failed("bad-response")
             }
         }
+        if (result is CallResult.Failed) log("diag: call $fn failed ${result.error} ${clockMs() - started}ms")
+        return result
     }
 
     companion object {

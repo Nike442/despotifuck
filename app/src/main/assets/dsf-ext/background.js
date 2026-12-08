@@ -217,12 +217,17 @@ const calls = DsfCalls.create({
   hashes: hashes,
   normalize: DsfNormalize,
   fetch: function (url, init) { return fetch(url, init); },
+  log: function (line) { send({ type: "log", msg: line }); },
 });
 const scannedBundles = {};
+let tokensSeen = 0;
 
 browser.webRequest.onBeforeSendHeaders.addListener(
   function (details) {
-    session.observe(details.method, details.url, details.requestHeaders);
+    if (session.observe(details.method, details.url, details.requestHeaders)) {
+      tokensSeen++;
+      send({ type: "log", msg: "diag: session: token " + (tokensSeen === 1 ? "captured" : "renewed") }); // never the value
+    }
   },
   { urls: ["https://api-partner.spotify.com/*", "https://*.spotify.com/*"] },
   ["requestHeaders"]

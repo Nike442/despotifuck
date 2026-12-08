@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -32,6 +33,7 @@ fun LibraryScreen(
     onRetry: () -> Unit,
     onOpen: (PlaylistSummary) -> Unit,
     onLiked: () -> Unit,
+    listState: LazyListState,
 ) {
     Column(Modifier.fillMaxSize()) {
         Text("Library", style = DsfText.PageHeading, modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp))
@@ -42,7 +44,7 @@ fun LibraryScreen(
         when (playlists) {
             LoadState.Loading -> Spinner()
             is LoadState.Failed -> ErrorBox(playlists.error, onRetry)
-            is LoadState.Loaded -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+            is LoadState.Loaded -> LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 16.dp)) {
                 items(playlists.value) { p -> PlaylistRow(p) { onOpen(p) } }
             }
         }

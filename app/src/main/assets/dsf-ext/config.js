@@ -12,6 +12,10 @@
     copyHeaders: ["authorization", "client-token", "app-platform", "spotify-app-version"],
     /** Hosts whose requests carry the page's session. */
     sessionHosts: ["api-partner.spotify.com"],
+    /** Hosts (name contains) whose requests also show a renewed token; the page talks to them far more often. */
+    tokenHostParts: ["spclient"],
+    /** After an http-401, how long to wait for the page to renew its token before giving up. */
+    tokenWaitMs: 8000,
     bundle: { host: "open.spotifycdn.com", pathPrefix: "/cdn/build/web-player/" },
     /** How the web player's scripts define GraphQL operations: new X.l("name","query","<sha256>",null). */
     hashPattern: '"([A-Za-z0-9_]+)","(query|mutation)","([0-9a-f]{64})"',

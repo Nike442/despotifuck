@@ -119,7 +119,7 @@ class PlaybackService : Service() {
             onSessionReplaced = { _stats.update { it.copy(playerRestarts = it.playerRestarts + 1) } },
         )
         calls = SpotifyCalls(send = engine::postToExtension)
-        library = SpotifyLibrary(calls)
+        library = SpotifyLibrary(calls, log = ::appendLog)
     }
 
     /** Commands from the app UI and the system media controls (see PlayerCommand). */
