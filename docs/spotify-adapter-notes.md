@@ -49,3 +49,11 @@ Everything the app knows about Spotify's web player lives in `app/src/main/asset
   play/pause, next, previous, stop) plus a hand-built MediaStyle notification. The watch then controls it like the
   official Spotify app: pause, play, next, previous all verified on Niko's Watch7, and the Now Bar still works.
 - Keep it this way in the real app: don't bring back a Media3 `MediaSession`.
+
+## Status-bar chip (2026-12-08)
+
+- Our Live Update (`LiveChip`, id 4242, ProgressStyle + `setShortCriticalText`) gets `FLAG_PROMOTED_ONGOING` from
+  Android, yet One UI 8 draws only the app icon in the status bar. One UI gates third-party Live Updates (a developer
+  option "Live notifications for all apps" existed in the beta), so this is Samsung's side.
+- One UI also posts its own media live activity for our session (`com.android.systemui`, channel
+  `MediaOngoingActivity`); that's what feeds the Now Bar.

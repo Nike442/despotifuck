@@ -59,10 +59,9 @@ Working on the phone: login, picking specific songs, long screen-off playback, a
 seamless"), notification card, lock-screen Now Bar, earbuds, page-process crash recovery, skip throttle,
 **Galaxy Watch buttons** (fixed 2026-12-08 by dropping Media3 for the platform `MediaSession`; the log line
 `diag: system command … from com.samsung.wearable.watch7plugin` shows each watch press arriving).
+Known limit: the status-bar chip shows only the DF icon. Android does promote it (`FLAG_PROMOTED_ONGOING` set,
+checked 2026-12-08), so the icon-only look is One UI's rendering, not ours. Not worth more time.
 
 Open, in order:
-1. **Status-bar chip shows only the DF icon.** `hasPromotableCharacteristics()=true`, `canPostPromotedNotifications()=true`.
-   Check `dumpsys notification` for `FLAG_PROMOTED_ONGOING`. If it's set and Samsung still shows only the icon, it's
-   One UI gating; tell Niko and move on.
-2. Then the real app: write the build plan for the Melo-style screens (home, search, library, now playing with lyrics
+1. The real app: write the build plan for the Melo-style screens (home, search, library, now playing with lyrics
    and queue, add-to-playlist, local music, history) from the design doc, for the S23+ only.
