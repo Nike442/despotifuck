@@ -6,3 +6,7 @@ build/
 *.iml
 .DS_Store
 node_modules/
+logs/
+shots/
+build-out/
+.claude/settings.local.json

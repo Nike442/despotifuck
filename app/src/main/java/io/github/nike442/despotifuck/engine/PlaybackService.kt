@@ -209,6 +209,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     fun appendLog(line: String) {
+        android.util.Log.i("DSF", line) // also readable over adb: `adb logcat -s DSF`
         _stats.update { it.copy(log = (it.log + line).takeLast(MAX_LOG)) }
     }
 
