@@ -63,3 +63,48 @@ test("observe_capturesSpclientOriginAndDeviceId", () => {
   assert.equal(t.spclient(), "https://gew4-spclient.spotify.com");
   assert.equal(t.deviceId(), dev);
 });
+
+const SPCLIENT_STATE = "https://gue1-spclient.spotify.com/track-playback/v1/devices/" + "d".repeat(40) + "/state";
+
+test("observe_takesRenewedTokenFromSpclientRequests", () => {
+  const s = create(config);
+  s.observe("POST", API, headers("old"));
+  s.observe("PUT", SPCLIENT_STATE, [{ name: "Authorization", value: "Bearer renewed" }]);
+  assert.equal(s.headers().authorization, "Bearer renewed");
+  assert.equal(s.headers()["client-token"], "fixture-client"); // merged, not replaced
+  assert.equal(s.headers()["app-platform"], "WebPlayer");
+});
+
+test("observe_spclientAlone_isNotASession", () => {
+  const s = create(config);
+  s.observe("PUT", SPCLIENT_STATE, [{ name: "Authorization", value: "Bearer x" }]);
+  assert.equal(s.ready(), false); // client-token etc. come from api-partner first
+});
+
+test("observe_reportsWhenTheTokenChanges", () => {
+  const s = create(config);
+  assert.equal(s.observe("POST", API, headers("a")), true);
+  assert.equal(s.observe("POST", API, headers("a")), false);
+  assert.equal(s.observe("PUT", SPCLIENT_STATE, [{ name: "authorization", value: "Bearer b" }]), true);
+  assert.equal(s.observe("GET", "https://i.scdn.co/image/x", headers("c")), false);
+});
+
+test("awaitNewToken_resolvesWhenTheTokenChanges", async () => {
+  const s = create(config);
+  s.observe("POST", API, headers("old"));
+  const waiting = s.awaitNewToken("Bearer old", 1000);
+  setTimeout(() => s.observe("PUT", SPCLIENT_STATE, [{ name: "authorization", value: "Bearer renewed" }]), 5);
+  assert.equal(await waiting, true);
+});
+
+test("awaitNewToken_alreadyRenewed_resolvesAtOnce", async () => {
+  const s = create(config);
+  s.observe("POST", API, headers("renewed"));
+  assert.equal(await s.awaitNewToken("Bearer old", 1000), true);
+});
+
+test("awaitNewToken_givesUpAfterTimeout", async () => {
+  const s = create(config);
+  s.observe("POST", API, headers("old"));
+  assert.equal(await s.awaitNewToken("Bearer old", 20), false);
+});

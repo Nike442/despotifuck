@@ -31,7 +31,7 @@ class ModelsTest {
     @Test
     fun playlistPage_parses() {
         val o = JSONObject(
-            """{"v":1,"offset":0,"total":4,"items":[
+            """{"v":1,"offset":0,"total":4,"next":4,"items":[
               {"uri":"spotify:playlist:fixtureA","name":"Fixture Playlist A","owner":"Fixture Owner","imageUrl":"https://i.scdn.co/image/fixtureA"},
               {"uri":"spotify:playlist:fixtureB","name":"Fixture Playlist B","owner":"Fixture Owner","imageUrl":null}]}"""
         )
@@ -42,6 +42,7 @@ class ModelsTest {
                     PlaylistSummary("spotify:playlist:fixtureA", "Fixture Playlist A", "Fixture Owner", "https://i.scdn.co/image/fixtureA"),
                     PlaylistSummary("spotify:playlist:fixtureB", "Fixture Playlist B", "Fixture Owner", null),
                 ),
+                next = 4,
             ),
             Models.playlistPage(o),
         )
@@ -50,13 +51,13 @@ class ModelsTest {
     @Test
     fun trackPage_parsesNullables() {
         val o = JSONObject(
-            """{"v":1,"offset":0,"total":2,"contextUri":"spotify:playlist:liked","header":null,"items":[
+            """{"v":1,"offset":0,"total":2,"next":1,"contextUri":"spotify:playlist:liked","header":null,"items":[
               {"uri":"spotify:track:fixtureL1","uid":null,"title":"Fixture Liked 1","artists":["Fixture Artist"],
                "album":"Fixture Album","imageUrl":null,"durationMs":200001,"playable":true}]}"""
         )
         assertEquals(
             TrackPage(
-                Page(0, 2, listOf(TrackItem("spotify:track:fixtureL1", null, "Fixture Liked 1", listOf("Fixture Artist"), "Fixture Album", null, 200001L, true))),
+                Page(0, 2, listOf(TrackItem("spotify:track:fixtureL1", null, "Fixture Liked 1", listOf("Fixture Artist"), "Fixture Album", null, 200001L, true)), next = 1),
                 "spotify:playlist:liked",
                 null,
             ),
@@ -67,7 +68,7 @@ class ModelsTest {
     @Test
     fun trackPage_parsesHeaderAndUid() {
         val o = JSONObject(
-            """{"v":1,"offset":100,"total":300,"contextUri":"spotify:playlist:fixtureA",
+            """{"v":1,"offset":100,"total":300,"next":200,"contextUri":"spotify:playlist:fixtureA",
               "header":{"name":"Fixture Playlist A","owner":"Fixture Owner","imageUrl":"https://i.scdn.co/image/fixtureA"},
               "items":[{"uri":"spotify:track:fixtureT1","uid":"fixtureU1","title":"Fixture Song 1","artists":["Fixture Artist","Fixture Feat"],
                "album":"Fixture Album","imageUrl":"https://i.scdn.co/image/fixtureC1","durationMs":185000,"playable":false}]}"""
@@ -75,6 +76,7 @@ class ModelsTest {
         val page = Models.trackPage(o)
         assertEquals(PlaylistHeader("Fixture Playlist A", "Fixture Owner", "https://i.scdn.co/image/fixtureA"), page.header)
         assertEquals(100, page.page.offset)
+        assertEquals(200, page.page.next)
         assertEquals("fixtureU1", page.page.items[0].uid)
         assertEquals(listOf("Fixture Artist", "Fixture Feat"), page.page.items[0].artists)
         assertEquals(false, page.page.items[0].playable)

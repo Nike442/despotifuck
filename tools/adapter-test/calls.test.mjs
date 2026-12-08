@@ -19,8 +19,10 @@ function response(status, body) {
   return { ok: status >= 200 && status < 300, status: status, json: async () => body, text: async () => JSON.stringify(body) };
 }
 
+const TEST_CONFIG = Object.assign({}, config, { tokenWaitMs: 30 });
+
 function setup(answer, { loggedIn = true, bundle = '"profileAttributes","query","' + "9".repeat(64) + '"' } = {}) {
-  const session = sessions.create(config);
+  const session = sessions.create(TEST_CONFIG);
   if (loggedIn) session.observe("POST", API, AUTH);
   const h = hashes.create(Object.assign({}, config, { fallbackHashes: {} }));
   h.scan(bundle);
@@ -29,8 +31,16 @@ function setup(answer, { loggedIn = true, bundle = '"profileAttributes","query",
     seen.push({ url: url, init: init, body: init && init.body ? JSON.parse(init.body) : null });
     return answer(url, init, seen.length);
   };
-  return { calls: create({ config: config, session: session, hashes: h, normalize: normalize, fetch: fetch }), seen: seen, session: session };
+  const logs = [];
+  const calls = create({
+    config: TEST_CONFIG, session: session, hashes: h, normalize: normalize, fetch: fetch,
+    log: function (line) { logs.push(line); },
+  });
+  return { calls: calls, seen: seen, session: session, logs: logs };
 }
+
+const LIBRARY_BUNDLE = ["libraryV3", "fetchPlaylist", "fetchLibraryTracks"]
+  .map((op, i) => '"' + op + '","query","' + String(i + 3).repeat(64) + '"').join(";");
 
 const call = (fn, args) => ({ cmd: "call", id: 7, fn: fn, args: args || {} });
 
@@ -74,13 +84,58 @@ test("run_missingHash_reportsNoHash", async () => {
 });
 
 test("run_http401_reportsHttp401", async () => {
-  const { calls } = setup(() => response(401, {}));
+  const { calls, seen } = setup(() => response(401, {}));
   assert.equal((await calls.run(call("me"))).error, "http-401");
+  assert.equal(seen.length, 1); // no new token appeared, so no second try
+});
+
+test("run_http401_waitsForTheRenewedTokenAndRetries", async () => {
+  let s;
+  const setupResult = setup((url, init, n) => {
+    if (n === 1) {
+      setTimeout(() => s.observe("POST", API, [{ name: "authorization", value: "Bearer renewed" }]), 5);
+      return response(401, {});
+    }
+    return response(200, require("./fixtures/profileAttributes.json"));
+  });
+  s = setupResult.session;
+  const answer = await setupResult.calls.run(call("me"));
+  assert.equal(answer.ok, true);
+  assert.equal(setupResult.seen.length, 2);
+  assert.equal(setupResult.seen[1].init.headers.authorization, "Bearer renewed");
+  assert.equal(setupResult.seen[1].init.headers["client-token"], "fixture-client");
+});
+
+test("run_http401_logsTokenAgeWithoutTheToken", async () => {
+  const { calls, logs } = setup(() => response(401, {}));
+  await calls.run(call("me"));
+  assert.ok(logs.some((l) => /^diag: profileAttributes got http-401 \(token \d+ min old\)/.test(l)), logs.join("\n"));
+  assert.ok(logs.every((l) => l.indexOf("fixture-token") === -1));
 });
 
 test("run_graphqlErrorsWithoutData_reportsApiError", async () => {
   const { calls } = setup(() => response(200, { errors: [{ message: "PersistedQueryNotFound" }] }));
   assert.equal((await calls.run(call("me"))).error, "api-error");
+});
+
+test("run_apiError_logsTheErrorNameOnlyWhenItIsAPlainName", async () => {
+  const named = setup(() => response(200, { errors: [{ message: "PersistedQueryNotFound" }] }));
+  await named.calls.run(call("me"));
+  assert.ok(named.logs.includes("diag: profileAttributes api-error PersistedQueryNotFound"), named.logs.join("\n"));
+
+  const sentence = setup(() => response(200, { errors: [{ message: "Playlist Fixture Name not found" }] }));
+  await sentence.calls.run(call("me"));
+  assert.ok(sentence.logs.includes("diag: profileAttributes api-error ?"), sentence.logs.join("\n"));
+});
+
+test("run_unknownItemTypes_areLoggedByName", async () => {
+  const raw = structuredClone(require("./fixtures/fetchPlaylist.json"));
+  raw.data.playlistV2.content.items[1].itemV2.__typename = "PodcastClipResponseWrapper";
+  raw.data.playlistV2.content.items[1].itemV2.data.__typename = "Clip";
+  const { calls, logs } = setup(() => response(200, raw), { bundle: LIBRARY_BUNDLE });
+  const answer = await calls.run(call("playlist.tracks", { uri: "spotify:playlist:fixtureA", offset: 0, limit: 100 }));
+  assert.equal(answer.ok, true);
+  assert.ok(logs.includes("diag: playlist.tracks skipped unknown PodcastClipResponseWrapper/Clip x1"), logs.join("\n"));
 });
 
 test("run_networkFailure_reportsNetwork", async () => {
@@ -103,8 +158,6 @@ test("run_me_returnsNormalizedUser", async () => {
   });
 });
 
-const LIBRARY_BUNDLE = ["libraryV3", "fetchPlaylist", "fetchLibraryTracks"]
-  .map((op, i) => '"' + op + '","query","' + String(i + 3).repeat(64) + '"').join(";");
 
 test("run_playlists_sendsPagingAndReturnsNormalized", async () => {
   const { calls, seen } = setup(() => response(200, require("./fixtures/libraryV3.json")), { bundle: LIBRARY_BUNDLE });

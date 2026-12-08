@@ -16,11 +16,12 @@ class SpotifyLibraryTest {
     }
 
     private val delays = mutableListOf<Long>()
+    private val logs = mutableListOf<String>()
 
-    private fun library(caller: Caller) = SpotifyLibrary(caller, delayMs = { delays += it })
+    private fun library(caller: Caller) = SpotifyLibrary(caller, delayMs = { delays += it }, log = { logs += it }, clockMs = { 0L })
 
-    private fun playlistsPage(offset: Int, count: Int, total: Int) = JSONObject()
-        .put("v", 1).put("offset", offset).put("total", total)
+    private fun playlistsPage(offset: Int, count: Int, total: Int, next: Int = offset + count) = JSONObject()
+        .put("v", 1).put("offset", offset).put("total", total).put("next", next)
         .put(
             "items",
             JSONArray((0 until count).map {
@@ -29,7 +30,7 @@ class SpotifyLibraryTest {
         )
 
     private val me = JSONObject("""{"v":1,"userId":"fixtureuser","name":"Fixture Name"}""")
-    private val trackPage = JSONObject("""{"v":1,"offset":0,"total":0,"contextUri":"spotify:playlist:x","header":null,"items":[]}""")
+    private val trackPage = JSONObject("""{"v":1,"offset":0,"total":0,"next":0,"contextUri":"spotify:playlist:x","header":null,"items":[]}""")
 
     @Test
     fun playlists_fetchesAllPages() = runTest {
@@ -83,6 +84,45 @@ class SpotifyLibraryTest {
 
         assertEquals(CallResult.Failed("http-401"), library(caller).me())
         assertEquals(2, caller.seen.size)
+    }
+
+    @Test
+    fun playlists_advanceByWhatSpotifyReturned() = runTest {
+        // Spotify sends at most 20 per page here, although 50 were asked for
+        val caller = FakeCaller { _, args, _ ->
+            val offset = args.getInt("offset")
+            CallResult.Ok(playlistsPage(offset, minOf(20, 50 - offset), 50))
+        }
+
+        val r = library(caller).playlists() as CallResult.Ok
+
+        assertEquals(listOf(0, 20, 40), caller.seen.map { it.second.getInt("offset") })
+        assertEquals(50, r.value.size)
+    }
+
+    @Test
+    fun failure_isLoggedWithFunctionAndCode() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Failed("http-500") }
+
+        library(caller).playlistTracks("spotify:playlist:fixtureA", offset = 0)
+
+        assertEquals(listOf("diag: call playlist.tracks failed http-500 0ms"), logs)
+    }
+
+    @Test
+    fun authRetry_isLogged() = runTest {
+        val caller = FakeCaller { _, _, n -> if (n == 1) CallResult.Failed("http-401") else CallResult.Ok(me) }
+
+        library(caller).me()
+
+        assertEquals(listOf("diag: call me got http-401, retrying in 2s"), logs)
+    }
+
+    @Test
+    fun success_isNotLogged() = runTest {
+        library(FakeCaller { _, _, _ -> CallResult.Ok(me) }).me()
+
+        assertEquals(emptyList<String>(), logs)
     }
 
     @Test

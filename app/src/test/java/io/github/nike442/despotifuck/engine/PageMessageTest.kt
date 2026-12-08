@@ -69,6 +69,13 @@ class PageMessageTest {
     }
 
     @Test
+    fun describeUnreadable_showsTypeAndLengthOnly() {
+        val json = """{"v":1,"type":"result","id":"x","ok":true,"data":{"title":"Fixture Song"}}"""
+        assertEquals("type=result length=${json.length}", PageMessageParser.describeUnreadable(json))
+        assertEquals("type=? length=5", PageMessageParser.describeUnreadable("hello"))
+    }
+
+    @Test
     fun parse_resultOk_keepsDataJson() {
         val msg = PageMessageParser.parse("""{"v":1,"type":"result","id":3,"ok":true,"data":{"v":1,"userId":"u"}}""")
         val r = msg as PageMessage.Result

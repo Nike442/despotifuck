@@ -70,3 +70,48 @@ test("normalize_wrongShape_throws", () => {
   assert.throws(() => normalize.playlist({ data: { playlistV2: { __typename: "NotFound" } } }));
   assert.throws(() => normalize.liked({ data: { me: {} } }, LIKED));
 });
+
+test("pages_nextCountsEveryItemSpotifyReturned", () => {
+  // 3 items came back (one an episode, dropped): the next page starts after all 3
+  assert.equal(normalize.playlist(fixture("fetchPlaylist")).next, 3);
+  assert.equal(normalize.playlists(fixture("libraryV3")).next, 4);
+  assert.equal(normalize.liked(fixture("fetchLibraryTracks"), LIKED).next, 2);
+  const later = fixture("fetchLibraryTracks");
+  later.data.me.library.tracks.pagingInfo.offset = 100;
+  later.data.me.library.tracks.totalCount = 102;
+  assert.equal(normalize.liked(later, LIKED).next, 102);
+});
+
+test("unknownItemTypesOnly_throws", () => {
+  const lib = fixture("libraryV3");
+  lib.data.me.libraryV3.items.forEach((x) => { x.item.__typename = "NewWrapper"; });
+  assert.throws(() => normalize.playlists(lib));
+
+  const pl = fixture("fetchPlaylist");
+  pl.data.playlistV2.content.items.forEach((x) => { x.itemV2.__typename = "NewWrapper"; });
+  assert.throws(() => normalize.playlist(pl));
+
+  const liked = fixture("fetchLibraryTracks");
+  liked.data.me.library.tracks.items.forEach((x) => { x.track.data.__typename = "Song"; });
+  assert.throws(() => normalize.liked(liked, LIKED));
+});
+
+test("knownSkipsOnly_isAnEmptyPageNotAnError", () => {
+  const lib = fixture("libraryV3");
+  lib.data.me.libraryV3.items = lib.data.me.libraryV3.items.filter((x) => x.item.__typename !== "PlaylistResponseWrapper");
+  assert.deepEqual(normalize.playlists(lib).items, []);
+
+  const pl = fixture("fetchPlaylist");
+  pl.data.playlistV2.content.items = [pl.data.playlistV2.content.items[1]]; // only the episode
+  assert.deepEqual(normalize.playlist(pl).items, []);
+});
+
+test("unknownItemTypes_areReported", () => {
+  const pl = fixture("fetchPlaylist");
+  pl.data.playlistV2.content.items[1].itemV2.__typename = "PodcastClipResponseWrapper";
+  pl.data.playlistV2.content.items[1].itemV2.data.__typename = "Clip";
+  const seen = [];
+  const page = normalize.playlist(pl, (kind) => seen.push(kind));
+  assert.equal(page.items.length, 2);
+  assert.deepEqual(seen, ["PodcastClipResponseWrapper/Clip"]);
+});
