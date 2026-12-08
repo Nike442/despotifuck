@@ -63,5 +63,7 @@ Known limit: the status-bar chip shows only the DF icon. Android does promote it
 checked 2026-12-08), so the icon-only look is One UI's rendering, not ours. Not worth more time.
 
 Open, in order:
-1. The real app: write the build plan for the Melo-style screens (home, search, library, now playing with lyrics
-   and queue, add-to-playlist, local music, history) from the design doc, for the S23+ only.
+1. The real app, milestone M1 (Spotify bridge + Library screens): plan in
+   `docs/superpowers/plans/2026-12-08-m1-bridge-and-library.md`, waiting for Niko's review. Task 1 needs Niko for
+   ~5 minutes of tapping in the web player. M2–M6 (search, now playing, home/history, local music, polish) are
+   outlined at the end of that plan and each gets its own plan after M1.
