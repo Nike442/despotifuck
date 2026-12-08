@@ -122,6 +122,10 @@ class PlaybackService : Service() {
             }
             is PageMessage.Log -> appendLog(msg.msg)
             is PageMessage.State -> Unit // state now comes from Gecko's media session
+            is PageMessage.Dump -> {
+                DumpWriter.write(this, msg.name, msg.body)
+                appendLog("diag: dump saved ${DumpWriter.safeName(msg.name)} (${msg.body.length} chars)")
+            }
         }
     }
 
@@ -164,13 +168,33 @@ class PlaybackService : Service() {
         _stats.update { it.copy(log = (it.log + line).takeLast(MAX_LOG)) }
     }
 
-    /** The notification card's own buttons land here. */
+    /** The notification card's own buttons and adb debug commands (via MainActivity) land here. */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_DEBUG) {
+            val cmd = DebugCommand.parse(intent.getStringExtra(EXTRA_DEBUG))
+            if (cmd == null) appendLog("diag: unknown debug command") else runDebug(cmd)
+            return START_STICKY
+        }
         SystemMediaState.commandFor(intent?.action)?.let { cmd ->
             appendLog("diag: notification button $cmd")
             send(cmd)
         }
         return START_STICKY
+    }
+
+    private fun runDebug(cmd: DebugCommand) {
+        when (cmd) {
+            is DebugCommand.TraceApi -> {
+                val cleared = DumpWriter.clear(this)
+                val sent = engine.postToExtension(org.json.JSONObject().put("cmd", "trace-api").put("seconds", cmd.seconds))
+                appendLog(
+                    if (sent) "diag: API trace started for ${cmd.seconds}s (cleared $cleared old dumps)"
+                    else "diag: API trace not started: no extension connection yet, try again in a few seconds"
+                )
+            }
+            DebugCommand.ClearDumps -> appendLog("diag: cleared ${DumpWriter.clear(this)} dumps")
+            DebugCommand.SelfTest -> appendLog("selftest: not available yet")
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? =
@@ -186,6 +210,8 @@ class PlaybackService : Service() {
 
     companion object {
         const val ACTION_LOCAL_BIND = "io.github.nike442.despotifuck.LOCAL_BIND"
+        const val ACTION_DEBUG = "io.github.nike442.despotifuck.DEBUG"
+        const val EXTRA_DEBUG = "dsf_debug"
         private const val MAX_LOG = 300
         private const val AD_TRACE_SECONDS = 20
         private const val CHIP_TICK_MS = 5_000L

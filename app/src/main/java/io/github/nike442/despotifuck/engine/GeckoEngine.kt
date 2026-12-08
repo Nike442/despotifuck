@@ -258,11 +258,18 @@ class GeckoEngine(
 
     private var extensionPort: WebExtension.Port? = null
 
+    /** Sends a message to the built-in extension. False if it isn't connected (it reconnects by itself). */
+    fun postToExtension(msg: org.json.JSONObject): Boolean {
+        val port = extensionPort ?: return false
+        port.postMessage(msg)
+        return true
+    }
+
     /** Ask the extension to log which servers the page contacts for the next [seconds] (used during ads). */
     fun traceRequests(seconds: Int) {
-        val port = extensionPort
-        if (port == null) onLog("diag: no extension connection, can't trace") else
-            port.postMessage(org.json.JSONObject().put("cmd", "trace").put("seconds", seconds))
+        if (!postToExtension(org.json.JSONObject().put("cmd", "trace").put("seconds", seconds))) {
+            onLog("diag: no extension connection, can't trace")
+        }
     }
 
     private val messageDelegate = object : WebExtension.MessageDelegate {

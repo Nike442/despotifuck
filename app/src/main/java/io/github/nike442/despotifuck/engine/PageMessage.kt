@@ -21,6 +21,9 @@ sealed interface PageMessage {
 
     /** The extension cancelled an ad/tracking request. */
     data class Blocked(val url: String) : PageMessage
+
+    /** A raw API request or answer recorded during an API trace (DebugCommand.TraceApi). */
+    data class Dump(val name: String, val body: String) : PageMessage
 }
 
 object PageMessageParser {
@@ -46,6 +49,7 @@ object PageMessageParser {
                 "auth" -> PageMessage.Auth(o.getBoolean("loggedIn"))
                 "log" -> PageMessage.Log(o.getString("msg"))
                 "blocked" -> PageMessage.Blocked(o.getString("url"))
+                "dump" -> PageMessage.Dump(o.getString("name"), o.getString("body"))
                 else -> null
             }
         }

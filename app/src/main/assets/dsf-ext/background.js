@@ -34,6 +34,8 @@ function connect() {
       traceUntil = Date.now() + (msg.seconds || 20) * 1000;
       traced = {};
       send({ type: "log", msg: "trace: recording servers for " + (msg.seconds || 20) + "s" });
+    } else if (msg && msg.cmd === "trace-api") {
+      startApiTrace(msg.seconds || 180);
     }
   });
   port.onDisconnect.addListener(function () {
@@ -95,3 +97,105 @@ if (browser.cookies.onChanged) {
 }
 setInterval(checkAuth, 5000);
 connect();
+
+// ---- API trace (discovery): what the web player asks Spotify's API, with full responses saved by the app ----
+
+let apiTraceUntil = 0;
+let apiSeen = {};
+let apiDumped = {};
+let apiHeadersLogged = {};
+let apiCommands = 0;
+
+function startApiTrace(seconds) {
+  apiTraceUntil = Date.now() + seconds * 1000;
+  apiSeen = {};
+  apiDumped = {};
+  apiHeadersLogged = {};
+  apiCommands = 0;
+  send({ type: "log", msg: "trace-api: recording for " + seconds + "s" });
+}
+
+function isApiHost(host) {
+  return host === "api-partner.spotify.com" || host.indexOf("spclient") !== -1;
+}
+
+function bodyText(details) {
+  const rb = details.requestBody;
+  if (!rb || !rb.raw || !rb.raw.length) return "";
+  const decoder = new TextDecoder("utf-8");
+  return rb.raw.map(function (part) { return part.bytes ? decoder.decode(part.bytes) : ""; }).join("");
+}
+
+function dumpResponse(requestId, name) {
+  try {
+    const filter = browser.webRequest.filterResponseData(requestId);
+    const decoder = new TextDecoder("utf-8");
+    let text = "";
+    filter.ondata = function (e) {
+      text += decoder.decode(e.data, { stream: true });
+      filter.write(e.data);
+    };
+    filter.onstop = function () {
+      filter.close();
+      send({ type: "dump", name: name, body: text });
+    };
+    filter.onerror = function () {
+      send({ type: "log", msg: "trace-api: could not read response of " + name + ": " + filter.error });
+    };
+  } catch (e) {
+    send({ type: "log", msg: "trace-api: response capture failed for " + name + ": " + e });
+  }
+}
+
+browser.webRequest.onBeforeRequest.addListener(
+  function (details) {
+    if (Date.now() >= apiTraceUntil) return {};
+    let u;
+    try {
+      u = new URL(details.url);
+    } catch (e) {
+      return {};
+    }
+    if (!isApiHost(u.hostname)) return {};
+    const line = DsfTrace.describe(details.method, details.url);
+    if (!apiSeen[line]) {
+      apiSeen[line] = true;
+      send({ type: "log", msg: "trace-api: " + line });
+    }
+    const body = bodyText(details);
+    if (u.pathname.indexOf("/pathfinder/") !== -1) {
+      const info = DsfTrace.opFromBody(body || u.search.slice(1));
+      if (info && !apiDumped[info.op]) {
+        apiDumped[info.op] = true;
+        send({ type: "log", msg: "trace-api: pathfinder " + info.op + " hash=" + info.hash.slice(0, 8) });
+        send({ type: "dump", name: info.op + ".request", body: body || decodeURIComponent(u.search.slice(1)) });
+        dumpResponse(details.requestId, info.op);
+      }
+    } else if (u.pathname.indexOf("/connect-state/v1/player/command") !== -1) {
+      apiCommands += 1;
+      send({ type: "dump", name: "command-" + apiCommands, body: JSON.stringify({ url: line, body: body }) });
+    }
+    return {};
+  },
+  { urls: ["https://api-partner.spotify.com/*", "https://*.spotify.com/*"] },
+  ["blocking", "requestBody"]
+);
+
+browser.webRequest.onBeforeSendHeaders.addListener(
+  function (details) {
+    if (Date.now() >= apiTraceUntil) return;
+    let host;
+    try {
+      host = new URL(details.url).hostname;
+    } catch (e) {
+      return;
+    }
+    const kind = host === "api-partner.spotify.com" ? "api-partner" : host.indexOf("spclient") !== -1 ? "spclient" : null;
+    if (!kind || apiHeadersLogged[kind]) return;
+    apiHeadersLogged[kind] = true;
+    const names = (details.requestHeaders || []).map(function (h) { return h.name.toLowerCase(); });
+    send({ type: "log", msg: "trace-api: " + kind + " headers " + names.join(", ") }); // names only, never values
+  },
+  { urls: ["https://api-partner.spotify.com/*", "https://*.spotify.com/*"] },
+  ["requestHeaders"]
+);

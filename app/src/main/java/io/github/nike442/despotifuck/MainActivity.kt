@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
         val intent = Intent(this, PlaybackService::class.java)
         startService(intent)
         bindService(Intent(intent).setAction(PlaybackService.ACTION_LOCAL_BIND), connection, BIND_AUTO_CREATE)
+        forwardDebug(getIntent())
 
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
@@ -108,6 +109,21 @@ class MainActivity : ComponentActivity() {
         (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
             .setPrimaryClip(ClipData.newPlainText("DeSpotiFUCK log", text))
         Toast.makeText(this, "Log copied — paste it to Claude", Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        forwardDebug(intent)
+    }
+
+    /** `adb shell am start -n …/.MainActivity --es dsf_debug <command>` → the service (see DebugCommand). */
+    private fun forwardDebug(intent: Intent?) {
+        val cmd = intent?.getStringExtra(PlaybackService.EXTRA_DEBUG) ?: return
+        startService(
+            Intent(this, PlaybackService::class.java)
+                .setAction(PlaybackService.ACTION_DEBUG)
+                .putExtra(PlaybackService.EXTRA_DEBUG, cmd)
+        )
     }
 
     private fun requestUnrestrictedBattery() {
