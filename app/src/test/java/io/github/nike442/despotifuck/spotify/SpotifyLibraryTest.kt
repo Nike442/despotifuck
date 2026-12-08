@@ -1,0 +1,129 @@
+package io.github.nike442.despotifuck.spotify
+
+import kotlinx.coroutines.test.runTest
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class SpotifyLibraryTest {
+    private class FakeCaller(val answer: (fn: String, args: JSONObject, n: Int) -> CallResult<JSONObject>) : Caller {
+        val seen = mutableListOf<Pair<String, JSONObject>>()
+        override suspend fun call(fn: String, args: JSONObject): CallResult<JSONObject> {
+            seen += fn to args
+            return answer(fn, args, seen.size)
+        }
+    }
+
+    private val delays = mutableListOf<Long>()
+
+    private fun library(caller: Caller) = SpotifyLibrary(caller, delayMs = { delays += it })
+
+    private fun playlistsPage(offset: Int, count: Int, total: Int) = JSONObject()
+        .put("v", 1).put("offset", offset).put("total", total)
+        .put(
+            "items",
+            JSONArray((0 until count).map {
+                JSONObject().put("uri", "spotify:playlist:p${offset + it}").put("name", "P").put("owner", "O").put("imageUrl", JSONObject.NULL)
+            }),
+        )
+
+    private val me = JSONObject("""{"v":1,"userId":"fixtureuser","name":"Fixture Name"}""")
+    private val trackPage = JSONObject("""{"v":1,"offset":0,"total":0,"contextUri":"spotify:playlist:x","header":null,"items":[]}""")
+
+    @Test
+    fun playlists_fetchesAllPages() = runTest {
+        val caller = FakeCaller { _, args, _ ->
+            val offset = args.getInt("offset")
+            CallResult.Ok(playlistsPage(offset, minOf(50, 120 - offset), 120))
+        }
+
+        val r = library(caller).playlists() as CallResult.Ok
+
+        assertEquals(listOf(0, 50, 100), caller.seen.map { it.second.getInt("offset") })
+        assertEquals(listOf(50, 50, 50), caller.seen.map { it.second.getInt("limit") })
+        assertEquals(setOf("library.playlists"), caller.seen.map { it.first }.toSet())
+        assertEquals(120, r.value.size)
+        assertEquals("spotify:playlist:p119", r.value.last().uri)
+    }
+
+    @Test
+    fun playlists_stopsOnEmptyPage() = runTest {
+        val caller = FakeCaller { _, args, n -> CallResult.Ok(playlistsPage(args.getInt("offset"), if (n == 1) 50 else 0, 500)) }
+
+        val r = library(caller).playlists() as CallResult.Ok
+
+        assertEquals(2, caller.seen.size)
+        assertEquals(50, r.value.size)
+    }
+
+    @Test
+    fun playlists_failureOnLaterPage_isFailed() = runTest {
+        val caller = FakeCaller { _, args, n ->
+            if (n == 1) CallResult.Ok(playlistsPage(args.getInt("offset"), 50, 120)) else CallResult.Failed("network")
+        }
+
+        assertEquals(CallResult.Failed("network"), library(caller).playlists())
+    }
+
+    @Test
+    fun authError_retriedOnceAfterDelay() = runTest {
+        val caller = FakeCaller { _, _, n -> if (n == 1) CallResult.Failed("http-401") else CallResult.Ok(me) }
+
+        val r = library(caller).me()
+
+        assertEquals(CallResult.Ok(Me("fixtureuser", "Fixture Name")), r)
+        assertEquals(2, caller.seen.size)
+        assertEquals(listOf(2_000L), delays)
+    }
+
+    @Test
+    fun authError_twice_isFailed() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Failed("http-401") }
+
+        assertEquals(CallResult.Failed("http-401"), library(caller).me())
+        assertEquals(2, caller.seen.size)
+    }
+
+    @Test
+    fun otherErrors_notRetried() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Failed("http-500") }
+
+        assertEquals(CallResult.Failed("http-500"), library(caller).me())
+        assertEquals(1, caller.seen.size)
+        assertEquals(emptyList<Long>(), delays)
+    }
+
+    @Test
+    fun unreadableAnswer_isBadResponse() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Ok(JSONObject("""{"v":1}""")) }
+
+        assertEquals(CallResult.Failed("bad-response"), library(caller).me())
+    }
+
+    @Test
+    fun playlistTracks_sendsUriAndPaging() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Ok(trackPage) }
+
+        library(caller).playlistTracks("spotify:playlist:fixtureA", offset = 100)
+
+        val (fn, args) = caller.seen.single()
+        assertEquals("playlist.tracks", fn)
+        assertEquals("spotify:playlist:fixtureA", args.getString("uri"))
+        assertEquals(100, args.getInt("offset"))
+        assertEquals(100, args.getInt("limit"))
+    }
+
+    @Test
+    fun likedTracks_sendsPaging() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Ok(trackPage) }
+
+        val r = library(caller).likedTracks(offset = 0, limit = 5)
+
+        val (fn, args) = caller.seen.single()
+        assertEquals("liked.tracks", fn)
+        assertEquals(0, args.getInt("offset"))
+        assertEquals(5, args.getInt("limit"))
+        assertEquals("spotify:playlist:x", (r as CallResult.Ok).value.contextUri)
+    }
+}

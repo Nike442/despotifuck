@@ -103,6 +103,37 @@ test("run_me_returnsNormalizedUser", async () => {
   });
 });
 
+const LIBRARY_BUNDLE = ["libraryV3", "fetchPlaylist", "fetchLibraryTracks"]
+  .map((op, i) => '"' + op + '","query","' + String(i + 3).repeat(64) + '"').join(";");
+
+test("run_playlists_sendsPagingAndReturnsNormalized", async () => {
+  const { calls, seen } = setup(() => response(200, require("./fixtures/libraryV3.json")), { bundle: LIBRARY_BUNDLE });
+  const answer = await calls.run(call("library.playlists", { offset: 50, limit: 50 }));
+  assert.equal(seen[0].body.operationName, "libraryV3");
+  assert.equal(seen[0].body.variables.offset, 50);
+  assert.equal(seen[0].body.variables.limit, 50);
+  assert.deepEqual(seen[0].body.variables.filters, ["Playlists"]);
+  assert.equal(answer.ok, true);
+  assert.equal(answer.data.items.length, 2);
+});
+
+test("run_playlistTracks_sendsUri", async () => {
+  const { calls, seen } = setup(() => response(200, require("./fixtures/fetchPlaylist.json")), { bundle: LIBRARY_BUNDLE });
+  const answer = await calls.run(call("playlist.tracks", { uri: "spotify:playlist:fixtureA", offset: 0, limit: 100 }));
+  assert.equal(seen[0].body.operationName, "fetchPlaylist");
+  assert.equal(seen[0].body.variables.uri, "spotify:playlist:fixtureA");
+  assert.equal(seen[0].body.variables.limit, 100);
+  assert.equal(answer.data.contextUri, "spotify:playlist:fixtureA");
+});
+
+test("run_likedTracks_usesLikedSongsContextWithoutAskingWhoIAm", async () => {
+  const { calls, seen } = setup(() => response(200, require("./fixtures/fetchLibraryTracks.json")), { bundle: LIBRARY_BUNDLE });
+  const answer = await calls.run(call("liked.tracks", { offset: 0, limit: 100 }));
+  assert.deepEqual(seen.map((s) => s.body.operationName), ["fetchLibraryTracks"]);
+  assert.equal(answer.data.contextUri, config.likedSongsUri);
+  assert.equal(config.likedSongsUri, "spotify:playlist:37i9dQZF1F5p3rmiWPIYgZ");
+});
+
 test("probe_returnsRawAnswerOfAQuery", async () => {
   const { calls, seen } = setup(() => response(200, { data: { x: 1 } }));
   const r = await calls.probe("profileAttributes", { a: 1 });
