@@ -45,8 +45,9 @@ class SpotifyLibrary(
 
     suspend fun artist(uri: String): CallResult<ArtistPage> = get("artist.overview", JSONObject().put("uri", uri), Models::artist)
 
+    /** One page of an album's songs: at most [ALBUM_PAGE] (what the web player asks; the list screen asks for more). */
     suspend fun albumTracks(uri: String, offset: Int, limit: Int = ALBUM_PAGE): CallResult<TrackPage> =
-        get("album.tracks", JSONObject().put("uri", uri).put("offset", offset).put("limit", limit), Models::trackPage)
+        get("album.tracks", JSONObject().put("uri", uri).put("offset", offset).put("limit", limit.coerceAtMost(ALBUM_PAGE)), Models::trackPage)
 
     /** Plays one song on its own (how Spotify plays a song picked in search); autoplay carries on after it. */
     suspend fun playSong(trackUri: String): CallResult<Unit> = get("player.playSong", JSONObject().put("track", trackUri)) { }
