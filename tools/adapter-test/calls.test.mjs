@@ -268,3 +268,31 @@ test("probe_refusesMutationsAndUnknownOps", async () => {
   assert.equal((await calls.probe("libraryV3", {})).error, "not-a-query");
   assert.equal(seen.length, 0);
 });
+
+// ---- Hashes found in later scripts (M2 Task 2) ----
+
+test("run_hashFromFindHash_isUsed", async () => {
+  const session = sessions.create(TEST_CONFIG);
+  session.observe("POST", API, AUTH);
+  const seen = [];
+  const calls = create({
+    config: TEST_CONFIG, session: session, hashes: hashes.create(Object.assign({}, config, { fallbackHashes: {} })),
+    normalize: normalize,
+    fetch: async (url, init) => { seen.push(JSON.parse(init.body)); return response(200, { data: { me: { profile: { username: "fixtureuser", name: "Fixture Name" } } } }); },
+    findHash: async () => "d".repeat(64),
+  });
+  assert.equal((await calls.run(call("me"))).ok, true);
+  assert.equal(seen[0].extensions.persistedQuery.sha256Hash, "d".repeat(64));
+});
+
+test("run_findHashNull_reportsNoHash", async () => {
+  const session = sessions.create(TEST_CONFIG);
+  session.observe("POST", API, AUTH);
+  const h = hashes.create(Object.assign({}, config, { fallbackHashes: {} }));
+  h.scan('"profileAttributes","query","' + "9".repeat(64) + '"'); // known here, but findHash has the last word
+  const calls = create({
+    config: TEST_CONFIG, session: session, hashes: h,
+    normalize: normalize, fetch: async () => response(200, {}), findHash: async () => null,
+  });
+  assert.equal((await calls.run(call("me"))).error, "no-hash:" + config.ops.me.op);
+});
