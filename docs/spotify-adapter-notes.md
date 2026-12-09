@@ -104,3 +104,22 @@ operations share one hash (`fetchPlaylist`, `fetchPlaylistContents`, `fetchPlayl
   then the plain play.
 - **Liked Songs** is played as the fixed context `spotify:playlist:37i9dQZF1F5p3rmiWPIYgZ` (the bundle's
   `likedSongsUri`, the same for every account), with `feature_identifier` `your_library`; its songs have no `uid`.
+
+## M1 on the phone (2026-12-09)
+
+Niko ran `docs/spike/M1-checklist.md`; L1–L9 all passed.
+- Everything in "Web player API" above works from our own screens: library and playlist paging to the last song,
+  a song tapped in the middle plays and then the next one, Play (in order), Shuffle (`set_options` then `play`),
+  Liked Songs (fixed context + `track_index`). The trimmed play command (no `feature_version`, no page or
+  interaction ids, sent from the extension) is accepted.
+- The mini-player, Now Bar and notification still control playback. The watch was not re-checked in this
+  session; `dumpsys media_session` still lists our session as the media button session.
+- **Memory pressure while paused.** After more than an hour paused with the app in the background, a phone-wide
+  memory crunch (lmkd reaped dozens of apps' processes) also reaped our Gecko content (`sandboxed_tab`), `media`
+  and `gpu` processes, at oom_score_adj 900–995. The crash rebuild started at once, still in the background, and
+  was reaped again: four rebuilds in about a minute. When Niko opened a playlist it worked after a few seconds.
+  The login token came back with the reloaded page (`diag: session: token renewed`); the http-401 wait path did
+  not trigger that time. Idea, not done: put off the rebuild until the app comes to the front or something asks to
+  play.
+- Niko's wishes from the check (later milestones): Spotify's "add songs" suggestions at the bottom of his own
+  playlists; Search (M2); a fuller mini-player (M3/M6).

@@ -311,6 +311,7 @@ so each gets its own plan once M1's bridge exists (see "After M1" at the end).
   - queue: reordering only where Spotify allows it
   - Add to playlist, plus the long-press song menu (Add to queue / Add to playlist) on every song list: the first change to Niko's account, so it gets tested on a scratch playlist with his OK
   - tapping the mini-player opens Now Playing
+  - "add songs" suggestions at the bottom of your own playlists, like Spotify (Niko, M1 check 2026-12-09)
 - **M4 Home, History, Settings:**
   - play history in SQLite via `SQLiteOpenHelper` (not Room: Room needs KSP in CI, for no gain here)
   - Recently played cards; History screen grouped by day; library snapshot cached for an instant Home
@@ -319,4 +320,5 @@ so each gets its own plan once M1's bridge exists (see "After M1" at the end).
 - **M6 Polish:**
   - original icon (the cassette "NO ADS" idea)
   - Melo look pass; error screens; battery prompt
+  - rebuild the player after Android reaps it only when the app comes to the front or something asks to play, not right away in the background (M1 check 2026-12-09)
 - Dropped from the spec: release keystore (builds stay signed with the committed `signing/debug.keystore`, per CLAUDE.md).

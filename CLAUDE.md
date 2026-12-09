@@ -39,31 +39,46 @@ Tests: Kotlin unit tests run in CI (`:app:testDebugUnitTest`); JS tests run loca
   `adb shell dumpsys notification --noredact > logs/notification.txt`, then look at package `io.github.nike442.despotifuck`.
 - Screenshot: `adb exec-out screencap -p > shots/name.png`, then view the PNG.
 - Taps (only when Niko has asked you to drive the UI): `adb shell input tap X Y`. The screen is 1080×2340.
+- Check the Spotify bridge without touching the screen (read-only, no names in the log):
+  `MSYS_NO_PATHCONV=1 adb shell "am start -n io.github.nike442.despotifuck/.MainActivity --es dsf_debug selftest"`,
+  then look for `selftest:` lines. `play-test` starts music: only with Niko's OK. Other commands: `trace-api`,
+  `probe <op> <json>`, `clear-dumps` (see `engine/DebugCommand.kt`).
+- The phone's logcat buffer holds only a few minutes when the phone is busy: pull the log right after a test.
 
 ## Where things are
 - `docs/superpowers/specs/2026-12-02-despotifuck-design.md`: original design. **Superseded parts:** the engine is
   GeckoView, not Android WebView. Desktop mode is used (the WebView desktop player never played; the mobile player
   limits free accounts to shuffle). Ad blocking = uBlock Origin (installed from AMO on first run) plus `assets/dsf-ext/`.
 - `docs/spotify-adapter-notes.md`: everything learned about Spotify's web player, with dates. Read this first.
-- `docs/spike/M0-checklist.md`: the spike's on-phone checklist.
+- `docs/spike/M0-checklist.md`, `docs/spike/M1-checklist.md`: the on-phone checklists Niko ran.
+- `docs/superpowers/plans/`: one plan per milestone. M2–M6 are outlined at the end of the M1 plan.
 - `app/src/main/java/.../engine/`: `GeckoEngine` (runtime, session, media session bridge, crash rebuild, uBlock install),
   `PlaybackService` (plain service: ad mute, skip throttle, chip), `SystemMediaSession` (Android's own
   `android.media.session.MediaSession` + hand-built MediaStyle card; Media3 was dropped 2026-12-08 for the watch),
   `LiveChip` (Android 16 Live Update), `SystemMediaState`/`PlayerCommand`/`PageMessage`/`AdDetector`/`CommandThrottle`
   (pure, unit-tested).
 - `app/src/main/assets/dsf-ext/`: built-in extension: `rules.txt` (extra blocks; **never** block
-  `adstudio-assets.scdn.co`, as the player hangs), `background.js` (blocking, `sp_dc` login check, `trace` during ads).
+  `adstudio-assets.scdn.co`, as the player hangs), `background.js` (blocking, `sp_dc` login check, `trace` during ads,
+  the `call` bridge), `session.js` (copies the page's login headers, waits for a renewed token on http-401),
+  `hashes.js` (query hashes scanned from Spotify's bundles), `calls.js` (queries and player commands), `normalize.js`
+  (Spotify's answers → our own `"v":1` format), `config.js` (operations, fallback hashes, Liked Songs context).
+- `app/src/main/java/.../spotify/`: `SpotifyCalls` (asks the extension, 15 s timeout), `SpotifyLibrary` (playlists,
+  songs, play; one retry on an expired login), `Models` (reads the `"v":1` format). All unit-tested.
+- `app/src/main/java/.../ui/`: `AppShell` (tabs, back, login gate, mini-player), the screens, `nav/` and `theme/`.
+  `SpikeScreen` is the Debug screen (Home → ··· → Debug).
 
-## Status (2026-12-08)
+## Status (2026-12-09)
 Working on the phone: login, picking specific songs, long screen-off playback, ads (uBlock + mute/skipAd, "almost
 seamless"), notification card, lock-screen Now Bar, earbuds, page-process crash recovery, skip throttle,
 **Galaxy Watch buttons** (fixed 2026-12-08 by dropping Media3 for the platform `MediaSession`; the log line
 `diag: system command … from com.samsung.wearable.watch7plugin` shows each watch press arriving).
+**M1 done (2026-12-09, checklist L1–L9 all passed):** Home and Library show Niko's playlists with covers, song lists
+load page by page to the end, tapping a song plays it and then the rest of the list, Play/Shuffle, Liked Songs,
+mini-player, and the app recovers after an hour-plus pause.
 Known limit: the status-bar chip shows only the DF icon. Android does promote it (`FLAG_PROMOTED_ONGOING` set,
 checked 2026-12-08), so the icon-only look is One UI's rendering, not ours. Not worth more time.
 
 Open, in order:
-1. The real app, milestone M1 (Spotify bridge + Library screens): plan in
-   `docs/superpowers/plans/2026-12-08-m1-bridge-and-library.md`, waiting for Niko's review. Task 1 needs Niko for
-   ~5 minutes of tapping in the web player. M2–M6 (search, now playing, home/history, local music, polish) are
-   outlined at the end of that plan and each gets its own plan after M1.
+1. Milestone M2 (Search, artist and album pages): write its plan first, starting from the outline at the end of
+   `docs/superpowers/plans/2026-12-08-m1-bridge-and-library.md`, and get Niko's review. Then M3–M6 (now playing,
+   home/history, local music, polish), each with its own plan.
