@@ -1,0 +1,9 @@
+{
+  "command": {
+    "context": { "uri": "$context", "url": "$contextUrl", "metadata": {} },
+    "play_origin": { "feature_identifier": "search", "referrer_identifier": "search" },
+    "options": { "license": "tft", "skip_to": {}, "player_options_override": {} },
+    "logging_params": { "command_id": "$commandId" },
+    "endpoint": "play"
+  }
+}

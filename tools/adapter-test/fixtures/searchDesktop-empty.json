@@ -1,0 +1,20 @@
+{
+  "data": {
+    "searchV2": {
+      "__typename": "SearchResultV2",
+      "chipOrder": { "items": [] },
+      "topResultsV2": { "featured": [], "itemsV2": [] },
+      "tracksV2": { "totalCount": 0, "items": [] },
+      "artists": { "totalCount": 0, "items": [] },
+      "albumsV2": { "__typename": "AlbumOrPrereleasePage", "totalCount": 0, "items": [] },
+      "playlists": { "totalCount": 0, "items": [] },
+      "podcasts": { "totalCount": 0, "items": [] },
+      "episodes": { "totalCount": 0, "items": [] },
+      "audiobooks": { "totalCount": 0, "items": [] },
+      "users": { "totalCount": 0, "items": [] },
+      "genres": { "totalCount": 0, "items": [] },
+      "authors": { "__typename": "AuthorPage", "totalCount": 0, "items": [] }
+    }
+  },
+  "extensions": {}
+}

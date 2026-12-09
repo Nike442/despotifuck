@@ -123,3 +123,40 @@ Niko ran `docs/spike/M1-checklist.md`; L1–L9 all passed.
   play.
 - Niko's wishes from the check (later milestones): Spotify's "add songs" suggestions at the bottom of his own
   playlists; Search (M2); a fuller mini-player (M3/M6).
+
+## Search, artist and album (2026-12-09)
+
+Recorded with the API trace while Niko searched, opened an artist and an album and tapped songs in the web player
+(build `web-player.5dbe8338.js`), then read with read-only probes. Shapes are in `tools/adapter-test/fixtures/`
+(`searchDesktop*.json`, `queryArtistOverview*.json`, `getAlbum.json`) with fake values.
+
+| What | Operation | Variables (`$` = our input) | Answer |
+|---|---|---|---|
+| Search, grouped | `searchDesktop` | `{searchTerm:$query, offset:0, limit:$limit, numberOfTopResults:5, includeAudiobooks:true, includeArtistHasConcertsField:false, includePreReleases:true, includeLocalConcertsField:false, includeAuthors:true}` | `data.searchV2` with sections `tracksV2.items[].item`, `artists.items[]`, `albumsV2.items[]`, `playlists.items[]` (plus podcasts, episodes, audiobooks, users, genres, authors we ignore) and `topResultsV2.itemsV2[].item` (mixed: `ArtistResponseWrapper`, `TrackResponseWrapper`, `SearchSectionEntity`, …). No `query` field: echo our own. About 280 KB for limit 10. |
+| Artist page | `queryArtistOverview` | `{uri:$uri, locale:"", preReleaseV2:true, includeMusicVideoPreviews:false}` | `data.artistUnion {uri, profile.name, visuals.avatarImage.sources[], discography {topTracks.items[{uid, track}], popularReleasesAlbums.items[{uri, name, type, date.year, coverArt}], albums, singles, compilations}}`. Popular songs have no album name; their `uid`s differ on every answer. |
+| Album songs | `getAlbum` (all pages; `queryAlbumTracks` shares its hash) | `{uri:$uri, locale:"", offset:$offset, limit:$limit}` | `data.albumUnion {uri, name, artists.items[], coverArt.sources[], date.isoString, tracksV2 {totalCount, items[{uid, track}]}}`; songs carry no cover or album name, and there is no `pagingInfo` (use our own offset). The `uid`s are stable and match what the page plays. |
+
+The page itself now searches with `searchTopResultsList` (one mixed list of 10, `query` not `searchTerm`) and
+`searchSuggestions` while typing; `searchDesktop` still answers and is the one with grouped sections. When Niko
+picked a result the page also sent `saveRecentSearches` (a mutation: we never send it).
+
+**Where the search hashes live.** `searchDesktop` and `searchTopResultsList` are defined only in the later script
+`xpui-routes-search.<hash>.js`, which the page loads when someone searches in it. The main bundle names all 166
+later scripts in its webpack runtime: `u.u=e=>""+(({<id>:"<name>",…})[e]||e)+"."+({<id>:"<hash>",…})[e]+".js"`
+(77 of them have no name and use the id), served from `https://open.spotifycdn.com/cdn/build/web-player/`. All 166
+together are about 6 MB. `queryArtistOverview` is defined twice: in the main bundle (`eafb1620…`, what the page
+sends) and with a different hash in chunk `8436` — the main bundle's must win. `getAlbum`, `queryAlbumTracks` and
+`searchSuggestions` are in the main bundle.
+
+**Playing** (all `play` commands as in "Web player API", `play_origin.referrer_identifier` `search`):
+- A song tapped in search results: context is **the song itself** (`spotify:track:<id>`), `skip_to {}`,
+  `feature_identifier` `search`. Autoplay carries on after it.
+- An artist's play button: context `spotify:artist:<id>`, `skip_to {}`.
+- A popular song on an artist page: context `spotify:list:popular-release-segments-main-roles:artist_<id>` with
+  `skip_to {track_uid, track_uri}` (the uid comes from the page's own copy of that list, so we send uri + index).
+- An album song: context `spotify:album:<id>`, `skip_to {track_uid, track_index, track_uri}`; album shuffle-play
+  sent `set_options` with `shuffling_context:true` first, as for playlists.
+- After a play the page also sends `update_context` commands (it refreshes the queue); we don't need them.
+
+During this session Android killed the hidden player's process six times between 16:41 and 17:00 while the phone
+was busy with other apps; the app rebuilt it each time.

@@ -1,0 +1,21 @@
+{
+  "data": {
+    "artistUnion": {
+      "__typename": "Artist",
+      "id": "fixtureAr3",
+      "uri": "spotify:artist:fixtureAr3",
+      "saved": false,
+      "profile": { "name": "Fixture Bare Artist", "pinnedItem": null },
+      "visuals": { "avatarImage": null, "gallery": { "items": [] } },
+      "discography": {
+        "latest": null,
+        "topTracks": { "items": [] },
+        "popularReleasesAlbums": { "totalCount": 0, "items": [] },
+        "albums": { "totalCount": 0, "items": [] },
+        "singles": { "totalCount": 0, "items": [] },
+        "compilations": { "totalCount": 0, "items": [] }
+      }
+    }
+  },
+  "extensions": {}
+}

@@ -1,0 +1,59 @@
+{
+  "data": {
+    "albumUnion": {
+      "__typename": "Album",
+      "uri": "spotify:album:fixtureAl1",
+      "name": "Fixture Album",
+      "type": "ALBUM",
+      "saved": false,
+      "artists": { "totalCount": 1, "items": [{ "uri": "spotify:artist:fixtureAr1", "profile": { "name": "Fixture Artist" } }] },
+      "coverArt": {
+        "sources": [
+          { "url": "https://i.scdn.co/image/fixtureAl1big", "width": 640, "height": 640 },
+          { "url": "https://i.scdn.co/image/fixtureAl1", "width": 300, "height": 300 },
+          { "url": "https://i.scdn.co/image/fixtureAl1small", "width": 64, "height": 64 }
+        ]
+      },
+      "date": { "isoString": "2020-01-01T00:00:00Z", "precision": "DAY" },
+      "playability": { "playable": true, "reason": "PLAYABLE" },
+      "tracksV2": {
+        "totalCount": 3,
+        "items": [
+          {
+            "uid": "fixtureAU1",
+            "track": {
+              "uri": "spotify:track:fixtureA1",
+              "name": "Fixture Album Song 1",
+              "trackNumber": 1,
+              "discNumber": 1,
+              "mediaType": "AUDIO",
+              "playcount": "1",
+              "saved": false,
+              "relinkingInformation": null,
+              "artists": { "items": [{ "uri": "spotify:artist:fixtureAr1", "profile": { "name": "Fixture Artist" } }] },
+              "duration": { "totalMilliseconds": 180000 },
+              "playability": { "playable": true, "reason": "PLAYABLE" }
+            }
+          },
+          {
+            "uid": "fixtureAU2",
+            "track": {
+              "uri": "spotify:track:fixtureA2",
+              "name": "Fixture Album Song 2",
+              "trackNumber": 2,
+              "discNumber": 1,
+              "mediaType": "AUDIO",
+              "playcount": "1",
+              "saved": false,
+              "relinkingInformation": null,
+              "artists": { "items": [{ "uri": "spotify:artist:fixtureAr1", "profile": { "name": "Fixture Artist" } }] },
+              "duration": { "totalMilliseconds": 181000 },
+              "playability": { "playable": false, "reason": "NOT_AVAILABLE" }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "extensions": {}
+}

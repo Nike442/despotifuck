@@ -1,0 +1,201 @@
+{
+  "data": {
+    "searchV2": {
+      "__typename": "SearchResultV2",
+      "chipOrder": { "items": [{ "typeName": "TRACKS" }, { "typeName": "ARTISTS" }, { "typeName": "ALBUMS" }, { "typeName": "PLAYLISTS" }, { "typeName": "PODCASTS" }] },
+      "topResultsV2": {
+        "featured": [
+          {
+            "__typename": "PlaylistResponseWrapper",
+            "data": {
+              "__typename": "Playlist",
+              "uri": "spotify:playlist:fixtureF1",
+              "name": "Fixture Featured",
+              "format": "",
+              "images": { "items": [] },
+              "ownerV2": { "__typename": "UserResponseWrapper", "data": { "__typename": "User", "name": "Fixture Owner", "uri": "spotify:user:fixtureowner", "username": "fixtureowner" } }
+            }
+          }
+        ],
+        "itemsV2": [
+          {
+            "item": {
+              "__typename": "ArtistResponseWrapper",
+              "data": {
+                "__typename": "Artist",
+                "uri": "spotify:artist:fixtureAr1",
+                "profile": { "name": "Fixture Artist" },
+                "visuals": {
+                  "avatarImage": {
+                    "sources": [
+                      { "url": "https://i.scdn.co/image/fixtureAr1big", "width": 640, "height": 640 },
+                      { "url": "https://i.scdn.co/image/fixtureAr1small", "width": 160, "height": 160 },
+                      { "url": "https://i.scdn.co/image/fixtureAr1", "width": 320, "height": 320 }
+                    ]
+                  }
+                }
+              }
+            },
+            "matchedFields": []
+          },
+          {
+            "item": { "__typename": "SearchSectionEntity", "data": { "sectionType": "FIXTURE_SECTION", "items": [] } },
+            "matchedFields": []
+          }
+        ]
+      },
+      "tracksV2": {
+        "totalCount": 2,
+        "items": [
+          {
+            "item": {
+              "__typename": "TrackResponseWrapper",
+              "data": {
+                "__typename": "Track",
+                "id": "fixtureS1",
+                "uri": "spotify:track:fixtureS1",
+                "name": "Fixture Search Song 1",
+                "trackMediaType": "AUDIO",
+                "albumOfTrack": {
+                  "id": "fixtureAl1",
+                  "uri": "spotify:album:fixtureAl1",
+                  "name": "Fixture Album",
+                  "coverArt": {
+                    "sources": [
+                      { "url": "https://i.scdn.co/image/fixtureAl1", "width": 300, "height": 300 },
+                      { "url": "https://i.scdn.co/image/fixtureAl1small", "width": 64, "height": 64 },
+                      { "url": "https://i.scdn.co/image/fixtureAl1big", "width": 640, "height": 640 }
+                    ]
+                  }
+                },
+                "artists": { "items": [{ "uri": "spotify:artist:fixtureAr1", "profile": { "name": "Fixture Artist" } }] },
+                "duration": { "totalMilliseconds": 185000 },
+                "playability": { "playable": true, "reason": "PLAYABLE" }
+              }
+            },
+            "matchedFields": []
+          },
+          {
+            "item": {
+              "__typename": "TrackResponseWrapper",
+              "data": {
+                "__typename": "Track",
+                "id": "fixtureS2",
+                "uri": "spotify:track:fixtureS2",
+                "name": "Fixture Search Song 2",
+                "trackMediaType": "AUDIO",
+                "albumOfTrack": {
+                  "id": "fixtureAl1",
+                  "uri": "spotify:album:fixtureAl1",
+                  "name": "Fixture Album",
+                  "coverArt": {
+                    "sources": [
+                      { "url": "https://i.scdn.co/image/fixtureAl1", "width": 300, "height": 300 },
+                      { "url": "https://i.scdn.co/image/fixtureAl1small", "width": 64, "height": 64 },
+                      { "url": "https://i.scdn.co/image/fixtureAl1big", "width": 640, "height": 640 }
+                    ]
+                  }
+                },
+                "artists": { "items": [{ "uri": "spotify:artist:fixtureAr1", "profile": { "name": "Fixture Artist" } }] },
+                "duration": { "totalMilliseconds": 200000 },
+                "playability": { "playable": false, "reason": "NOT_AVAILABLE" }
+              }
+            },
+            "matchedFields": []
+          }
+        ]
+      },
+      "artists": {
+        "totalCount": 2,
+        "items": [
+          {
+            "__typename": "ArtistResponseWrapper",
+            "data": {
+              "__typename": "Artist",
+              "uri": "spotify:artist:fixtureAr1",
+              "profile": { "name": "Fixture Artist" },
+              "visuals": {
+                "avatarImage": {
+                  "sources": [
+                    { "url": "https://i.scdn.co/image/fixtureAr1big", "width": 640, "height": 640 },
+                    { "url": "https://i.scdn.co/image/fixtureAr1small", "width": 160, "height": 160 },
+                    { "url": "https://i.scdn.co/image/fixtureAr1", "width": 320, "height": 320 }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "__typename": "ArtistResponseWrapper",
+            "data": { "__typename": "Artist", "uri": "spotify:artist:fixtureAr2", "profile": { "name": "Fixture Artist Two" }, "visuals": { "avatarImage": null } }
+          }
+        ]
+      },
+      "albumsV2": {
+        "__typename": "AlbumOrPrereleasePage",
+        "totalCount": 1,
+        "items": [
+          {
+            "__typename": "AlbumResponseWrapper",
+            "data": {
+              "__typename": "Album",
+              "uri": "spotify:album:fixtureAl1",
+              "name": "Fixture Album",
+              "type": "ALBUM",
+              "artists": { "items": [{ "uri": "spotify:artist:fixtureAr1", "profile": { "name": "Fixture Artist" } }] },
+              "coverArt": {
+                "sources": [
+                  { "url": "https://i.scdn.co/image/fixtureAl1", "width": 300, "height": 300 },
+                  { "url": "https://i.scdn.co/image/fixtureAl1small", "width": 64, "height": 64 },
+                  { "url": "https://i.scdn.co/image/fixtureAl1big", "width": 640, "height": 640 }
+                ]
+              },
+              "date": { "year": 2020 },
+              "isAlbumPreRelease": false,
+              "playability": { "playable": true, "reason": "PLAYABLE" },
+              "preReleaseEndDateTime": null
+            }
+          }
+        ]
+      },
+      "playlists": {
+        "totalCount": 1,
+        "items": [
+          {
+            "__typename": "PlaylistResponseWrapper",
+            "data": {
+              "__typename": "Playlist",
+              "uri": "spotify:playlist:fixtureP1",
+              "name": "Fixture Public Playlist",
+              "format": "",
+              "images": { "items": [] },
+              "ownerV2": { "__typename": "UserResponseWrapper", "data": { "__typename": "User", "name": "Fixture Owner", "uri": "spotify:user:fixtureowner", "username": "fixtureowner" } }
+            }
+          }
+        ]
+      },
+      "podcasts": {
+        "totalCount": 1,
+        "items": [{ "__typename": "PodcastResponseWrapper", "data": { "__typename": "Podcast", "uri": "spotify:show:fixturePod", "name": "Fixture Podcast", "mediaType": "AUDIO", "publisher": { "name": "Fixture Publisher" } } }]
+      },
+      "episodes": {
+        "totalCount": 1,
+        "items": [{ "__typename": "EpisodeResponseWrapper", "data": { "__typename": "Episode", "uri": "spotify:episode:fixtureEp", "name": "Fixture Episode", "duration": { "totalMilliseconds": 60000 } } }]
+      },
+      "audiobooks": {
+        "totalCount": 1,
+        "items": [{ "__typename": "AudiobookResponseWrapper", "data": { "__typename": "Audiobook", "uri": "spotify:show:fixtureBook", "name": "Fixture Audiobook", "mediaType": "AUDIO" } }]
+      },
+      "users": {
+        "totalCount": 1,
+        "items": [{ "__typename": "UserResponseWrapper", "data": { "__typename": "User", "id": "fixtureuser2", "uri": "spotify:user:fixtureuser2", "displayName": "Fixture User", "username": "fixtureuser2", "socialHandle": null } }]
+      },
+      "genres": {
+        "totalCount": 1,
+        "items": [{ "__typename": "GenreResponseWrapper", "data": { "__typename": "Genre", "uri": "spotify:genre:fixture", "name": "Fixture Genre" } }]
+      },
+      "authors": { "__typename": "AuthorPage", "totalCount": 0, "items": [] }
+    }
+  },
+  "extensions": {}
+}

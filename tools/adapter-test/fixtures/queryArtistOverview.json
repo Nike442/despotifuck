@@ -1,0 +1,106 @@
+{
+  "data": {
+    "artistUnion": {
+      "__typename": "Artist",
+      "id": "fixtureAr1",
+      "uri": "spotify:artist:fixtureAr1",
+      "saved": false,
+      "profile": { "name": "Fixture Artist", "biography": { "text": "Fixture biography", "type": "BIOGRAPHY" }, "pinnedItem": null },
+      "visuals": {
+        "avatarImage": {
+          "sources": [
+            { "url": "https://i.scdn.co/image/fixtureAr1big", "width": 640, "height": 640 },
+            { "url": "https://i.scdn.co/image/fixtureAr1small", "width": 160, "height": 160 },
+            { "url": "https://i.scdn.co/image/fixtureAr1", "width": 320, "height": 320 }
+          ]
+        },
+        "gallery": { "items": [] }
+      },
+      "stats": { "followers": 1, "monthlyListeners": 1, "worldRank": 0 },
+      "discography": {
+        "latest": null,
+        "topTracks": {
+          "items": [
+            {
+              "uid": "fixtureTU1",
+              "track": {
+                "uri": "spotify:track:fixtureT1",
+                "name": "Fixture Hit 1",
+                "discNumber": 1,
+                "playcount": "1",
+                "albumOfTrack": {
+                  "uri": "spotify:album:fixtureAl1",
+                  "coverArt": {
+                    "sources": [
+                      { "url": "https://i.scdn.co/image/fixtureAl1", "width": 300, "height": 300 },
+                      { "url": "https://i.scdn.co/image/fixtureAl1small", "width": 64, "height": 64 },
+                      { "url": "https://i.scdn.co/image/fixtureAl1big", "width": 640, "height": 640 }
+                    ]
+                  }
+                },
+                "artists": { "items": [{ "uri": "spotify:artist:fixtureAr1", "profile": { "name": "Fixture Artist" } }] },
+                "duration": { "totalMilliseconds": 190000 },
+                "playability": { "playable": true, "reason": "PLAYABLE" }
+              }
+            },
+            {
+              "uid": "fixtureTU2",
+              "track": {
+                "uri": "spotify:track:fixtureT2",
+                "name": "Fixture Hit 2",
+                "discNumber": 1,
+                "playcount": "1",
+                "albumOfTrack": {
+                  "uri": "spotify:album:fixtureAl1",
+                  "coverArt": {
+                    "sources": [
+                      { "url": "https://i.scdn.co/image/fixtureAl1", "width": 300, "height": 300 },
+                      { "url": "https://i.scdn.co/image/fixtureAl1small", "width": 64, "height": 64 },
+                      { "url": "https://i.scdn.co/image/fixtureAl1big", "width": 640, "height": 640 }
+                    ]
+                  }
+                },
+                "artists": { "items": [{ "uri": "spotify:artist:fixtureAr1", "profile": { "name": "Fixture Artist" } }] },
+                "duration": { "totalMilliseconds": 210000 },
+                "playability": { "playable": true, "reason": "PLAYABLE" }
+              }
+            }
+          ]
+        },
+        "popularReleasesAlbums": {
+          "totalCount": 2,
+          "items": [
+            {
+              "id": "fixtureAl1",
+              "uri": "spotify:album:fixtureAl1",
+              "name": "Fixture Album",
+              "type": "ALBUM",
+              "date": { "year": 2020, "month": 1, "day": 1, "precision": "DAY" },
+              "coverArt": {
+                "sources": [
+                  { "url": "https://i.scdn.co/image/fixtureAl1", "width": 300, "height": 300 },
+                  { "url": "https://i.scdn.co/image/fixtureAl1small", "width": 64, "height": 64 },
+                  { "url": "https://i.scdn.co/image/fixtureAl1big", "width": 640, "height": 640 }
+                ]
+              },
+              "playability": { "playable": true, "reason": "PLAYABLE" }
+            },
+            {
+              "id": "fixtureAl2",
+              "uri": "spotify:album:fixtureAl2",
+              "name": "Fixture Single",
+              "type": "SINGLE",
+              "date": { "year": 2021, "precision": "YEAR" },
+              "coverArt": { "sources": [] },
+              "playability": { "playable": true, "reason": "PLAYABLE" }
+            }
+          ]
+        },
+        "albums": { "totalCount": 1, "items": [{ "releases": { "items": [{ "uri": "spotify:album:fixtureAl1", "name": "Fixture Album" }] } }] },
+        "singles": { "totalCount": 1, "items": [{ "releases": { "items": [{ "uri": "spotify:album:fixtureAl2", "name": "Fixture Single" }] } }] },
+        "compilations": { "totalCount": 0, "items": [] }
+      }
+    }
+  },
+  "extensions": {}
+}
