@@ -16,7 +16,19 @@
     tokenHostParts: ["spclient"],
     /** After an http-401, how long to wait for the page to renew its token before giving up. */
     tokenWaitMs: 8000,
-    bundle: { host: "open.spotifycdn.com", pathPrefix: "/cdn/build/web-player/" },
+    bundle: { host: "open.spotifycdn.com", pathPrefix: "/cdn/build/web-player/", mainPattern: "^web-player\\.[0-9a-f]+\\.js$" },
+    /**
+     * How the main bundle names its later scripts (webpack runtime, recorded 2026-12-09):
+     *   u.u=e=>""+(({<id>:"<name>",…})[e]||e)+"."+({<id>:"<hash>",…})[e]+".js"
+     * Groups: 2 = the names map, 3 = the hashes map. A chunk without a name uses its id.
+     */
+    chunkMap: {
+      pattern: '=([A-Za-z_$][\\w$]*)=>""\\+\\(\\(\\{([^}]*)\\}\\)\\[\\1\\]\\|\\|\\1\\)\\+"\\."\\+\\(\\{([^}]*)\\}\\)\\[\\1\\]\\+"\\.js"',
+      namesGroup: 2,
+      hashesGroup: 3,
+    },
+    /** Which chunks to read first when looking for an operation (part of the chunk file name). */
+    chunkHints: { searchDesktop: "search" },
     /** How the web player's scripts define GraphQL operations: new X.l("name","query","<sha256>",null). */
     hashPattern: '"([A-Za-z0-9_]+)","(query|mutation)","([0-9a-f]{64})"',
     /** Used only until the page's own bundle has been read (web-player.5bfda8b0.js, 2026-12-08). */

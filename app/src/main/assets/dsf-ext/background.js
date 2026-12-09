@@ -211,6 +211,35 @@ browser.webRequest.onBeforeSendHeaders.addListener(
 
 const session = DsfSession.create(DsfConfig);
 const hashes = DsfHashes.create(DsfConfig);
+const HASHES_KEY = "dsfHashes";
+// What each later script defined, kept between app starts (content-hashed URLs never change).
+const hashesRestored = browser.storage.local.get(HASHES_KEY)
+  .then(function (s) { hashes.restore(s && s[HASHES_KEY]); })
+  .catch(function (e) { send({ type: "log", msg: "diag: hashes: could not restore: " + e }); });
+
+/** A hash for a query: from the scripts read so far, else from the main bundle's later scripts (searched once). */
+function findHash(op) {
+  let fetched = 0;
+  const started = Date.now();
+  return hashesRestored
+    .then(function () {
+      return hashes.find(op, function (url) {
+        fetched++;
+        return fetch(url).then(function (r) {
+          if (!r.ok) throw new Error("http-" + r.status);
+          return r.text();
+        });
+      });
+    })
+    .then(function (hash) {
+      if (fetched > 0) {
+        const msg = hash ? "found after " + fetched + " chunks " + (Date.now() - started) + "ms" : "not in " + fetched + " chunks";
+        send({ type: "log", msg: "diag: hashes: " + op + " " + msg });
+        browser.storage.local.set({ [HASHES_KEY]: hashes.snapshot() }).catch(function () {});
+      }
+      return hash;
+    });
+}
 const calls = DsfCalls.create({
   config: DsfConfig,
   session: session,
@@ -218,6 +247,7 @@ const calls = DsfCalls.create({
   normalize: DsfNormalize,
   fetch: function (url, init) { return fetch(url, init); },
   log: function (line) { send({ type: "log", msg: line }); },
+  findHash: findHash,
 });
 const scannedBundles = {};
 let tokensSeen = 0;
@@ -240,8 +270,12 @@ browser.webRequest.onBeforeRequest.addListener(
     fetch(details.url)
       .then(function (r) { return r.text(); })
       .then(function (text) {
-        const n = hashes.scan(text);
-        if (n > 0) send({ type: "log", msg: "diag: hashes: " + n + " from " + details.url.split("/").pop() });
+        const n = hashes.scan(text, details.url);
+        const later = hashes.chunkUrls(text);
+        if (later.length > 0) hashes.addChunks(later);
+        if (n > 0 || later.length > 0) {
+          send({ type: "log", msg: "diag: hashes: " + n + " from " + details.url.split("/").pop() + (later.length ? ", " + later.length + " later scripts listed" : "") });
+        }
       })
       .catch(function (e) { send({ type: "log", msg: "diag: could not read bundle: " + e }); });
   },

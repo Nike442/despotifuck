@@ -50,6 +50,8 @@
     const fetch = deps.fetch;
     /** Diagnostics only: operation names, codes, counts. Never tokens, names or titles. */
     const log = deps.log || function () {};
+    /** Where a query's hash comes from: background.js also reads the page's later scripts (hashes.find). */
+    const findHash = deps.findHash || function (op) { return Promise.resolve(hashes.get(op)); };
 
     function Failure(code) {
       this.code = code;
@@ -94,7 +96,7 @@
 
     async function query(op, variables) {
       if (!session.headers()) throw new Failure("no-session");
-      const hash = hashes.get(op);
+      const hash = await findHash(op);
       if (!hash) throw new Failure("no-hash:" + op);
       const res = await post(op, config.pathfinderUrl, {
         variables: variables,
