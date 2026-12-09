@@ -160,3 +160,23 @@ sends) and with a different hash in chunk `8436` — the main bundle's must win.
 
 During this session Android killed the hidden player's process six times between 16:41 and 17:00 while the phone
 was busy with other apps; the app rebuilt it each time.
+
+## M2 on the phone (2026-12-09)
+
+Niko ran the M2 checklist (S1–S9 and S5b): all passed. Search shows a top result, songs, artists, albums and
+playlists; a song from search plays and autoplay carries on; the results always match the box; a popular song
+further down an artist page (the 7th) plays exactly that song in the `popular-release-segments` list context with
+uri + index; album and public playlist pages play; Back returns to the same search; nonsense and emoji are fine.
+
+- **Hashes from later scripts work.** At page start: `diag: hashes: 85 from web-player.5dbe8338.js, 166 later
+  scripts listed`. The first search reads the hinted scripts (`xpui-routes-recent-searches`, then
+  `xpui-routes-search`): `searchDesktop found after 2 chunks 95ms`. What each script defined is kept in the
+  extension's storage (`dsfHashes`), so after the app was swiped away and opened again the search found its hash
+  without downloading anything (no "found after" line).
+- **Album paging, checked with read-only probes** on a 100-song album found by searching "100 greatest classical":
+  `getAlbum` at offset 0 and 50 with limit 50 gives 50 + 50 songs with no overlap, and the second page equals songs
+  51–100 of a limit-100 answer (limit 100 is accepted too). The app asks 50 at a time, as the web player does.
+- **Small gaps left for later** (found by the final review, not seen on the phone): a full scan of all 166 scripts
+  (only if Spotify drops `searchDesktop`) holds other calls back while it runs; a script the extension reads for a
+  hash is downloaded twice; the stored hash list is never pruned; a search in the first half-second after a Spotify
+  release can say "Spotify changed something" until Retry; the artist page reloads on Back from an album.

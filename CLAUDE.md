@@ -60,11 +60,15 @@ Tests: Kotlin unit tests run in CI (`:app:testDebugUnitTest`); JS tests run loca
 - `app/src/main/assets/dsf-ext/`: built-in extension: `rules.txt` (extra blocks; **never** block
   `adstudio-assets.scdn.co`, as the player hangs), `background.js` (blocking, `sp_dc` login check, `trace` during ads,
   the `call` bridge), `session.js` (copies the page's login headers, waits for a renewed token on http-401),
-  `hashes.js` (query hashes scanned from Spotify's bundles), `calls.js` (queries and player commands), `normalize.js`
-  (Spotify's answers → our own `"v":1` format), `config.js` (operations, fallback hashes, Liked Songs context).
+  `hashes.js` (query hashes scanned from Spotify's main bundle and, when an operation is missing, its later "chunk"
+  scripts, remembered in the extension's storage), `calls.js` (queries and player commands), `normalize.js`
+  (Spotify's answers → our own `"v":1` format), `config.js` (operations incl. search/artist/album, fallback
+  hashes, the chunk map pattern, Liked Songs context).
 - `app/src/main/java/.../spotify/`: `SpotifyCalls` (asks the extension, 15 s timeout), `SpotifyLibrary` (playlists,
-  songs, play; one retry on an expired login), `Models` (reads the `"v":1` format). All unit-tested.
-- `app/src/main/java/.../ui/`: `AppShell` (tabs, back, login gate, mini-player), the screens, `nav/` and `theme/`.
+  songs, search, artist, album, play; one retry on an expired login), `Models` (reads the `"v":1` format). All unit-tested.
+- `app/src/main/java/.../ui/`: `AppShell` (tabs, back, login gate, mini-player, keeps the search state), the screens
+  (`SearchScreen` + `SearchState`, `ArtistScreen`, `TrackListScreen` for playlists/albums/Liked Songs), `ListHeader`,
+  `Shelves` (sideways rows), `nav/` and `theme/`.
   `SpikeScreen` is the Debug screen (Home → ··· → Debug).
 
 ## Status (2026-12-09)
@@ -75,10 +79,14 @@ seamless"), notification card, lock-screen Now Bar, earbuds, page-process crash 
 **M1 done (2026-12-09, checklist L1–L9 all passed):** Home and Library show Niko's playlists with covers, song lists
 load page by page to the end, tapping a song plays it and then the rest of the list, Play/Shuffle, Liked Songs,
 mini-player, and the app recovers after an hour-plus pause.
+**M2 done (2026-12-09, checklist S1–S9 all passed):** Search (top result, songs, artists, albums, playlists; the
+newest words win), artist pages (popular songs, releases), album pages, public playlists from search; Back keeps the
+search. Small gaps left for later are listed at the end of `docs/spotify-adapter-notes.md`.
 Known limit: the status-bar chip shows only the DF icon. Android does promote it (`FLAG_PROMOTED_ONGOING` set,
 checked 2026-12-08), so the icon-only look is One UI's rendering, not ours. Not worth more time.
 
 Open, in order:
-1. Milestone M2 (Search, artist and album pages): plan in `docs/superpowers/plans/2026-12-09-m2-search.md`,
-   waiting for Niko's review. Task 1 needs Niko for ~5 minutes of searching in the web player. Then M3–M6 (now
-   playing, home/history, local music, polish), outlined at the end of the M1 plan, each with its own plan.
+1. Milestone M3 (Now Playing): write its plan. The outline is at the end of the M1 plan
+   (`docs/superpowers/plans/2026-12-08-m1-bridge-and-library.md`); the M2 plan's "After M2" lists candidates Niko may
+   want (see all songs for a search; open a song's artist or album from its row). Then M4–M6 (home/history, local
+   music, polish), each with its own plan.
