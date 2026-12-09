@@ -8,6 +8,8 @@ sealed interface Route {
     data object Library : Route
     data class Playlist(val uri: String, val name: String) : Route
     data object Liked : Route
+    data class Artist(val uri: String, val name: String) : Route
+    data class Album(val uri: String, val name: String) : Route
     data object Debug : Route
 }
 

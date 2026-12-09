@@ -11,3 +11,7 @@ fun formatDuration(ms: Long): String {
 }
 
 fun songCount(n: Int): String = if (n == 1) "1 song" else "$n songs"
+
+/** An album under its cover: ["A", "B"], 2020 → "A, B · 2020"; either part may be missing. */
+fun albumSubtitle(artists: List<String>, year: Int?): String =
+    listOfNotNull(artists.joinToString(", ").takeIf { it.isNotEmpty() }, year?.toString()).joinToString(" · ")

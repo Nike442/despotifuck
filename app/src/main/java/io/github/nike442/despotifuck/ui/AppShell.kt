@@ -114,6 +114,12 @@ fun AppShell(
                         Route.Liked -> if (library == null) Spinner() else TrackListScreen(top, "Liked Songs", library) { offset, limit ->
                             library.likedTracks(offset, limit)
                         }
+                        is Route.Artist -> if (library == null) Spinner() else ArtistScreen(top, library) {
+                            nav = nav.push(Route.Album(it.uri, it.name))
+                        }
+                        is Route.Album -> if (library == null) Spinner() else TrackListScreen(top, top.name, library) { offset, limit ->
+                            library.albumTracks(top.uri, offset, limit)
+                        }
                         Route.Debug -> debug()
                     }
                 }
