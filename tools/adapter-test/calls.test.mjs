@@ -296,3 +296,70 @@ test("run_findHashNull_reportsNoHash", async () => {
   });
   assert.equal((await calls.run(call("me"))).error, "no-hash:" + config.ops.me.op);
 });
+
+// ---- Search, artist and album (M2 Task 3) ----
+
+const M2_BUNDLE = ["searchDesktop", "queryArtistOverview", "getAlbum"]
+  .map((op, i) => '"' + op + '","query","' + String(i + 5).repeat(64) + '"').join(";");
+const QUERY = 'AC/DC "live" 🎸';
+
+test("run_search_sendsTheQueryAsAVariable", async () => {
+  const { calls, seen } = setup(() => response(200, require("./fixtures/searchDesktop.json")), { bundle: M2_BUNDLE });
+  const answer = await calls.run(call("search", { query: QUERY, limit: 10 }));
+  assert.equal(answer.ok, true, JSON.stringify(answer));
+  assert.equal(seen[0].body.operationName, config.ops.search.op);
+  assert.equal(seen[0].body.variables.searchTerm, QUERY);
+  assert.equal(seen[0].body.variables.limit, 10);
+  assert.equal(answer.data.query, QUERY);
+  assert.equal(answer.data.tracks.length, 2);
+});
+
+test("run_search_logsNoQueryText", async () => {
+  const raw = structuredClone(require("./fixtures/searchDesktop.json"));
+  raw.data.searchV2.tracksV2.items[1].item.__typename = "FixtureThingResponseWrapper";
+  const { calls, logs } = setup(() => response(200, raw), { bundle: M2_BUNDLE });
+  await calls.run(call("search", { query: QUERY, limit: 10 }));
+  assert.ok(logs.some((l) => l.includes("search skipped unknown FixtureThingResponseWrapper/Track")), logs.join("\n"));
+  assert.equal(logs.some((l) => l.includes("AC/DC") || l.includes("live")), false, logs.join("\n"));
+});
+
+test("run_artistOverview_sendsUri", async () => {
+  const { calls, seen } = setup(() => response(200, require("./fixtures/queryArtistOverview.json")), { bundle: M2_BUNDLE });
+  const answer = await calls.run(call("artist.overview", { uri: "spotify:artist:fixtureAr1" }));
+  assert.equal(seen[0].body.operationName, config.ops.artist.op);
+  assert.equal(seen[0].body.variables.uri, "spotify:artist:fixtureAr1");
+  assert.equal(config.artistTracksContextPrefix, "spotify:list:popular-release-segments-main-roles:artist_");
+  assert.equal(answer.data.tracksContextUri, config.artistTracksContextPrefix + "fixtureAr1");
+});
+
+test("run_albumTracks_sendsUriOffsetLimit", async () => {
+  const { calls, seen } = setup(() => response(200, require("./fixtures/getAlbum.json")), { bundle: M2_BUNDLE });
+  const answer = await calls.run(call("album.tracks", { uri: "spotify:album:fixtureAl1", offset: 50, limit: 50 }));
+  assert.equal(seen[0].body.operationName, config.ops.album.op);
+  assert.deepEqual(
+    { uri: seen[0].body.variables.uri, offset: seen[0].body.variables.offset, limit: seen[0].body.variables.limit },
+    { uri: "spotify:album:fixtureAl1", offset: 50, limit: 50 }
+  );
+  assert.equal(answer.data.offset, 50);
+  assert.equal(answer.data.next, 52);
+});
+
+test("playSong_followsTheRecordedCommand", async () => {
+  const { calls, seen } = playSetup();
+  const track = "spotify:track:fixtureS1";
+  const answer = await calls.run(call("player.playSong", { track: track }));
+  assert.deepEqual(answer.data, { v: 1 });
+  assert.equal(seen.length, 1); // no shuffle command: shuffle is left as it is
+  const recorded = require("./fixtures/song-play-command.json").command;
+  const sent = seen[0].body.command;
+  assert.equal(sent.context.uri, track);
+  assert.equal(sent.context.url, "context://" + track);
+  assert.deepEqual(sent.options.skip_to, recorded.options.skip_to);
+  assert.equal(sent.endpoint, recorded.endpoint);
+});
+
+test("playSong_withoutTrack_isBadArgs", async () => {
+  const { calls, seen } = playSetup();
+  assert.equal((await calls.run(call("player.playSong", {}))).error, "bad-args");
+  assert.equal(seen.length, 0);
+});

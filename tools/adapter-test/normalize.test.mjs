@@ -115,3 +115,105 @@ test("unknownItemTypes_areReported", () => {
   assert.equal(page.items.length, 2);
   assert.deepEqual(seen, ["PodcastClipResponseWrapper/Clip"]);
 });
+
+// ---- Search, artist and album (M2) ----
+
+const ART = "https://i.scdn.co/image/";
+const POPULAR = "spotify:list:popular-release-segments-main-roles:artist_";
+const ALBUM_AL1 = { uri: "spotify:album:fixtureAl1", name: "Fixture Album", artists: ["Fixture Artist"], year: 2020, imageUrl: ART + "fixtureAl1" };
+const searchSong = (n, durationMs, playable) => ({
+  uri: "spotify:track:fixtureS" + n, uid: null, title: "Fixture Search Song " + n, artists: ["Fixture Artist"],
+  album: "Fixture Album", imageUrl: ART + "fixtureAl1", durationMs: durationMs, playable: playable,
+});
+
+test("search_mapsFixture", () => {
+  assert.deepEqual(normalize.search(fixture("searchDesktop"), "fixture"), {
+    v: 1,
+    query: "fixture",
+    top: { kind: "artist", item: { uri: "spotify:artist:fixtureAr1", name: "Fixture Artist", imageUrl: ART + "fixtureAr1" } },
+    tracks: [searchSong(1, 185000, true), searchSong(2, 200000, false)],
+    artists: [
+      { uri: "spotify:artist:fixtureAr1", name: "Fixture Artist", imageUrl: ART + "fixtureAr1" },
+      { uri: "spotify:artist:fixtureAr2", name: "Fixture Artist Two", imageUrl: null },
+    ],
+    albums: [ALBUM_AL1],
+    playlists: [{ uri: "spotify:playlist:fixtureP1", name: "Fixture Public Playlist", owner: "Fixture Owner", imageUrl: null }],
+  });
+});
+
+test("search_noResults_givesEmptyLists", () => {
+  assert.deepEqual(normalize.search(fixture("searchDesktop-empty"), "fixture"), {
+    v: 1, query: "fixture", top: null, tracks: [], artists: [], albums: [], playlists: [],
+  });
+});
+
+test("search_skipsKindsWeDontShow", () => {
+  const seen = [];
+  const out = JSON.stringify(normalize.search(fixture("searchDesktop"), "fixture", (k) => seen.push(k)));
+  for (const gone of ["fixturePod", "fixtureEp", "fixtureBook", "fixtureuser2", "spotify:genre", "fixtureF1"]) {
+    assert.equal(out.includes(gone), false, gone);
+  }
+  assert.deepEqual(seen, []);
+});
+
+test("search_unknownTopKind_isNullAndReported", () => {
+  const raw = fixture("searchDesktop");
+  raw.data.searchV2.topResultsV2.itemsV2[0].item.__typename = "FixtureThing";
+  const seen = [];
+  assert.equal(normalize.search(raw, "fixture", (k) => seen.push(k)).top, null);
+  assert.deepEqual(seen, ["FixtureThing/Artist"]);
+});
+
+test("search_topSong_isATrack", () => {
+  const raw = fixture("searchDesktop");
+  raw.data.searchV2.topResultsV2.itemsV2.unshift(raw.data.searchV2.tracksV2.items[0]);
+  assert.deepEqual(normalize.search(raw, "fixture").top, { kind: "track", item: searchSong(1, 185000, true) });
+});
+
+test("artist_mapsFixture", () => {
+  const hit = (n, durationMs) => ({
+    uri: "spotify:track:fixtureT" + n, uid: null, title: "Fixture Hit " + n, artists: ["Fixture Artist"],
+    album: "", imageUrl: ART + "fixtureAl1", durationMs: durationMs, playable: true,
+  });
+  assert.deepEqual(normalize.artist(fixture("queryArtistOverview"), POPULAR), {
+    v: 1,
+    uri: "spotify:artist:fixtureAr1",
+    name: "Fixture Artist",
+    imageUrl: ART + "fixtureAr1",
+    contextUri: "spotify:artist:fixtureAr1",
+    tracksContextUri: POPULAR + "fixtureAr1",
+    tracks: [hit(1, 190000), hit(2, 210000)],
+    albums: [ALBUM_AL1, { uri: "spotify:album:fixtureAl2", name: "Fixture Single", artists: ["Fixture Artist"], year: 2021, imageUrl: null }],
+  });
+});
+
+test("artist_withoutTopTracks_isEmptyListsNotAnError", () => {
+  const a = normalize.artist(fixture("queryArtistOverview-bare"), POPULAR);
+  assert.equal(a.name, "Fixture Bare Artist");
+  assert.equal(a.imageUrl, null);
+  assert.deepEqual(a.tracks, []);
+  assert.deepEqual(a.albums, []);
+});
+
+test("album_mapsFixture", () => {
+  const song = (n, durationMs, playable) => ({
+    uri: "spotify:track:fixtureA" + n, uid: "fixtureAU" + n, title: "Fixture Album Song " + n, artists: ["Fixture Artist"],
+    album: "Fixture Album", imageUrl: ART + "fixtureAl1", durationMs: durationMs, playable: playable,
+  });
+  assert.deepEqual(normalize.album(fixture("getAlbum"), 0), {
+    v: 1, offset: 0, total: 3, next: 2,
+    contextUri: "spotify:album:fixtureAl1",
+    header: { name: "Fixture Album", owner: "Fixture Artist", imageUrl: ART + "fixtureAl1" },
+    items: [song(1, 180000, true), song(2, 181000, false)],
+  });
+});
+
+test("album_nextCountsEverySongSpotifySent", () => {
+  const raw = fixture("getAlbum");
+  raw.data.albumUnion.tracksV2.items.push({ uid: "fixtureAU9", fixtureThing: {} });
+  const seen = [];
+  const page = normalize.album(raw, 0, (k) => seen.push(k));
+  assert.equal(page.next, 3);
+  assert.equal(page.items.length, 2);
+  assert.deepEqual(seen, ["?/?"]);
+});
