@@ -258,6 +258,16 @@ class PlaybackService : Service() {
         check("liked.tracks", { library.likedTracks(offset = 0, limit = 5) }) {
             "items=${it.page.items.size} total=${it.page.total}"
         }
+        // M2: a fixed, harmless query; the first artist and album it finds
+        val found = check("search", { library.search("a", limit = 5) }) {
+            "tracks=${it.tracks.size} artists=${it.artists.size} albums=${it.albums.size} playlists=${it.playlists.size}"
+        } ?: return
+        found.artists.firstOrNull()?.let { a ->
+            check("artist.overview", { library.artist(a.uri) }) { "tracks=${it.tracks.size} albums=${it.albums.size}" }
+        }
+        found.albums.firstOrNull()?.let { a ->
+            check("album.tracks", { library.albumTracks(a.uri, offset = 0) }) { "items=${it.page.items.size} total=${it.page.total}" }
+        }
     }
 
     /** Plays the first playlist from its 3rd song; logs the outcome only. */

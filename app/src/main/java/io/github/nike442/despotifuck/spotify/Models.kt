@@ -27,15 +27,96 @@ data class Page<T>(val offset: Int, val total: Int, val items: List<T>, val next
 /** One page of songs; [contextUri] is what the player plays them as. [header] is null for Liked Songs. */
 data class TrackPage(val page: Page<TrackItem>, val contextUri: String, val header: PlaylistHeader?)
 
+data class ArtistSummary(val uri: String, val name: String, val imageUrl: String?)
+
+data class AlbumSummary(val uri: String, val name: String, val artists: List<String>, val year: Int?, val imageUrl: String?)
+
+/** The search's top result: one of the four kinds the app shows. */
+sealed interface TopResult {
+    data class Song(val track: TrackItem) : TopResult
+    data class Artist(val artist: ArtistSummary) : TopResult
+    data class Album(val album: AlbumSummary) : TopResult
+    data class Playlist(val playlist: PlaylistSummary) : TopResult
+}
+
+/** Search results for [query] (the words sent, so an older answer can be told apart from the newest). */
+data class SearchResults(
+    val query: String,
+    val top: TopResult?,
+    val tracks: List<TrackItem>,
+    val artists: List<ArtistSummary>,
+    val albums: List<AlbumSummary>,
+    val playlists: List<PlaylistSummary>,
+)
+
+/**
+ * An artist page. Play/Shuffle play [contextUri]; a popular song plays in [tracksContextUri] (the page's own list
+ * of popular songs) at its position.
+ */
+data class ArtistPage(
+    val uri: String,
+    val name: String,
+    val imageUrl: String?,
+    val contextUri: String,
+    val tracksContextUri: String,
+    val tracks: List<TrackItem>,
+    val albums: List<AlbumSummary>,
+)
+
 /** Reads the extension's normalized answers (schema v1, see assets/dsf-ext/normalize.js). */
 object Models {
     private const val VERSION = 1
 
     fun me(o: JSONObject): Me = read(o) { Me(it.getString("userId"), it.getString("name")) }
 
-    fun playlistPage(o: JSONObject): Page<PlaylistSummary> = read(o) {
-        page(it) { p -> PlaylistSummary(p.getString("uri"), p.getString("name"), p.getString("owner"), p.stringOrNull("imageUrl")) }
+    fun playlistPage(o: JSONObject): Page<PlaylistSummary> = read(o) { page(it, ::playlistSummary) }
+
+    fun search(o: JSONObject): SearchResults = read(o) {
+        SearchResults(
+            query = it.getString("query"),
+            top = if (it.isNull("top")) null else topResult(it.getJSONObject("top")),
+            tracks = it.getJSONArray("tracks").objects(::track),
+            artists = it.getJSONArray("artists").objects(::artistSummary),
+            albums = it.getJSONArray("albums").objects(::albumSummary),
+            playlists = it.getJSONArray("playlists").objects(::playlistSummary),
+        )
     }
+
+    fun artist(o: JSONObject): ArtistPage = read(o) {
+        ArtistPage(
+            uri = it.getString("uri"),
+            name = it.getString("name"),
+            imageUrl = it.stringOrNull("imageUrl"),
+            contextUri = it.getString("contextUri"),
+            tracksContextUri = it.getString("tracksContextUri"),
+            tracks = it.getJSONArray("tracks").objects(::track),
+            albums = it.getJSONArray("albums").objects(::albumSummary),
+        )
+    }
+
+    private fun topResult(t: JSONObject): TopResult {
+        val item = t.getJSONObject("item")
+        return when (val kind = t.getString("kind")) {
+            "track" -> TopResult.Song(track(item))
+            "artist" -> TopResult.Artist(artistSummary(item))
+            "album" -> TopResult.Album(albumSummary(item))
+            "playlist" -> TopResult.Playlist(playlistSummary(item))
+            else -> throw IllegalArgumentException("unknown top result kind $kind")
+        }
+    }
+
+    private fun playlistSummary(p: JSONObject) =
+        PlaylistSummary(p.getString("uri"), p.getString("name"), p.getString("owner"), p.stringOrNull("imageUrl"))
+
+    private fun artistSummary(a: JSONObject) = ArtistSummary(a.getString("uri"), a.getString("name"), a.stringOrNull("imageUrl"))
+
+    private fun albumSummary(a: JSONObject) = AlbumSummary(
+        uri = a.getString("uri"),
+        name = a.getString("name"),
+        artists = a.getJSONArray("artists").strings(),
+        year = if (a.isNull("year")) null else a.getInt("year"),
+        imageUrl = a.stringOrNull("imageUrl"),
+    )
 
     fun trackPage(o: JSONObject): TrackPage = read(o) {
         val header = if (it.isNull("header")) null else it.getJSONObject("header").let { h ->
@@ -63,6 +144,8 @@ object Models {
     private fun JSONObject.stringOrNull(key: String): String? = if (isNull(key)) null else getString(key)
 
     private fun JSONArray.strings(): List<String> = List(length()) { getString(it) }
+
+    private fun <T> JSONArray.objects(item: (JSONObject) -> T): List<T> = List(length()) { item(getJSONObject(it)) }
 
     private fun <T> read(o: JSONObject, parse: (JSONObject) -> T): T {
         try {

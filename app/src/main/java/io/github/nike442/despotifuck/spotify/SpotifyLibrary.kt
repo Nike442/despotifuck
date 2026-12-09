@@ -39,6 +39,18 @@ class SpotifyLibrary(
     suspend fun likedTracks(offset: Int, limit: Int = 100): CallResult<TrackPage> =
         get("liked.tracks", JSONObject().put("offset", offset).put("limit", limit), Models::trackPage)
 
+    /** Search: top result, songs, artists, albums and playlists for [query] (never logged). */
+    suspend fun search(query: String, limit: Int = SEARCH_LIMIT): CallResult<SearchResults> =
+        get("search", JSONObject().put("query", query).put("limit", limit), Models::search)
+
+    suspend fun artist(uri: String): CallResult<ArtistPage> = get("artist.overview", JSONObject().put("uri", uri), Models::artist)
+
+    suspend fun albumTracks(uri: String, offset: Int, limit: Int = ALBUM_PAGE): CallResult<TrackPage> =
+        get("album.tracks", JSONObject().put("uri", uri).put("offset", offset).put("limit", limit), Models::trackPage)
+
+    /** Plays one song on its own (how Spotify plays a song picked in search); autoplay carries on after it. */
+    suspend fun playSong(trackUri: String): CallResult<Unit> = get("player.playSong", JSONObject().put("track", trackUri)) { }
+
     /**
      * Plays [contextUri] (a playlist, or Liked Songs as given in its [TrackPage.contextUri]), from [trackUri] when
      * given. [shuffle] true/false sets shuffle first; null leaves it as it is.
@@ -80,6 +92,8 @@ class SpotifyLibrary(
 
     companion object {
         const val PLAYLIST_PAGE = 50
+        const val SEARCH_LIMIT = 10
+        const val ALBUM_PAGE = 50
         private const val AUTH_EXPIRED = "http-401"
         private const val AUTH_RETRY_DELAY_MS = 2_000L
     }
