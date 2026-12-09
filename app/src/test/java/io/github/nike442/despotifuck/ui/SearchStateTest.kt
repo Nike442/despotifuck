@@ -1,8 +1,12 @@
 package io.github.nike442.despotifuck.ui
 
+import io.github.nike442.despotifuck.spotify.CallResult
 import io.github.nike442.despotifuck.spotify.SearchResults
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SearchStateTest {
@@ -84,5 +88,43 @@ class SearchStateTest {
         val s = SearchState().typed("daft").accept(results("daft")).typed("daft punk")
         assertNull(s.results)
         assertNull(s.error)
+    }
+
+    // ---- An answer lands on the newest state, even if a key was pressed a moment before (final review) ----
+
+    private var state = SearchState()
+    private val update: ((SearchState) -> SearchState) -> Unit = { f -> state = f(state) }
+
+    @Test
+    fun searchOnce_letterTypedDuringTheSearch_isKept() = runTest {
+        state = SearchState().typed("daft")
+        val shown = searchOnce("daft", { q ->
+            state = state.typed("daft ") // same words: the search goes on
+            CallResult.Ok(results(q))
+        }, update)
+        assertEquals("daft ", state.text)
+        assertEquals(results("daft"), state.results)
+        assertTrue(shown)
+    }
+
+    @Test
+    fun searchOnce_newWordsTypedDuringTheSearch_dropTheAnswer() = runTest {
+        state = SearchState().typed("daft")
+        val shown = searchOnce("daft", { q ->
+            state = state.typed("daft p")
+            CallResult.Ok(results(q))
+        }, update)
+        assertEquals(SearchState("daft p"), state)
+        assertFalse(shown)
+    }
+
+    @Test
+    fun searchOnce_failure_keepsTheNewestText() = runTest {
+        state = SearchState().typed("daft")
+        searchOnce("daft", {
+            state = state.typed("daft ")
+            CallResult.Failed("http-500")
+        }, update)
+        assertEquals(SearchState("daft ", error = "http-500"), state)
     }
 }

@@ -245,4 +245,12 @@ class SpotifyLibraryTest {
         assertEquals("spotify:track:fixtureS1", caller.seen.single().second.getString("track"))
         assertEquals(1, caller.seen.single().second.length())
     }
+
+    @Test
+    fun albumTracks_asksAtMost50() = runTest {
+        // the web player asks getAlbum for 50 songs a page; the song list screen asks for 100
+        val caller = FakeCaller { _, _, _ -> CallResult.Ok(trackPage) }
+        library(caller).albumTracks("spotify:album:x", 0, 100)
+        assertEquals(50, caller.seen.single().second.getInt("limit"))
+    }
 }
