@@ -217,3 +217,26 @@ test("album_nextCountsEverySongSpotifySent", () => {
   assert.equal(page.items.length, 2);
   assert.deepEqual(seen, ["?/?"]);
 });
+
+test("search_sectionOfOnlyUnknownKinds_isLeftOutNotFatal", () => {
+  // e.g. an albums section holding only a pre-release (we ask for them: includePreReleases)
+  const raw = fixture("searchDesktop");
+  for (const a of raw.data.searchV2.albumsV2.items) {
+    a.__typename = "PreReleaseResponseWrapper";
+    a.data.__typename = "PreRelease";
+  }
+  const seen = [];
+  const s = normalize.search(raw, "fixture", (k) => seen.push(k));
+  assert.deepEqual(s.albums, []);
+  assert.equal(s.tracks.length, 2);
+  assert.deepEqual(seen, ["PreReleaseResponseWrapper/PreRelease"]);
+});
+
+test("search_everythingUnknown_throws", () => {
+  const raw = fixture("searchDesktop");
+  const s = raw.data.searchV2;
+  for (const e of s.topResultsV2.itemsV2) e.item.__typename = "FixtureThing";
+  for (const e of s.tracksV2.items) e.item.__typename = "FixtureThing";
+  for (const list of [s.artists, s.albumsV2, s.playlists]) for (const e of list.items) e.__typename = "FixtureThing";
+  assert.throws(() => normalize.search(raw, "fixture", () => {}));
+});
