@@ -45,4 +45,24 @@ class NavTest {
     fun backAtHomeRoot_returnsNull() {
         assertNull(Nav.start().back())
     }
+
+    @Test
+    fun push_artistThenAlbum_backReturnsStepByStep() {
+        val artist = Route.Artist("spotify:artist:fixtureAr1", "Fixture Artist")
+        val album = Route.Album("spotify:album:fixtureAl1", "Fixture Album")
+        val nav = Nav.start().select(Tab.SEARCH).push(artist).push(album)
+        assertEquals(album, nav.top)
+        assertEquals(Tab.SEARCH, nav.tab)
+        val back1 = nav.back()!!
+        assertEquals(artist, back1.top)
+        assertEquals(Tab.SEARCH, back1.tab)
+        assertEquals(Nav(listOf(Route.Search)), back1.back())
+    }
+
+    @Test
+    fun select_tab_dropsArtistAndAlbum() {
+        val nav = Nav(listOf(Route.Search, Route.Artist("spotify:artist:a", "A"), Route.Album("spotify:album:b", "B")))
+        assertEquals(Nav(listOf(Route.Search)), nav.select(Tab.SEARCH))
+        assertEquals(Nav.start(), nav.select(Tab.HOME))
+    }
 }

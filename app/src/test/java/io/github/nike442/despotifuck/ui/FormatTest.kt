@@ -23,4 +23,11 @@ class FormatTest {
         assertEquals("87 songs", songCount(87))
         assertEquals("0 songs", songCount(0))
     }
+
+    @Test
+    fun albumSubtitle_artistsAndYear() {
+        assertEquals("Fixture Artist · 2020", albumSubtitle(listOf("Fixture Artist"), 2020))
+        assertEquals("A, B", albumSubtitle(listOf("A", "B"), null))
+        assertEquals("2021", albumSubtitle(emptyList(), 2021))
+    }
 }
