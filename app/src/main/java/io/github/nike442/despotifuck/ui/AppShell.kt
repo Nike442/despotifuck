@@ -73,6 +73,9 @@ fun AppShell(
     // kept here, not in the screens, so Back from a playlist returns to the same spot
     val homeGrid = rememberLazyGridState()
     val libraryList = rememberLazyListState()
+    // the search words, results and scroll, kept while an artist, album or playlist from them is open
+    var search by remember { mutableStateOf(SearchState()) }
+    val searchList = rememberLazyListState()
 
     // One list for Home and Library, loaded once (again after logging in, or on Retry).
     LaunchedEffect(library, playlistsAttempt, loggedOut) {
@@ -100,7 +103,15 @@ fun AppShell(
                             onDebug = { nav = nav.push(Route.Debug) },
                             gridState = homeGrid,
                         )
-                        Route.Search -> SearchScreen()
+                        Route.Search -> if (library == null) Spinner() else SearchScreen(
+                            state = search,
+                            onState = { search = it },
+                            library = library,
+                            listState = searchList,
+                            onOpenArtist = { nav = nav.push(Route.Artist(it.uri, it.name)) },
+                            onOpenAlbum = { nav = nav.push(Route.Album(it.uri, it.name)) },
+                            onOpenPlaylist = { nav = nav.push(Route.Playlist(it.uri, it.name)) },
+                        )
                         Route.Library -> LibraryScreen(
                             playlists = playlists,
                             onRetry = { playlistsAttempt++ },

@@ -1,19 +1,219 @@
 package io.github.nike442.despotifuck.ui
 
-import androidx.compose.foundation.layout.Arrangement
+import android.widget.Toast
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.nike442.despotifuck.spotify.AlbumSummary
+import io.github.nike442.despotifuck.spotify.ArtistSummary
+import io.github.nike442.despotifuck.spotify.CallResult
+import io.github.nike442.despotifuck.spotify.PlaylistSummary
+import io.github.nike442.despotifuck.spotify.SearchResults
+import io.github.nike442.despotifuck.spotify.SpotifyLibrary
+import io.github.nike442.despotifuck.spotify.TopResult
+import io.github.nike442.despotifuck.ui.theme.DsfColors
+import io.github.nike442.despotifuck.ui.theme.DsfShapes
 import io.github.nike442.despotifuck.ui.theme.DsfText
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.launch
+
+/** Waits this long after the last keystroke before searching. */
+private const val TYPING_PAUSE_MS = 300L
+
+/**
+ * Search: a box at the top, then the top result, songs, artists, albums and playlists. [state] and [listState] live
+ * in the shell, so Back from an artist, album or playlist shows the same words, results and scroll position.
+ */
+@Composable
+fun SearchScreen(
+    state: SearchState,
+    onState: (SearchState) -> Unit,
+    library: SpotifyLibrary,
+    listState: LazyListState,
+    onOpenArtist: (ArtistSummary) -> Unit,
+    onOpenAlbum: (AlbumSummary) -> Unit,
+    onOpenPlaylist: (PlaylistSummary) -> Unit,
+) {
+    val current by rememberUpdatedState(state)
+    var attempt by remember { mutableIntStateOf(0) }
+    val query = state.query
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
+
+    LaunchedEffect(query, attempt) {
+        if (query == null || current.results?.query == query) return@LaunchedEffect // nothing typed, or already here
+        delay(TYPING_PAUSE_MS)
+        when (val r = retryWhileStarting { library.search(query) }) {
+            is CallResult.Ok -> {
+                onState(current.accept(r.value))
+                listState.scrollToItem(0)
+            }
+            is CallResult.Failed -> onState(current.failed(query, r.error))
+        }
+    }
+
+    // the keyboard steps aside when the results are dragged (not when new results jump back to the top)
+    LaunchedEffect(listState) {
+        listState.interactionSource.interactions.filterIsInstance<DragInteraction.Start>().collect {
+            keyboard?.hide()
+            focus.clearFocus()
+        }
+    }
+
+    fun playSong(uri: String) {
+        scope.launch {
+            val r = library.playSong(uri)
+            if (r is CallResult.Failed) Toast.makeText(context, ErrorText.of(r.error), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        SearchBox(
+            text = state.text,
+            onText = { onState(current.typed(it)) },
+            onSearchKey = {
+                keyboard?.hide()
+                focus.clearFocus()
+            },
+        )
+        val results = state.results
+        val error = state.error
+        when {
+            query == null -> Text(
+                "Find songs, artists, albums and playlists.",
+                style = DsfText.RowSubtitle,
+                modifier = Modifier.padding(16.dp),
+            )
+            error != null -> ErrorBox(error, onRetry = {
+                onState(current.copy(error = null))
+                attempt++
+            })
+            results == null -> Spinner()
+            results.isEmpty() -> Text("No results for “$query”", style = DsfText.RowSubtitle, modifier = Modifier.padding(16.dp))
+            else -> LazyColumn(
+                Modifier.fillMaxSize().imePadding(),
+                state = listState,
+                contentPadding = PaddingValues(bottom = 16.dp),
+            ) {
+                results.top?.let { top ->
+                    item { SectionTitle("Top result") }
+                    item {
+                        TopCard(top) {
+                            when (top) {
+                                is TopResult.Song -> if (top.track.playable) playSong(top.track.uri)
+                                is TopResult.Artist -> onOpenArtist(top.artist)
+                                is TopResult.Album -> onOpenAlbum(top.album)
+                                is TopResult.Playlist -> onOpenPlaylist(top.playlist)
+                            }
+                        }
+                    }
+                }
+                if (results.tracks.isNotEmpty()) {
+                    item { SectionTitle("Songs") }
+                    items(results.tracks) { t -> TrackRow(t) { playSong(t.uri) } }
+                }
+                if (results.artists.isNotEmpty()) item { ArtistShelf("Artists", results.artists, onOpenArtist) }
+                if (results.albums.isNotEmpty()) item { AlbumShelf("Albums", results.albums, onOpenAlbum) }
+                if (results.playlists.isNotEmpty()) item { PlaylistShelf("Playlists", results.playlists, onOpenPlaylist) }
+            }
+        }
+    }
+}
+
+private fun SearchResults.isEmpty() =
+    top == null && tracks.isEmpty() && artists.isEmpty() && albums.isEmpty() && playlists.isEmpty()
 
 @Composable
-fun SearchScreen() {
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Search", style = DsfText.PageHeading)
-        Text("Search arrives in the next update.", style = DsfText.RowSubtitle)
+private fun SearchBox(text: String, onText: (String) -> Unit, onSearchKey: () -> Unit) {
+    TextField(
+        value = text,
+        onValueChange = onText,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        placeholder = { Text("Songs, artists, albums, playlists", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+        trailingIcon = if (text.isEmpty()) null else {
+            { IconButton(onClick = { onText("") }) { Icon(Icons.Filled.Close, contentDescription = "Clear") } }
+        },
+        singleLine = true,
+        shape = DsfShapes.Pill,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { onSearchKey() }),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = DsfColors.Card,
+            unfocusedContainerColor = DsfColors.Card,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            focusedTextColor = DsfColors.Text,
+            unfocusedTextColor = DsfColors.Text,
+            cursorColor = DsfColors.Accent,
+            focusedPlaceholderColor = DsfColors.TextSecondary,
+            unfocusedPlaceholderColor = DsfColors.TextSecondary,
+            focusedLeadingIconColor = DsfColors.TextSecondary,
+            unfocusedLeadingIconColor = DsfColors.TextSecondary,
+            focusedTrailingIconColor = DsfColors.TextSecondary,
+            unfocusedTrailingIconColor = DsfColors.TextSecondary,
+        ),
+    )
+}
+
+/** The top result: picture (round for an artist), name and what it is. */
+@Composable
+private fun TopCard(top: TopResult, onClick: () -> Unit) {
+    val (title, kind, imageUrl) = when (top) {
+        is TopResult.Song -> Triple(top.track.title, "Song", top.track.imageUrl)
+        is TopResult.Artist -> Triple(top.artist.name, "Artist", top.artist.imageUrl)
+        is TopResult.Album -> Triple(top.album.name, "Album", top.album.imageUrl)
+        is TopResult.Playlist -> Triple(top.playlist.name, "Playlist", top.playlist.imageUrl)
+    }
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Cover(imageUrl, Modifier.size(88.dp), if (top is TopResult.Artist) CircleShape else DsfShapes.Card)
+        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+            Text(title, style = DsfText.SectionHeading, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(kind, style = DsfText.RowSubtitle)
+        }
     }
 }
