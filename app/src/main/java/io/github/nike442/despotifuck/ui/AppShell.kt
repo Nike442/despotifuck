@@ -105,7 +105,7 @@ fun AppShell(
                         )
                         Route.Search -> if (library == null) Spinner() else SearchScreen(
                             state = search,
-                            onState = { search = it },
+                            onState = { change -> search = change(search) },
                             library = library,
                             listState = searchList,
                             onOpenArtist = { nav = nav.push(Route.Artist(it.uri, it.name)) },

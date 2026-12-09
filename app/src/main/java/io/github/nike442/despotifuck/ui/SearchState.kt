@@ -1,5 +1,6 @@
 package io.github.nike442.despotifuck.ui
 
+import io.github.nike442.despotifuck.spotify.CallResult
 import io.github.nike442.despotifuck.spotify.SearchResults
 
 /** What gets sent for what was typed: spaces trimmed and collapsed, at most [MAX] characters; null when blank. */
@@ -38,4 +39,21 @@ data class SearchState(val text: String = "", val results: SearchResults? = null
     fun accept(r: SearchResults): SearchState = if (r.query == query) copy(results = r, error = null) else this
 
     fun failed(query: String, error: String): SearchState = if (query == this.query) copy(error = error) else this
+}
+
+/**
+ * One search for [query]. The answer is applied through [update] to the newest state, not to the one the search
+ * started from: a key pressed while it ran (a space, the same words) stays typed. True when the answer is shown.
+ */
+suspend fun searchOnce(
+    query: String,
+    search: suspend (String) -> CallResult<SearchResults>,
+    update: ((SearchState) -> SearchState) -> Unit,
+): Boolean {
+    var shown = false
+    when (val r = search(query)) {
+        is CallResult.Ok -> update { s -> s.accept(r.value).also { shown = it.results === r.value } }
+        is CallResult.Failed -> update { s -> s.failed(query, r.error) }
+    }
+    return shown
 }

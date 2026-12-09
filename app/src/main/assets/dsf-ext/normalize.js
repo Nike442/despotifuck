@@ -201,17 +201,21 @@
     return { uri: need(d.uri, "uri"), name: d.name || "", owner: ownerName(d.ownerV2), imageUrl: firstImage(d.images) };
   }
 
-  /** One search section: the items of [wrapper]/[type], others left out (unknown ones reported). */
-  function section(sec, unwrap, wrapper, type, map, report) {
+  /**
+   * One search section: the items of [wrapper]/[type], others left out and reported to the search's shared [kinds].
+   * [count] adds up what all sections were sent and kept: one section of only unknown kinds (a pre-release album)
+   * is just left out; only a search where nothing at all was known fails.
+   */
+  function section(sec, unwrap, wrapper, type, map, kinds, count) {
     const entries = need(need(sec, "section").items, "items");
-    const kinds = sorter(report);
     const out = [];
     entries.forEach(function (entry) {
       const w = unwrap(entry) || {};
       if (w.__typename === wrapper && w.data && w.data.__typename === type) out.push(map(w.data));
       else kinds.skip(w.__typename, w.data);
     });
-    kinds.check(entries.length, out.length);
+    count.sent += entries.length;
+    count.kept += out.length;
     return out;
   }
 
@@ -235,15 +239,19 @@
       else topKinds.skip(w.__typename, w.data);
     }
     const self = function (e) { return e; };
-    return {
+    const kinds = sorter(report);
+    const count = { sent: 0, kept: 0 };
+    const out = {
       v: 1,
       query: query,
       top: top,
-      tracks: section(s.tracksV2, function (e) { return e && e.item; }, "TrackResponseWrapper", "Track", TOP_KINDS.TrackResponseWrapper.map, report),
-      artists: section(s.artists, self, "ArtistResponseWrapper", "Artist", artistSummary, report),
-      albums: section(s.albumsV2, self, "AlbumResponseWrapper", "Album", TOP_KINDS.AlbumResponseWrapper.map, report),
-      playlists: section(s.playlists, self, "PlaylistResponseWrapper", "Playlist", playlistSummary, report),
+      tracks: section(s.tracksV2, function (e) { return e && e.item; }, "TrackResponseWrapper", "Track", TOP_KINDS.TrackResponseWrapper.map, kinds, count),
+      artists: section(s.artists, self, "ArtistResponseWrapper", "Artist", artistSummary, kinds, count),
+      albums: section(s.albumsV2, self, "AlbumResponseWrapper", "Album", TOP_KINDS.AlbumResponseWrapper.map, kinds, count),
+      playlists: section(s.playlists, self, "PlaylistResponseWrapper", "Playlist", playlistSummary, kinds, count),
     };
+    kinds.check(count.sent, count.kept + (top ? 1 : 0));
+    return out;
   }
 
   /**

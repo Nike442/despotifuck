@@ -31,7 +31,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,18 +61,18 @@ private const val TYPING_PAUSE_MS = 300L
 /**
  * Search: a box at the top, then the top result, songs, artists, albums and playlists. [state] and [listState] live
  * in the shell, so Back from an artist, album or playlist shows the same words, results and scroll position.
+ * [onState] changes the newest state (a search answer may land just after a key press).
  */
 @Composable
 fun SearchScreen(
     state: SearchState,
-    onState: (SearchState) -> Unit,
+    onState: ((SearchState) -> SearchState) -> Unit,
     library: SpotifyLibrary,
     listState: LazyListState,
     onOpenArtist: (ArtistSummary) -> Unit,
     onOpenAlbum: (AlbumSummary) -> Unit,
     onOpenPlaylist: (PlaylistSummary) -> Unit,
 ) {
-    val current by rememberUpdatedState(state)
     var attempt by remember { mutableIntStateOf(0) }
     val query = state.query
     val scope = rememberCoroutineScope()
@@ -82,15 +81,9 @@ fun SearchScreen(
     val focus = LocalFocusManager.current
 
     LaunchedEffect(query, attempt) {
-        if (query == null || current.results?.query == query) return@LaunchedEffect // nothing typed, or already here
+        if (query == null || state.results?.query == query) return@LaunchedEffect // nothing typed, or already here
         delay(TYPING_PAUSE_MS)
-        when (val r = retryWhileStarting { library.search(query) }) {
-            is CallResult.Ok -> {
-                onState(current.accept(r.value))
-                listState.scrollToItem(0)
-            }
-            is CallResult.Failed -> onState(current.failed(query, r.error))
-        }
+        if (searchOnce(query, { q -> retryWhileStarting { library.search(q) } }, onState)) listState.scrollToItem(0)
     }
 
     // the keyboard steps aside when the results are dragged (not when new results jump back to the top)
@@ -111,7 +104,7 @@ fun SearchScreen(
     Column(Modifier.fillMaxSize()) {
         SearchBox(
             text = state.text,
-            onText = { onState(current.typed(it)) },
+            onText = { t -> onState { it.typed(t) } },
             onSearchKey = {
                 keyboard?.hide()
                 focus.clearFocus()
@@ -126,7 +119,7 @@ fun SearchScreen(
                 modifier = Modifier.padding(16.dp),
             )
             error != null -> ErrorBox(error, onRetry = {
-                onState(current.copy(error = null))
+                onState { it.copy(error = null) }
                 attempt++
             })
             results == null -> Spinner()
