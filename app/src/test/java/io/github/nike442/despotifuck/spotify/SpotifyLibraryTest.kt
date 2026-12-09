@@ -198,4 +198,51 @@ class SpotifyLibraryTest {
 
         assertEquals(CallResult.Failed("no-device"), library(caller).play("spotify:playlist:fixtureA"))
     }
+
+    // ---- Search, artist, album (M2) ----
+
+    private val searchAnswer = JSONObject("""{"v":1,"query":"fixture","top":null,"tracks":[],"artists":[],"albums":[],"playlists":[]}""")
+    private val artistAnswer = JSONObject(
+        """{"v":1,"uri":"spotify:artist:a","name":"A","imageUrl":null,"contextUri":"spotify:artist:a","tracksContextUri":"spotify:list:x","tracks":[],"albums":[]}"""
+    )
+
+    @Test
+    fun search_sendsQueryAndLimit() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Ok(searchAnswer) }
+        val r = library(caller).search("fixture") as CallResult.Ok
+        assertEquals("search", caller.seen.single().first)
+        assertEquals("fixture", caller.seen.single().second.getString("query"))
+        assertEquals(10, caller.seen.single().second.getInt("limit"))
+        assertEquals("fixture", r.value.query)
+    }
+
+    @Test
+    fun artist_sendsUri() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Ok(artistAnswer) }
+        val r = library(caller).artist("spotify:artist:a") as CallResult.Ok
+        assertEquals("artist.overview", caller.seen.single().first)
+        assertEquals("spotify:artist:a", caller.seen.single().second.getString("uri"))
+        assertEquals("spotify:list:x", r.value.tracksContextUri)
+    }
+
+    @Test
+    fun albumTracks_sendsUriOffsetLimit() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Ok(trackPage) }
+        library(caller).albumTracks("spotify:album:x", 50)
+        val (fn, args) = caller.seen.single()
+        assertEquals("album.tracks", fn)
+        assertEquals("spotify:album:x", args.getString("uri"))
+        assertEquals(50, args.getInt("offset"))
+        assertEquals(50, args.getInt("limit"))
+    }
+
+    @Test
+    fun playSong_sendsTrack() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Ok(JSONObject("""{"v":1}""")) }
+        val r = library(caller).playSong("spotify:track:fixtureS1")
+        assertEquals(CallResult.Ok(Unit), r)
+        assertEquals("player.playSong", caller.seen.single().first)
+        assertEquals("spotify:track:fixtureS1", caller.seen.single().second.getString("track"))
+        assertEquals(1, caller.seen.single().second.length())
+    }
 }
