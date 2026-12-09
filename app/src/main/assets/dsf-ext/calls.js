@@ -180,7 +180,28 @@
           return normalize.liked(raw, config.likedSongsUri, report);
         });
       },
+      search: function (args) {
+        if (typeof args.query !== "string" || args.query.length === 0) throw new Failure("bad-args");
+        return op("search", "search", { query: args.query, limit: args.limit }, function (raw, report) {
+          return normalize.search(raw, args.query, report); // the query itself is never logged
+        });
+      },
+      "artist.overview": function (args) {
+        return op("artist.overview", "artist", { uri: args.uri }, function (raw, report) {
+          return normalize.artist(raw, config.artistTracksContextPrefix, report);
+        });
+      },
+      "album.tracks": function (args) {
+        return op("album.tracks", "album", { uri: args.uri, offset: args.offset, limit: args.limit }, function (raw, report) {
+          return normalize.album(raw, args.offset, report);
+        });
+      },
       "player.play": play,
+      /** A song on its own (as the page plays a song tapped in search): it is its own context, autoplay follows. */
+      "player.playSong": function (args) {
+        if (typeof args.track !== "string" || args.track.length === 0) throw new Failure("bad-args");
+        return play({ context: args.track });
+      },
     };
 
     async function run(msg) {

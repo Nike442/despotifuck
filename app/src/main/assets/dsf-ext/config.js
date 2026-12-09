@@ -37,6 +37,10 @@
       libraryV3: "83c39c86ce0bd2f045ba068154ef1bf7a75483951fa1c7f1bf28a77b9540f38c",
       fetchPlaylist: "9d10e82a075b6d371a5a8161fc8b1b802ca55971d52bb79d127a0251a432c57e",
       fetchLibraryTracks: "087278b20b743578a6262c2b0b4bcd20d879c503cc359a2285baf083ef944240",
+      // web-player.5dbe8338.js, 2026-12-09 (searchDesktop from its chunk xpui-routes-search)
+      searchDesktop: "dd4baf2c2759133c5422531bda654eadd8363589991778e0496abb8b9d9a40bc",
+      queryArtistOverview: "eafb1620d783ece118e72fbfede2b0064483e029d3c1aafafa1c2de0e25a89e7",
+      getAlbum: "0b6ce3511e1b02e4a40fa95440f992acbe85080eb308af9194322d708fc1914f",
     },
     ops: {
       me: { op: "profileAttributes", variables: {} },
@@ -57,7 +61,19 @@
         },
       },
       liked: { op: "fetchLibraryTracks", variables: { offset: "$offset", limit: "$limit" } },
+      // M2 (recorded 2026-12-09): grouped search, artist page, album songs (getAlbum for every page)
+      search: {
+        op: "searchDesktop",
+        variables: {
+          searchTerm: "$query", offset: 0, limit: "$limit", numberOfTopResults: 5, includeAudiobooks: true,
+          includeArtistHasConcertsField: false, includePreReleases: true, includeLocalConcertsField: false, includeAuthors: true,
+        },
+      },
+      artist: { op: "queryArtistOverview", variables: { uri: "$uri", locale: "", preReleaseV2: true, includeMusicVideoPreviews: false } },
+      album: { op: "getAlbum", variables: { uri: "$uri", locale: "", offset: "$offset", limit: "$limit" } },
     },
+    /** An artist's popular songs play in this list context + the artist id (what the page sends). */
+    artistTracksContextPrefix: "spotify:list:popular-release-segments-main-roles:artist_",
     /**
      * Playing: the page's player is told what to play by a command sent to its own device (recorded 2026-12-08).
      * POST <spclient origin> + path. A shuffle choice is its own command, sent first.

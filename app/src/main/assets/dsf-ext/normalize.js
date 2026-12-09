@@ -65,11 +65,12 @@
    * Counts items of kinds nobody here knows, and reports them by kind. A page made only of unknown kinds means
    * Spotify renamed something: that is an error ("Spotify changed something"), not an empty list.
    */
-  function sorter(report) {
+  function sorter(report, alsoSkipped) {
     let unknown = 0;
     return {
       skip: function (wrapper, data) {
         if (SKIPPED_WRAPPERS.indexOf(wrapper) !== -1) return;
+        if (alsoSkipped && alsoSkipped.indexOf(wrapper) !== -1) return;
         if (data && SKIPPED_DATA.indexOf(data.__typename) !== -1) return;
         unknown++;
         if (report) report(kindOf(wrapper, data));
@@ -168,7 +169,140 @@
     });
   }
 
-  const api = { me: me, playlists: playlists, playlist: playlist, liked: liked };
+  // ---- Search, artist and album (M2, recorded 2026-12-09) ----
+
+  /** Top-result kinds we leave out on purpose (we show songs, artists, albums and playlists only). */
+  const TOP_SKIPPED = [
+    "SearchSectionEntity", "PodcastResponseWrapper", "AudiobookResponseWrapper", "UserResponseWrapper",
+    "GenreResponseWrapper", "AuthorResponseWrapper",
+  ];
+
+  function artistNames(artists) {
+    return ((artists && artists.items) || []).map(function (a) { return (a.profile && a.profile.name) || ""; });
+  }
+
+  function artistSummary(d) {
+    const avatar = d.visuals && d.visuals.avatarImage;
+    return { uri: need(d.uri, "uri"), name: (d.profile && d.profile.name) || "", imageUrl: pickImage(avatar && avatar.sources) };
+  }
+
+  /** [artists]: used when the album itself names none (an artist's own releases). */
+  function albumSummary(d, artists) {
+    return {
+      uri: need(d.uri, "uri"),
+      name: d.name || "",
+      artists: d.artists ? artistNames(d.artists) : artists || [],
+      year: d.date && typeof d.date.year === "number" ? d.date.year : null,
+      imageUrl: pickImage(d.coverArt && d.coverArt.sources),
+    };
+  }
+
+  function playlistSummary(d) {
+    return { uri: need(d.uri, "uri"), name: d.name || "", owner: ownerName(d.ownerV2), imageUrl: firstImage(d.images) };
+  }
+
+  /** One search section: the items of [wrapper]/[type], others left out (unknown ones reported). */
+  function section(sec, unwrap, wrapper, type, map, report) {
+    const entries = need(need(sec, "section").items, "items");
+    const kinds = sorter(report);
+    const out = [];
+    entries.forEach(function (entry) {
+      const w = unwrap(entry) || {};
+      if (w.__typename === wrapper && w.data && w.data.__typename === type) out.push(map(w.data));
+      else kinds.skip(w.__typename, w.data);
+    });
+    kinds.check(entries.length, out.length);
+    return out;
+  }
+
+  const TOP_KINDS = {
+    TrackResponseWrapper: { type: "Track", kind: "track", map: function (d) { return track(d, d.uri, null); } },
+    ArtistResponseWrapper: { type: "Artist", kind: "artist", map: artistSummary },
+    AlbumResponseWrapper: { type: "Album", kind: "album", map: function (d) { return albumSummary(d); } },
+    PlaylistResponseWrapper: { type: "Playlist", kind: "playlist", map: playlistSummary },
+  };
+
+  /** searchDesktop → top result and four sections. The answer doesn't repeat the query, so [query] is ours. */
+  function search(raw, query, report) {
+    const s = need(need(need(raw, "answer").data, "data").searchV2, "searchV2");
+    const topKinds = sorter(report, TOP_SKIPPED);
+    let top = null;
+    const hits = (s.topResultsV2 && s.topResultsV2.itemsV2) || [];
+    for (let i = 0; i < hits.length && top === null; i++) {
+      const w = (hits[i] && hits[i].item) || {};
+      const k = TOP_KINDS[w.__typename];
+      if (k && w.data && w.data.__typename === k.type) top = { kind: k.kind, item: k.map(w.data) };
+      else topKinds.skip(w.__typename, w.data);
+    }
+    const self = function (e) { return e; };
+    return {
+      v: 1,
+      query: query,
+      top: top,
+      tracks: section(s.tracksV2, function (e) { return e && e.item; }, "TrackResponseWrapper", "Track", TOP_KINDS.TrackResponseWrapper.map, report),
+      artists: section(s.artists, self, "ArtistResponseWrapper", "Artist", artistSummary, report),
+      albums: section(s.albumsV2, self, "AlbumResponseWrapper", "Album", TOP_KINDS.AlbumResponseWrapper.map, report),
+      playlists: section(s.playlists, self, "PlaylistResponseWrapper", "Playlist", playlistSummary, report),
+    };
+  }
+
+  /**
+   * queryArtistOverview → picture, popular songs and popular releases. Popular songs play in the page's list context
+   * ([tracksContextPrefix] + artist id); their uids change on every answer, so they are left out (taps send uri + index).
+   */
+  function artist(raw, tracksContextPrefix, report) {
+    const a = need(need(need(raw, "answer").data, "data").artistUnion, "artistUnion");
+    if (a.__typename !== "Artist") throw new Error("not an artist: " + a.__typename);
+    const uri = need(a.uri, "uri");
+    const name = (a.profile && a.profile.name) || "";
+    const disc = a.discography || {};
+    const popular = (disc.topTracks && disc.topTracks.items) || [];
+    const kinds = sorter(report);
+    const tracks = [];
+    popular.forEach(function (e) {
+      const t = e && e.track;
+      if (t && t.uri) tracks.push(track(t, t.uri, null));
+      else kinds.skip(e && e.__typename, t);
+    });
+    kinds.check(popular.length, tracks.length);
+    const releases = (disc.popularReleasesAlbums && disc.popularReleasesAlbums.items) || [];
+    const avatar = a.visuals && a.visuals.avatarImage;
+    return {
+      v: 1,
+      uri: uri,
+      name: name,
+      imageUrl: pickImage(avatar && avatar.sources),
+      contextUri: uri,
+      tracksContextUri: need(tracksContextPrefix, "tracksContextPrefix") + uri.split(":").pop(),
+      tracks: tracks,
+      albums: releases.filter(function (d) { return d && d.uri; }).map(function (d) { return albumSummary(d, [name]); }),
+    };
+  }
+
+  /** getAlbum → one page of songs. Songs carry no cover or album name, and there is no pagingInfo: [offset] is ours. */
+  function album(raw, offset, report) {
+    const al = need(need(need(raw, "answer").data, "data").albumUnion, "albumUnion");
+    if (al.__typename !== "Album") throw new Error("not an album: " + al.__typename);
+    const list = need(al.tracksV2, "tracksV2");
+    const entries = need(list.items, "items");
+    const cover = pickImage(al.coverArt && al.coverArt.sources);
+    const albumName = al.name || "";
+    const kinds = sorter(report);
+    const items = [];
+    entries.forEach(function (e) {
+      const t = e && e.track;
+      if (t && t.uri) items.push(Object.assign(track(t, t.uri, e.uid), { album: albumName, imageUrl: cover }));
+      else kinds.skip(e && e.__typename, t);
+    });
+    kinds.check(entries.length, items.length);
+    return page(offset, list.totalCount, entries.length, {
+      contextUri: need(al.uri, "uri"),
+      header: { name: albumName, owner: artistNames(al.artists).join(", "), imageUrl: cover },
+      items: items,
+    });
+  }
+
+  const api = { me: me, playlists: playlists, playlist: playlist, liked: liked, search: search, artist: artist, album: album };
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;
   } else {
