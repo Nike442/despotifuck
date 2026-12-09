@@ -79,6 +79,6 @@ Known limit: the status-bar chip shows only the DF icon. Android does promote it
 checked 2026-12-08), so the icon-only look is One UI's rendering, not ours. Not worth more time.
 
 Open, in order:
-1. Milestone M2 (Search, artist and album pages): write its plan first, starting from the outline at the end of
-   `docs/superpowers/plans/2026-12-08-m1-bridge-and-library.md`, and get Niko's review. Then M3–M6 (now playing,
-   home/history, local music, polish), each with its own plan.
+1. Milestone M2 (Search, artist and album pages): plan in `docs/superpowers/plans/2026-12-09-m2-search.md`,
+   waiting for Niko's review. Task 1 needs Niko for ~5 minutes of searching in the web player. Then M3–M6 (now
+   playing, home/history, local music, polish), outlined at the end of the M1 plan, each with its own plan.

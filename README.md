@@ -4,7 +4,7 @@ Personal Android app: a Melo-style interface over Spotify's web player, ads bloc
 Not affiliated with Spotify. Private, personal use only.
 
 - Design: `docs/superpowers/specs/2026-12-02-despotifuck-design.md`
-- Plans: M1 bridge + Library (done 2026-12-09): `docs/superpowers/plans/2026-12-08-m1-bridge-and-library.md`; next is M2 (Search), outlined at its end. M0 spike: `docs/superpowers/plans/2026-12-02-m0-foundation-and-spike.md`
+- Plans: M1 bridge + Library (done 2026-12-09): `docs/superpowers/plans/2026-12-08-m1-bridge-and-library.md`; next is M2 (Search): `docs/superpowers/plans/2026-12-09-m2-search.md`. M0 spike: `docs/superpowers/plans/2026-12-02-m0-foundation-and-spike.md`
 
 ## Builds
 
