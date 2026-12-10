@@ -19,13 +19,26 @@ sealed interface DebugCommand {
     /** Discovery: save the raw answer of one read-only GraphQL query (the extension refuses anything else). */
     data class Probe(val op: String, val variablesJson: String) : DebugCommand
 
+    /** Discovery: save the raw answer of a GET to api.spotify.com or "spclient:/…" (the extension refuses others). */
+    data class ProbeGet(val name: String, val url: String) : DebugCommand
+
     companion object {
         fun parse(extra: String?): DebugCommand? = when (extra) {
             "trace-api" -> TraceApi(180)
             "clear-dumps" -> ClearDumps
             "selftest" -> SelfTest
             "play-test" -> PlayTest
-            else -> parseProbe(extra)
+            else -> parseProbeGet(extra) ?: parseProbe(extra)
+        }
+
+        private val PROBE_NAME = Regex("[A-Za-z0-9_-]{1,40}")
+
+        /** "probe-get <name> <url>" */
+        private fun parseProbeGet(extra: String?): ProbeGet? {
+            if (extra == null || !extra.startsWith("probe-get ")) return null
+            val parts = extra.removePrefix("probe-get ").trim().split(Regex("\\s+"))
+            if (parts.size != 2 || !parts[0].matches(PROBE_NAME)) return null
+            return ProbeGet(parts[0], parts[1])
         }
 
         /** "probe <operation> [<variables as JSON>]" */

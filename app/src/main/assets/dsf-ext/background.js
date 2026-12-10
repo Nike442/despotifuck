@@ -43,6 +43,11 @@ function connect() {
         if (r.ok) send({ type: "dump", name: msg.op + ".response", body: r.body });
         else send({ type: "log", msg: "probe " + msg.op + " failed: " + r.error });
       });
+    } else if (msg && msg.cmd === "probe-get") {
+      calls.probeGet(msg.url).then(function (r) {
+        if (r.ok) send({ type: "dump", name: msg.name + ".response", body: r.body });
+        else send({ type: "log", msg: "probe-get " + msg.name + " failed: " + r.error });
+      });
     }
   });
   port.onDisconnect.addListener(function () {
@@ -172,6 +177,7 @@ browser.webRequest.onBeforeRequest.addListener(
     const body = bodyText(details);
     if (u.pathname.indexOf("/pathfinder/") !== -1) {
       const info = DsfTrace.opFromBody(body || u.search.slice(1));
+      if (info) send({ type: "log", msg: "trace-api: op " + info.op }); // every one, name only: times song-change signals
       if (info && !apiDumped[info.op]) {
         apiDumped[info.op] = true;
         send({ type: "log", msg: "trace-api: pathfinder " + info.op + " hash=" + info.hash.slice(0, 8) });

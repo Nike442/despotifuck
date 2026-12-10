@@ -232,6 +232,12 @@ class PlaybackService : Service() {
                 )
                 appendLog(if (sent) "diag: probe ${cmd.op} sent" else "diag: probe ${cmd.op} not sent (bad JSON or no extension)")
             }
+            is DebugCommand.ProbeGet -> {
+                val sent = engine.postToExtension(
+                    org.json.JSONObject().put("cmd", "probe-get").put("name", cmd.name).put("url", cmd.url)
+                )
+                appendLog(if (sent) "diag: probe-get ${cmd.name} sent" else "diag: probe-get ${cmd.name} not sent (no extension)")
+            }
         }
     }
 

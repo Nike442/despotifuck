@@ -58,20 +58,22 @@
     }
 
     /**
-     * POSTs [body] with the page's session. On http-401 (the page's token expired while it sat idle) it waits up
-     * to config.tokenWaitMs for the page to use a renewed token, then tries once more.
+     * Sends a request with the page's session (POST with a JSON [body], or GET when [body] is undefined). On http-401
+     * (the page's token expired while it sat idle) it waits up to config.tokenWaitMs for the page to use a renewed
+     * token, then tries once more.
      */
-    async function post(what, url, body) {
+    async function request(method, what, url, body) {
       for (let attempt = 0; ; attempt++) {
         const headers = session.headers();
         if (!headers) throw new Failure("no-session");
+        const init = { method: method, headers: headers };
+        if (body !== undefined) {
+          init.headers = Object.assign({ "content-type": "application/json;charset=UTF-8" }, headers);
+          init.body = JSON.stringify(body);
+        }
         let res;
         try {
-          res = await fetch(url, {
-            method: "POST",
-            headers: Object.assign({ "content-type": "application/json;charset=UTF-8" }, headers),
-            body: JSON.stringify(body),
-          });
+          res = await fetch(url, init);
         } catch (e) {
           throw new Failure("network");
         }
@@ -86,6 +88,25 @@
         if (!res.ok) throw new Failure("http-" + res.status);
         return res;
       }
+    }
+
+    function post(what, url, body) {
+      return request("POST", what, url, body);
+    }
+
+    function get(what, url) {
+      return request("GET", what, url, undefined);
+    }
+
+    /** A full URL for a Spotify address: "spclient:/path" means the page's own spclient host; else null. */
+    function spotifyUrl(url) {
+      if (typeof url !== "string") return null;
+      if (url.indexOf("spclient:/") === 0) {
+        const origin = session.spclient();
+        if (!origin) throw new Failure("no-device");
+        return origin + url.slice("spclient:".length);
+      }
+      return url.indexOf("https://api.spotify.com/") === 0 ? url : null;
     }
 
     /** A GraphQL error's name when it is a bare name (e.g. PersistedQueryNotFound); "?" for anything else. */
@@ -226,7 +247,19 @@
       }
     }
 
-    return { run: run, probe: probe };
+    /** Discovery only: the raw answer of a GET to api.spotify.com or the page's spclient host. */
+    async function probeGet(url) {
+      try {
+        const full = spotifyUrl(url);
+        if (!full) return { ok: false, error: "not-allowed" };
+        const res = await get("probe-get", full);
+        return { ok: true, body: await res.text() };
+      } catch (e) {
+        return { ok: false, error: e instanceof Failure ? e.code : String(e) };
+      }
+    }
+
+    return { run: run, probe: probe, probeGet: probeGet };
   }
 
   const api = { create: create, fill: fill };
