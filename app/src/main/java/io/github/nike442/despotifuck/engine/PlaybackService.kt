@@ -32,6 +32,13 @@ data class SpikeStats(
     val desktop: Boolean = true,
     val playerRestarts: Int = 0,
     val log: List<String> = emptyList(),
+    /** Where the song was at [positionAtMs] (SystemClock.elapsedRealtime), from Gecko; see PositionClock. */
+    val positionMs: Long = 0,
+    val durationMs: Long = 0,
+    val positionAtMs: Long = 0,
+    val inAd: Boolean = false,
+    /** The playing song's exact Spotify id (see SongId), or null when not known for sure. Never logged. */
+    val trackUri: String? = null,
 )
 
 /** Owns the hidden Spotify player (GeckoView) and exposes it to the system through Android's media session. */
@@ -72,6 +79,10 @@ class PlaybackService : Service() {
     private lateinit var liveChip: LiveChip
     private var lastMedia = MediaState()
     private var lastMediaAt = 0L
+    private var signalUri: String? = null
+    private var signalAt = 0L
+    private var songChangeAt = 0L
+    private var songKey: Pair<String, String>? = null
     private val chipTicker = object : Runnable {
         override fun run() {
             refreshChip()
@@ -116,7 +127,11 @@ class PlaybackService : Service() {
                 mediaSession.setArtwork(it)
                 _art.value = it
             },
-            onSessionReplaced = { _stats.update { it.copy(playerRestarts = it.playerRestarts + 1) } },
+            onSessionReplaced = {
+                signalUri = null
+                _stats.update { it.copy(playerRestarts = it.playerRestarts + 1) }
+                publishTrackUri()
+            },
         )
         calls = SpotifyCalls(send = engine::postToExtension)
         library = SpotifyLibrary(calls, log = ::appendLog)
@@ -156,6 +171,24 @@ class PlaybackService : Service() {
                 appendLog("diag: dump saved ${DumpWriter.safeName(msg.name)} (${msg.body.length} chars)")
             }
             is PageMessage.Result -> calls.onResult(msg)
+            is PageMessage.Track -> {
+                signalUri = msg.uri
+                signalAt = android.os.SystemClock.elapsedRealtime()
+                publishTrackUri()
+            }
+        }
+    }
+
+    private fun publishTrackUri() {
+        val uri = SongId.resolve(signalUri, signalAt, songChangeAt)
+        _stats.update { if (it.trackUri == uri) it else it.copy(trackUri = uri) }
+    }
+
+    /** Moves the playing song to [positionMs] (Spotify's own seek command); a failure is logged by its code only. */
+    fun seek(positionMs: Long) {
+        scope.launch {
+            val r = library.seek(positionMs.coerceAtLeast(0))
+            if (r is CallResult.Failed) appendLog("diag: seek failed ${r.error}")
         }
     }
 
@@ -169,6 +202,12 @@ class PlaybackService : Service() {
             appendLog(if (isAd) "audio ad → muted" else "ad over → sound back on")
         }
         mediaSession.update(m)
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (m.title.isNotEmpty() && (m.title to m.artist) != songKey) {
+            songKey = m.title to m.artist
+            songChangeAt = now
+            publishTrackUri()
+        }
         if (m.title.isNotEmpty() && !isAd) {
             val track = m.title to m.artist
             if (track != lastTrack) {
@@ -185,9 +224,16 @@ class PlaybackService : Service() {
                 appendLog("now playing: ${m.title} — ${m.artist}${if (screenOff) " (screen off)" else ""}")
             }
         }
-        _stats.update { it.copy(title = m.title, artist = m.artist, playing = m.playing) }
+        // the position is only new when Gecko said so (or play/pause changed); other updates keep its time
+        val positionAt = if (m.positionMs != lastMedia.positionMs || m.playing != lastMedia.playing || lastMediaAt == 0L) now else lastMediaAt
+        _stats.update {
+            it.copy(
+                title = m.title, artist = m.artist, playing = m.playing,
+                positionMs = m.positionMs, durationMs = m.durationMs, positionAtMs = positionAt, inAd = isAd,
+            )
+        }
         lastMedia = m
-        lastMediaAt = android.os.SystemClock.elapsedRealtime()
+        lastMediaAt = positionAt
         refreshChip()
         if (m.playing && !wakeLock.isHeld) wakeLock.acquire(WAKE_LOCK_MAX_MS)
         if (!m.playing && wakeLock.isHeld) wakeLock.release()

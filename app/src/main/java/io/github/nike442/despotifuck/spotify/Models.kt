@@ -1,5 +1,7 @@
 package io.github.nike442.despotifuck.spotify
 
+import io.github.nike442.despotifuck.lyrics.LyricLine
+import io.github.nike442.despotifuck.lyrics.LyricsText
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -63,6 +65,47 @@ data class ArtistPage(
     val albums: List<AlbumSummary>,
 )
 
+/** Spotify's repeat setting; [next] is the order the repeat button cycles through. */
+enum class Repeat(val wire: String) {
+    OFF("off"),
+    CONTEXT("context"),
+    TRACK("track");
+
+    fun next(): Repeat = when (this) {
+        OFF -> CONTEXT
+        CONTEXT -> TRACK
+        TRACK -> OFF
+    }
+
+    companion object {
+        fun of(wire: String): Repeat = entries.firstOrNull { it.wire == wire } ?: throw IllegalArgumentException("unknown repeat $wire")
+    }
+}
+
+/** What's playing from: [kind] is playlist, album, artist, liked, track or other; [name] when Spotify gives one. */
+data class PlayingContext(val uri: String, val kind: String, val name: String?)
+
+/** The player as Spotify's servers see it. [next]: the songs coming up (ids only; [SpotifyLibrary.tracksInfo] names them). */
+data class PlayerState(
+    val trackUri: String?,
+    val shuffle: Boolean,
+    val repeat: Repeat,
+    val context: PlayingContext?,
+    val next: List<String>,
+)
+
+data class NamedUri(val uri: String, val name: String)
+
+/** A song's details, exact by its id. */
+data class TrackInfo(
+    val uri: String,
+    val title: String,
+    val artists: List<NamedUri>,
+    val album: NamedUri,
+    val imageUrl: String?,
+    val durationMs: Long,
+)
+
 /** Reads the extension's normalized answers (schema v1, see assets/dsf-ext/normalize.js). */
 object Models {
     private const val VERSION = 1
@@ -93,6 +136,47 @@ object Models {
             albums = it.getJSONArray("albums").objects(::albumSummary),
         )
     }
+
+    fun playerState(o: JSONObject): PlayerState = read(o) {
+        PlayerState(
+            trackUri = it.stringOrNull("trackUri"),
+            shuffle = it.getBoolean("shuffle"),
+            repeat = Repeat.of(it.getString("repeat")),
+            context = if (it.isNull("context")) null else it.getJSONObject("context").let { c ->
+                PlayingContext(c.getString("uri"), c.getString("kind"), c.stringOrNull("name"))
+            },
+            next = it.getJSONArray("next").strings(),
+        )
+    }
+
+    fun tracksInfo(o: JSONObject): List<TrackInfo> = read(o) {
+        it.getJSONArray("tracks").objects { t ->
+            TrackInfo(
+                uri = t.getString("uri"),
+                title = t.getString("title"),
+                artists = t.getJSONArray("artists").objects(::namedUri),
+                album = namedUri(t.getJSONObject("album")),
+                imageUrl = t.stringOrNull("imageUrl"),
+                durationMs = t.getLong("durationMs"),
+            )
+        }
+    }
+
+    fun saved(o: JSONObject): Boolean = read(o) { it.getBoolean("liked") }
+
+    fun canvas(o: JSONObject): String? = read(o) { it.stringOrNull("videoUrl") }
+
+    /** A song's lyrics, or null when it has none. */
+    fun lyrics(o: JSONObject): LyricsText? = read(o) {
+        val synced = it.getBoolean("synced")
+        val lines = it.getJSONArray("lines").objects { l ->
+            LyricLine(if (l.isNull("ms")) null else l.getLong("ms"), l.getString("text"))
+        }
+        require(!synced || lines.all { l -> l.startMs != null }) { "timed lyrics with a line without a time" }
+        if (lines.isEmpty()) null else LyricsText(synced, lines)
+    }
+
+    private fun namedUri(n: JSONObject) = NamedUri(n.getString("uri"), n.getString("name"))
 
     private fun topResult(t: JSONObject): TopResult {
         val item = t.getJSONObject("item")

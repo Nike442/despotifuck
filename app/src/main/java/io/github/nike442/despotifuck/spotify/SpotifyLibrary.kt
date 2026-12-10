@@ -1,6 +1,8 @@
 package io.github.nike442.despotifuck.spotify
 
+import io.github.nike442.despotifuck.lyrics.LyricsText
 import kotlinx.coroutines.delay
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -70,6 +72,39 @@ class SpotifyLibrary(
         shuffle?.let { args.put("shuffle", it) }
         return get("player.play", args) { }
     }
+
+    // ---- Now Playing (M3) ----
+
+    /** Shuffle, repeat, what's playing from and the songs coming next, as Spotify's servers see it. */
+    suspend fun playerState(): CallResult<PlayerState> = get("player.state", JSONObject(), Models::playerState)
+
+    suspend fun seek(positionMs: Long): CallResult<Unit> = get("player.seek", JSONObject().put("ms", positionMs)) { }
+
+    suspend fun setShuffle(on: Boolean): CallResult<Unit> = get("player.shuffle", JSONObject().put("on", on)) { }
+
+    suspend fun setRepeat(mode: Repeat): CallResult<Unit> = get("player.repeat", JSONObject().put("mode", mode.wire)) { }
+
+    /** Names, artists, album and cover of up to 50 songs. */
+    suspend fun tracksInfo(uris: List<String>): CallResult<List<TrackInfo>> =
+        get("tracks.info", JSONObject().put("uris", JSONArray(uris)), Models::tracksInfo)
+
+    /** One song's details; "not-found" when Spotify doesn't know it. */
+    suspend fun trackInfo(uri: String): CallResult<TrackInfo> = when (val r = tracksInfo(listOf(uri))) {
+        is CallResult.Ok -> r.value.firstOrNull()?.let { CallResult.Ok(it) } ?: CallResult.Failed("not-found")
+        is CallResult.Failed -> r
+    }
+
+    suspend fun isLiked(uri: String): CallResult<Boolean> = get("track.liked", JSONObject().put("uri", uri), Models::saved)
+
+    /** The one change to the account: puts the song in Liked Songs ([liked] true) or takes it out. */
+    suspend fun setLiked(uri: String, liked: Boolean): CallResult<Unit> =
+        get("track.like", JSONObject().put("uri", uri).put("liked", liked)) { }
+
+    /** The song's moving video (a short looping MP4), or null when it has none. */
+    suspend fun canvas(uri: String): CallResult<String?> = get("track.canvas", JSONObject().put("uri", uri), Models::canvas)
+
+    /** Spotify's lyrics for the song, or null when it has none. */
+    suspend fun lyrics(uri: String): CallResult<LyricsText?> = get("track.lyrics", JSONObject().put("uri", uri), Models::lyrics)
 
     private suspend fun <T> get(fn: String, args: JSONObject, parse: (JSONObject) -> T): CallResult<T> {
         val started = clockMs()
