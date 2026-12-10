@@ -79,6 +79,12 @@ class PlaybackService : Service() {
     private lateinit var liveChip: LiveChip
     private var lastMedia = MediaState()
     private var lastMediaAt = 0L
+
+    /** When the current page was opened (wall clock, as Android's exit records use). */
+    private var pageStartedAt = 0L
+
+    /** When a pause was last asked for (so a pause we asked for isn't mistaken for the music breaking). */
+    private var pauseAskedAt = 0L
     private var signalUri: String? = null
     private var signalAt = 0L
     private var songChangeAt = 0L
@@ -129,12 +135,14 @@ class PlaybackService : Service() {
                 _art.value = it
             },
             onSessionReplaced = {
+                pageStartedAt = System.currentTimeMillis()
                 logProcessExits()
                 signalUri = null
                 _stats.update { it.copy(playerRestarts = it.playerRestarts + 1) }
                 publishTrackUri()
             },
         )
+        pageStartedAt = System.currentTimeMillis()
         calls = SpotifyCalls(send = engine::postToExtension)
         library = SpotifyLibrary(calls, log = ::appendLog)
     }
@@ -144,6 +152,11 @@ class PlaybackService : Service() {
         if (!throttle.allow(command)) {
             appendLog("diag: skip ignored (too fast)")
             return
+        }
+        if (command == PlayerCommand.PAUSE) {
+            pauseAskedAt = android.os.SystemClock.elapsedRealtime()
+        } else if (recoverSoundPart(logProcessExits(), resume = true)) {
+            return // the rebuilt player resumes the music
         }
         when (command) {
             PlayerCommand.PLAY -> engine.play()
@@ -206,7 +219,11 @@ class PlaybackService : Service() {
         mediaSession.update(m)
         if (m.playing != lastMedia.playing && lastMediaAt != 0L) {
             appendLog(if (m.playing) "diag: player playing" else "diag: player paused")
-            if (!m.playing) logProcessExits() // music stopped: did Android close part of the engine?
+            if (!m.playing) {
+                // the music stopped: did Android close part of the engine? Resume unless someone asked to pause.
+                val asked = android.os.SystemClock.elapsedRealtime() - pauseAskedAt < PAUSE_ASKED_MS
+                recoverSoundPart(logProcessExits(), resume = !asked)
+            }
         }
         val now = android.os.SystemClock.elapsedRealtime()
         if (m.title.isNotEmpty() && (m.title to m.artist) != songKey) {
@@ -245,9 +262,9 @@ class PlaybackService : Service() {
         if (!m.playing && wakeLock.isHeld) wakeLock.release()
     }
 
-    /** Logs the app's processes Android closed since the last look (Android 11+), and remembers the look. */
-    private fun logProcessExits() {
-        if (android.os.Build.VERSION.SDK_INT < 30) return
+    /** Logs the app's processes Android closed since the last look (Android 11+), remembers the look, gives them. */
+    private fun logProcessExits(): List<ProcessExits.Exit> {
+        if (android.os.Build.VERSION.SDK_INT < 30) return emptyList()
         val prefs = getSharedPreferences(EXITS_PREFS, Context.MODE_PRIVATE)
         val since = prefs.getLong(EXITS_SEEN, System.currentTimeMillis() - EXITS_FIRST_LOOK_MS)
         val exits = try {
@@ -256,10 +273,23 @@ class PlaybackService : Service() {
                 .map { ProcessExits.Exit(it.processName, it.reason, it.timestamp) }
         } catch (e: Exception) {
             appendLog("diag: process exits unreadable ${e.javaClass.simpleName}")
-            return
+            return emptyList()
         }
         ProcessExits.lines(exits, packageName, since).forEach(::appendLog)
         prefs.edit().putLong(EXITS_SEEN, maxOf(since, exits.maxOfOrNull { it.timeMs } ?: since)).apply()
+        return exits
+    }
+
+    /**
+     * Android closed the engine's sound part under the current page: the page can't play again by itself, so rebuild
+     * the player (playing again if [resume]). True if it did.
+     */
+    private fun recoverSoundPart(exits: List<ProcessExits.Exit>, resume: Boolean): Boolean {
+        if (!::engine.isInitialized || pageStartedAt == 0L) return false
+        if (!ProcessExits.soundPartClosed(exits, packageName, pageStartedAt)) return false
+        pageStartedAt = System.currentTimeMillis() // once per close (onSessionReplaced sets it again)
+        engine.rebuildPlayer("the sound part was closed by Android", resume)
+        return true
     }
 
     fun appendLog(line: String) {
@@ -379,6 +409,7 @@ class PlaybackService : Service() {
         const val EXTRA_DEBUG = "dsf_debug"
         private const val MAX_LOG = 300
         private const val EXITS_PREFS = "dsf-exits"
+        private const val PAUSE_ASKED_MS = 3_000L
         private const val EXITS_SEEN = "seen-until"
         /** On the very first look, exits from the last 6 hours. */
         private const val EXITS_FIRST_LOOK_MS = 6 * 3_600_000L

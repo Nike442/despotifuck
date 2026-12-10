@@ -18,6 +18,16 @@ object ProcessExits {
         15 to "package state change", 16 to "app update",
     )
 
+    /** Ends that aren't Android taking a part away: it ended by itself, the user stopped it, an app update. */
+    private val NORMAL_ENDS = setOf(1, 10, 11, 15, 16)
+
+    /**
+     * Android closed the engine's sound part (":media", where Gecko decodes and decrypts the music) after [afterMs].
+     * The page survives that but can't play again ("Spotify can't play this right now") until it is rebuilt.
+     */
+    fun soundPartClosed(exits: List<Exit>, packageName: String, afterMs: Long): Boolean =
+        exits.any { it.processName == "$packageName:media" && it.timeMs > afterMs && it.reason !in NORMAL_ENDS }
+
     /** One line per exit after [sinceMs], oldest first. */
     fun lines(exits: List<Exit>, packageName: String, sinceMs: Long, zone: ZoneId = ZoneId.systemDefault()): List<String> =
         exits.filter { it.timeMs > sinceMs }.sortedBy { it.timeMs }.map {

@@ -184,10 +184,13 @@ class GeckoEngine(
         onMedia(state)
     }
 
+    /** Part of the engine under the page died (the sound part): the page can't play again, so rebuild it. */
+    fun rebuildPlayer(reason: String, resume: Boolean) = replaceSession(reason, resume)
+
     /** Gecko lost the page's process: open a fresh session on the same page and let the UI re-attach. */
-    private fun replaceSession(reason: String) {
+    private fun replaceSession(reason: String, resume: Boolean = media.playing) {
         onLog("diag: $reason — rebuilding the player")
-        resumeAfterRebuild = media.playing
+        resumeAfterRebuild = resume
         val url = currentUrl
         mediaSession = null
         session.close()
