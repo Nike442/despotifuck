@@ -48,4 +48,24 @@ class DebugCommandTest {
     fun playTest() {
         assertEquals(DebugCommand.PlayTest, DebugCommand.parse("play-test"))
     }
+
+    @Test
+    fun parse_probeGet() {
+        assertEquals(
+            DebugCommand.ProbeGet("player", "https://api.spotify.com/v1/me/player"),
+            DebugCommand.parse("probe-get player https://api.spotify.com/v1/me/player"),
+        )
+    }
+
+    @Test
+    fun parse_probeGet_badName_isNull() {
+        assertNull(DebugCommand.parse("probe-get a/b https://api.spotify.com/v1/me"))
+        assertNull(DebugCommand.parse("probe-get " + "a".repeat(41) + " https://api.spotify.com/v1/me"))
+    }
+
+    @Test
+    fun parse_probeGet_missingUrl_isNull() {
+        assertNull(DebugCommand.parse("probe-get player"))
+        assertNull(DebugCommand.parse("probe-get"))
+    }
 }

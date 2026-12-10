@@ -363,3 +363,36 @@ test("playSong_withoutTrack_isBadArgs", async () => {
   assert.equal((await calls.run(call("player.playSong", {}))).error, "bad-args");
   assert.equal(seen.length, 0);
 });
+
+// ---- GET probe for Spotify's plain web addresses (M3 Task 1) ----
+
+test("probeGet_webApi_sendsSessionHeaders", async () => {
+  const { calls, seen } = playSetup(200);
+  const r = await calls.probeGet("https://api.spotify.com/v1/me/player");
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].url, "https://api.spotify.com/v1/me/player");
+  assert.equal(seen[0].init.method, "GET");
+  assert.equal(seen[0].init.headers.authorization, "Bearer fixture-token");
+  assert.equal(seen[0].init.body, undefined);
+  assert.equal(r.ok, true);
+  assert.equal(typeof r.body, "string");
+});
+
+test("probeGet_spclientPrefix_usesTheSessionsOrigin", async () => {
+  const { calls, seen } = playSetup(200);
+  await calls.probeGet("spclient:/color-lyrics/v2/track/x");
+  assert.equal(seen[0].url, SPCLIENT + "/color-lyrics/v2/track/x");
+});
+
+test("probeGet_otherHosts_refusedWithoutFetching", async () => {
+  const { calls, seen } = playSetup(200);
+  for (const url of ["https://example.com/x", "http://api.spotify.com/x", "https://api.spotify.com.evil.example/x", "spclient:x"]) {
+    assert.deepEqual(await calls.probeGet(url), { ok: false, error: "not-allowed" }, url);
+  }
+  assert.equal(seen.length, 0);
+});
+
+test("probeGet_http404_reportsStatus", async () => {
+  const { calls } = playSetup(404);
+  assert.deepEqual(await calls.probeGet("https://api.spotify.com/v1/me/player"), { ok: false, error: "http-404" });
+});
