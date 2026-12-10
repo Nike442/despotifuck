@@ -117,6 +117,7 @@ let apiSeen = {};
 let apiDumped = {};
 let apiHeadersLogged = {};
 let apiCommands = 0;
+let apiStates = 0;
 
 function startApiTrace(seconds) {
   apiTraceUntil = Date.now() + seconds * 1000;
@@ -124,6 +125,7 @@ function startApiTrace(seconds) {
   apiDumped = {};
   apiHeadersLogged = {};
   apiCommands = 0;
+  apiStates = 0;
   send({ type: "log", msg: "trace-api: recording for " + seconds + "s" });
 }
 
@@ -184,6 +186,9 @@ browser.webRequest.onBeforeRequest.addListener(
         send({ type: "dump", name: info.op + ".request", body: body || decodeURIComponent(u.search.slice(1)) });
         dumpResponse(details.requestId, info.op);
       }
+    } else if (/\/(connect-state|track-playback)\/v1\/devices\//.test(u.pathname) && body && apiStates < 12) {
+      apiStates += 1; // what the page itself reports about its player (M3 discovery)
+      send({ type: "dump", name: "state-" + apiStates, body: JSON.stringify({ url: line, body: body }) });
     } else if (u.pathname.indexOf("/connect-state/v1/player/command") !== -1) {
       apiCommands += 1;
       send({ type: "dump", name: "command-" + apiCommands, body: JSON.stringify({ url: line, body: body }) });

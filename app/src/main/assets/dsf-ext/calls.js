@@ -98,13 +98,17 @@
       return request("GET", what, url, undefined);
     }
 
-    /** A full URL for a Spotify address: "spclient:/path" means the page's own spclient host; else null. */
+    /**
+     * A full URL for a Spotify address: "spclient:/path" means the page's own spclient host, and "$device" in it the
+     * page's player device id; else null.
+     */
     function spotifyUrl(url) {
       if (typeof url !== "string") return null;
       if (url.indexOf("spclient:/") === 0) {
         const origin = session.spclient();
-        if (!origin) throw new Failure("no-device");
-        return origin + url.slice("spclient:".length);
+        const device = session.deviceId();
+        if (!origin || !device) throw new Failure("no-device");
+        return origin + url.slice("spclient:".length).split("$device").join(device);
       }
       return url.indexOf("https://api.spotify.com/") === 0 ? url : null;
     }

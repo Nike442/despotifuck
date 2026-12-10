@@ -396,3 +396,9 @@ test("probeGet_http404_reportsStatus", async () => {
   const { calls } = playSetup(404);
   assert.deepEqual(await calls.probeGet("https://api.spotify.com/v1/me/player"), { ok: false, error: "http-404" });
 });
+
+test("probeGet_fillsTheDevice", async () => {
+  const { calls, seen } = playSetup(200);
+  await calls.probeGet("spclient:/connect-state/v1/devices/hobs_$device");
+  assert.equal(seen[0].url, SPCLIENT + "/connect-state/v1/devices/hobs_" + DEVICE);
+});
