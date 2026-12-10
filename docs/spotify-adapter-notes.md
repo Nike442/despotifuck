@@ -279,3 +279,22 @@ files: `logs/trace-m3b*.txt`, `logs/api-dumps-m3b*`, `logs/m3b-*.json` (never co
 
 The trace dumps only the first request of each operation, so the removal was recorded again on its own. No
 free-account limit showed up.
+
+**On the phone (2026-12-10, Claude driving the app with Niko's OK):**
+- `applyCurations` CURATE (the "+" sheet's tick) adds the song at the **end** of the playlist, like ⊕.
+- `addToPlaylist` with `BEFORE_UID` and the next row's uid puts a removed song back in its old spot (Undo of
+  "Remove from this playlist"; checked by reopening the playlist). If Spotify ever refuses it, the app adds at the end.
+- Undo of "Remove from Liked Songs" (`addLibraryItems`) puts the song at the top of Liked Songs.
+- About 20 changes in a row: no free-account limit, every answer `errors=0`.
+- The Undo message lasts about 4 s. A tap meant for it once landed on what was under it after it had gone (a playlist
+  row in the sheet), so it now sits over things a stray tap can't change: the song row in the sheet, the picture on
+  Now Playing, the tab bar elsewhere.
+- Not tried: CURATE on a song already in the playlist (the app never sends that on purpose).
+
+**Left for later (M3b review, minor):** a timed-out tick whose re-check also fails stays as guessed, and the re-check
+can re-sort the rows under the finger; a failed Undo of a list's own change doesn't reload that list; local-file rows
+get Add/Remove menu items that always fail; Recommended songs (with Refresh) vanish once all ten are added, until the
+playlist is reopened; a folder answer of another shape is skipped without a `diag` line; removing the row after one
+Undo put back sends its own Undo to the end; a failed removal's put-back can land in a list that just reloaded;
+changes are by song, so Undo of ⊕ also takes out an older copy of the same song; the "+" sheet can come back after a
+logout and login; the sheet's error box has no spinner while it retries; a sheet row isn't busy while its Undo runs.

@@ -41,7 +41,10 @@ Tests: Kotlin unit tests run in CI (`:app:testDebugUnitTest`); JS tests run loca
 - Notifications, including whether our status-bar chip got `FLAG_PROMOTED_ONGOING`:
   `adb shell dumpsys notification --noredact > logs/notification.txt`, then look at package `io.github.nike442.despotifuck`.
 - Screenshot: `adb exec-out screencap -p > shots/name.png`, then view the PNG.
-- Taps (only when Niko has asked you to drive the UI): `adb shell input tap X Y`. The screen is 1080×2340.
+- Taps: Niko lets Claude drive the app on the phone to test it (standing OK, 2026-12-10). `adb shell input tap X Y`,
+  long-press `adb shell input swipe X Y X Y 900`; the screen is 1080×2340. `adb exec-out uiautomator dump /dev/tty`
+  lists what's on screen. Account changes only on the "DSF test" playlist (Liked Songs: a song you liked for
+  the test, unliked after). Never tap blindly where a message may vanish (the Undo message lasts ~4 s): look first.
 - Check the Spotify bridge without touching the screen (read-only, no names in the log):
   `MSYS_NO_PATHCONV=1 adb shell "am start -n io.github.nike442.despotifuck/.MainActivity --es dsf_debug selftest"`,
   then look for `selftest:` lines. `play-test` starts music: only with Niko's OK. Other commands: `trace-api`,
@@ -70,15 +73,18 @@ Tests: Kotlin unit tests run in CI (`:app:testDebugUnitTest`); JS tests run loca
   `hashes.js` (query hashes scanned from Spotify's main bundle and, when an operation is missing, its later "chunk"
   scripts, remembered in the extension's storage), `calls.js` (queries and player commands), `normalize.js`
   (Spotify's answers → our own `"v":1` format), `config.js` (operations incl. search/artist/album, fallback
-  hashes, the chunk map pattern, Liked Songs context).
+  hashes, the chunk map pattern, Liked Songs context, M3b's playlist reads and changes).
 - `app/src/main/java/.../spotify/`: `SpotifyCalls` (asks the extension, 15 s timeout), `SpotifyLibrary` (playlists,
-  songs, search, artist, album, play; player state, seek, shuffle, repeat, ♡, moving video, lyrics; one retry on an
-  expired login), `Models` (reads the `"v":1` format). All unit-tested.
+  songs, search, artist, album, play; player state, seek, shuffle, repeat, ♡, moving video, lyrics; the playlists a
+  song can go in, can-edit, add/remove, recommended songs; one retry on an expired login), `Models` (reads the `"v":1` format). All unit-tested.
 - `app/src/main/java/.../lyrics/`: Spotify's lyrics first, LRCLIB as the fallback (`LyricsLoader`, `Lrc`, `LrcLib`).
 - `app/src/main/java/.../ui/`: `AppShell` (tabs, back, login gate, mini-player, keeps the search state), the screens
   (`SearchScreen` + `SearchState`, `ArtistScreen`, `TrackListScreen` for playlists/albums/Liked Songs), `ListHeader`,
   `Shelves` (sideways rows), `nav/` and `theme/`. `nowplaying/`: Now Playing (`NowPlayingScreen` + `NowPlayingState`,
-  seek bar, pill, lyrics view, queue and details sheets, the moving video, the wave).
+  seek bar, pill, lyrics view, queue and details sheets, the moving video, the wave). `playlists/`: M3b
+  (`PlaylistEdits`: every change, its Undo message and the "changed" signal; `AddToPlaylistSheet` + `AddSheetState`;
+  `SongMenuSheet` + `SongMenu`; `SuggestionsSection` + `Suggestions`; `PlaylistEdit`, `RecentPlaylists`).
+  `TrackPager` keeps a list right through edits (`without`, `inserted`, `appended`, `take`).
   `SpikeScreen` is the Debug screen (Home → ··· → Debug).
 
 ## Status (2026-12-10)
@@ -96,14 +102,13 @@ search. Small gaps left for later are listed at the end of `docs/spotify-adapter
 and chip; seek, shuffle/repeat, ♡, timed lyrics, moving video, queue, details, the wave).
 **"Spotify can't play this right now" fixed (2026-12-10):** Android closing the engine's sound part under a live page
 broke playback until the app restarted; now the player rebuilds and resumes (see the notes' section on it).
+**M3b done (2026-12-10, P1–P10 passed, run by Claude on the phone; P11 ad and P12 watch left for Niko):** "+"
+on Now Playing (Niko's playlists with ticks; tap adds or removes; recently used first), Undo for every change, the
+long-press song menu (Add to playlist, Remove from this playlist / Liked Songs, Go to artist / album), Recommended
+songs under Niko's own playlists (⊕, tap plays, Refresh). Queue editing was left out (Niko never uses the queue).
 Known limit: the status-bar chip shows only the DF icon. Android does promote it (`FLAG_PROMOTED_ONGOING` set,
 checked 2026-12-08), so the icon-only look is One UI's rendering, not ours. Not worth more time.
 
 Open, in order:
-1. M3b (playlists and the queue): being designed with Niko. "+" on Now Playing opens his playlists with a tick on the
-   ones holding the song (tap to add, tap a ticked one to remove: he removes songs mostly while listening); the
-   long-press song menu (Add to queue, Play next, Add to playlist, Remove from this playlist); reordering/removing
-   queue songs; Spotify's "add songs" suggestions under his playlists. Needs a recording session first (none of
-   these Spotify calls is known yet; free-account queue limits unknown).
-2. Then M4–M6 (home/history, local music, polish), each with its own plan. The M2 plan's "After M2" lists other
-   candidates (see all songs for a search; open a song's artist or album from its row).
+1. M4–M6 (home/history, local music, polish), each with its own plan (outlined at the end of the M1 plan). Still
+   wished for: "see all songs" for a search. Small M3b leftovers: end of the notes' "Playlists" section.
