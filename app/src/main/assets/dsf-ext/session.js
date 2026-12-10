@@ -75,6 +75,8 @@
       headers: function () { return headers ? Object.assign({}, headers) : null; },
       spclient: function () { return spclient; },
       deviceId: function () { return deviceId; },
+      /** The player was rebuilt: the old page's device is gone, so wait for the new page to name its own. */
+      forgetDevice: function () { deviceId = null; },
       awaitNewToken: awaitNewToken,
       /** Whole minutes since the current token first appeared (null before any). */
       tokenAgeMinutes: function () { return headers ? Math.floor((Date.now() - tokenSince) / 60000) : null; },

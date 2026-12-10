@@ -197,6 +197,8 @@ class GeckoEngine(
         session = newSession()
         if (!desktop) setDesktop(false)
         session.loadUri(url)
+        // the old page's player device is gone: the extension waits for the new page to name its own
+        postToExtension(org.json.JSONObject().put("cmd", "page-new"))
         onSessionReplaced()
     }
 

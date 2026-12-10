@@ -8,6 +8,7 @@ import android.os.Binder
 import android.os.IBinder
 import android.os.PowerManager
 import io.github.nike442.despotifuck.spotify.CallResult
+import io.github.nike442.despotifuck.ui.retryWhileStarting
 import io.github.nike442.despotifuck.spotify.SpotifyCalls
 import io.github.nike442.despotifuck.spotify.SpotifyLibrary
 import kotlinx.coroutines.CoroutineScope
@@ -288,8 +289,38 @@ class PlaybackService : Service() {
         if (!::engine.isInitialized || pageStartedAt == 0L) return false
         if (!ProcessExits.soundPartClosed(exits, packageName, pageStartedAt)) return false
         pageStartedAt = System.currentTimeMillis() // once per close (onSessionReplaced sets it again)
-        engine.rebuildPlayer("the sound part was closed by Android", resume)
+        val reason = "the sound part was closed by Android"
+        if (!resume) {
+            engine.rebuildPlayer(reason, resume = false)
+            return true
+        }
+        val at = positionNow()
+        scope.launch {
+            // Spotify still knows the song and its source; the new page can't create a media session to resume by itself
+            val before = (library.playerState() as? CallResult.Ok)?.value
+            engine.rebuildPlayer(reason, resume = false)
+            resumeSong(Resume.plan(before, at))
+        }
         return true
+    }
+
+    /** Plays the song again on the rebuilt player (once its page has registered), then seeks back to the spot. */
+    private suspend fun resumeSong(plan: Resume.Plan?) {
+        if (plan == null) return appendLog("diag: nothing to resume")
+        val r = retryWhileStarting(alsoWaitFor = setOf("no-device")) { library.play(plan.contextUri, trackUri = plan.trackUri) }
+        if (r is CallResult.Failed) return appendLog("diag: resume failed ${r.error}")
+        appendLog("diag: resumed the song after the rebuild")
+        if (plan.positionMs > 0) {
+            kotlinx.coroutines.delay(RESUME_SEEK_AFTER_MS)
+            val s = library.seek(plan.positionMs)
+            if (s is CallResult.Failed) appendLog("diag: seek failed ${s.error}")
+        }
+    }
+
+    /** Where the song is now: Gecko's last report moved on by the time since, while playing. */
+    private fun positionNow(): Long {
+        val s = _stats.value
+        return PositionClock.estimate(s.positionMs, s.durationMs, s.playing, android.os.SystemClock.elapsedRealtime() - s.positionAtMs)
     }
 
     fun appendLog(line: String) {
@@ -410,6 +441,9 @@ class PlaybackService : Service() {
         private const val MAX_LOG = 300
         private const val EXITS_PREFS = "dsf-exits"
         private const val PAUSE_ASKED_MS = 3_000L
+
+        /** After a resume, how long the song gets to start before seeking back to the spot. */
+        private const val RESUME_SEEK_AFTER_MS = 1_500L
         private const val EXITS_SEEN = "seen-until"
         /** On the very first look, exits from the last 6 hours. */
         private const val EXITS_FIRST_LOOK_MS = 6 * 3_600_000L

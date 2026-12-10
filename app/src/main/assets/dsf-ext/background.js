@@ -36,6 +36,8 @@ function connect() {
       send({ type: "log", msg: "trace: recording servers for " + (msg.seconds || 20) + "s" });
     } else if (msg && msg.cmd === "trace-api") {
       startApiTrace(msg.seconds || 180);
+    } else if (msg && msg.cmd === "page-new") {
+      session.forgetDevice();
     } else if (msg && msg.cmd === "call") {
       calls.run(msg).then(send);
     } else if (msg && msg.cmd === "probe") {

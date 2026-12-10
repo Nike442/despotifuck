@@ -17,16 +17,20 @@ fun <T> CallResult<T>.toLoadState(): LoadState<T> = when (this) {
 /** Errors that only mean the hidden web player hasn't finished starting. */
 private val STARTING = setOf("no-session", "no-bridge")
 
-/** Runs [block], and again every [pauseMs] while it fails only because Spotify is still starting. */
+/**
+ * Runs [block], and again every [pauseMs] while it fails only because Spotify is still starting (or with one of the
+ * errors in [alsoWaitFor], such as "no-device" while a rebuilt player's new page registers).
+ */
 suspend fun <T> retryWhileStarting(
     attempts: Int = 30,
     pauseMs: Long = 1_000,
+    alsoWaitFor: Set<String> = emptySet(),
     delayMs: suspend (Long) -> Unit = { delay(it) },
     block: suspend () -> CallResult<T>,
 ): CallResult<T> {
     var r = block()
     var tries = 1
-    while (r is CallResult.Failed && r.error in STARTING && tries < attempts) {
+    while (r is CallResult.Failed && (r.error in STARTING || r.error in alsoWaitFor) && tries < attempts) {
         delayMs(pauseMs)
         r = block()
         tries++
