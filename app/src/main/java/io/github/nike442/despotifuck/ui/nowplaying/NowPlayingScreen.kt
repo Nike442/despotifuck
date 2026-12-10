@@ -127,6 +127,7 @@ fun NowPlayingScreen(
     var showLyrics by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
     var showDetails by remember { mutableStateOf(false) }
+    var failedVideo by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val visible = lifecycle.isAtLeast(Lifecycle.State.STARTED)
@@ -265,7 +266,15 @@ fun NowPlayingScreen(
                         onDragStopped = { velocity -> if (dragY > closeAfterPx || velocity > 2_000f) a.onClose() else dragY = 0f },
                     ),
             ) {
-                Picture(image, Modifier.fillMaxSize().fadeOutAtBottom())
+                val video = state.videoUrl?.takeIf { details && it != failedVideo }
+                WaveReveal(Shown(songKey, image, video), key = { it.song }, modifier = Modifier.fillMaxSize().fadeOutAtBottom()) { s ->
+                    Box(Modifier.fillMaxSize()) {
+                        Picture(s.image, Modifier.fillMaxSize())
+                        if (s.videoUrl != null) {
+                            CanvasVideo(s.videoUrl, onFailed = { failedVideo = s.videoUrl }, modifier = Modifier.fillMaxSize())
+                        }
+                    }
+                }
                 Box(Modifier.fillMaxWidth().height(120.dp).background(Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent))))
                 TopBar(
                     onClose = a.onClose,
@@ -279,14 +288,21 @@ fun NowPlayingScreen(
                 Modifier.fillMaxWidth().weight(1f).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.SpaceEvenly,
             ) {
+                val heading = Heading(
+                    song = songKey,
+                    title = when {
+                        stats.inAd -> "Ad (muted)"
+                        stats.title.isEmpty() -> "Nothing playing"
+                        else -> stats.title
+                    },
+                    artist = stats.artist,
+                    lyricsButton = details,
+                )
+                WaveReveal(heading, key = { it.song }) { hd ->
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = when {
-                                stats.inAd -> "Ad (muted)"
-                                stats.title.isEmpty() -> "Nothing playing"
-                                else -> stats.title
-                            },
+                            text = hd.title,
                             fontSize = 26.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
@@ -294,12 +310,13 @@ fun NowPlayingScreen(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        if (details) {
+                        if (hd.lyricsButton) {
                             Spacer(Modifier.width(12.dp))
                             GlassButton(NpIcons.Lyrics, "Lyrics", onClick = { showLyrics = true })
                         }
                     }
-                    Text(stats.artist, fontSize = 17.sp, color = Grey, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(hd.artist, fontSize = 17.sp, color = Grey, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 }
                 LyricPill(if (details) lyricLine(state.lyrics, shown) else null, onClick = { showLyrics = true })
                 Column {
@@ -366,6 +383,11 @@ internal fun FrostedBackdrop(image: ImageBitmap?) {
     }
     Box(Modifier.fillMaxSize().background(Frost))
 }
+
+/** What the wave uncovers when the song changes: the picture (cover, or the moving video) and the heading. */
+private data class Shown(val song: Any?, val image: ImageBitmap?, val videoUrl: String?)
+
+private data class Heading(val song: Any?, val title: String, val artist: String, val lyricsButton: Boolean)
 
 /** The words under the artist: the line being sung, the first one before it starts, or a note. Null: no pill. */
 private fun lyricLine(lyrics: Lyrics?, positionMs: Long): String? = when (lyrics) {
