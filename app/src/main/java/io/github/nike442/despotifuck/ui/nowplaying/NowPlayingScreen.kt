@@ -81,6 +81,7 @@ import io.github.nike442.despotifuck.spotify.PlayerState
 import io.github.nike442.despotifuck.spotify.Repeat
 import io.github.nike442.despotifuck.spotify.SpotifyLibrary
 import io.github.nike442.despotifuck.ui.formatDuration
+import io.github.nike442.despotifuck.ui.playlists.SongRef
 import io.github.nike442.despotifuck.ui.retryOnce
 import io.github.nike442.despotifuck.ui.retryWhileStarting
 import io.github.nike442.despotifuck.ui.theme.DsfShapes
@@ -95,6 +96,8 @@ class NowPlayingActions(
     val onSeek: (Long) -> Unit,
     val onOpenArtist: (NamedUri) -> Unit,
     val onOpenAlbum: (NamedUri) -> Unit,
+    /** "+": the song shown in the heading at that moment. */
+    val onAddToPlaylist: (SongRef) -> Unit,
     val onClose: () -> Unit,
 )
 
@@ -273,7 +276,9 @@ fun NowPlayingScreen(
                 else -> stats.title
             },
             artist = stats.artist,
-            lyricsButton = details,
+            ref = view.uri?.let { u ->
+                view.info?.takeIf { details }?.let { i -> SongRef(u, i.title, i.artists.joinToString(", ") { it.name }, i.imageUrl) }
+            },
         ),
     )
     val waveHold = remember { WaveHold(waveNow, songOf = { it.shown.song }, pictureOf = { it.shown.image }) }
@@ -342,8 +347,10 @@ fun NowPlayingScreen(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        if (hd.lyricsButton) {
+                        if (hd.songButtons) {
                             Spacer(Modifier.width(12.dp))
+                            GlassButton(NpIcons.Add, "Add to playlist", onClick = { hd.ref?.let(a.onAddToPlaylist) })
+                            Spacer(Modifier.width(8.dp))
                             GlassButton(NpIcons.Lyrics, "Lyrics", onClick = { showLyrics = true })
                         }
                     }
@@ -421,7 +428,11 @@ internal fun FrostedBackdrop(image: ImageBitmap?) {
 /** What the wave uncovers when the song changes: the picture (cover, or the moving video) and the heading. */
 private data class Shown(val song: Any?, val image: ImageBitmap?, val videoUrl: String?)
 
-private data class Heading(val song: Any?, val title: String, val artist: String, val lyricsButton: Boolean)
+/** [ref]: the confirmed song the heading shows; null during ads and before the song is confirmed. */
+private data class Heading(val song: Any?, val title: String, val artist: String, val ref: SongRef?) {
+    /** "+" and lyrics: only for a confirmed song. */
+    val songButtons: Boolean get() = ref != null
+}
 
 private data class Wave(val shown: Shown, val heading: Heading)
 

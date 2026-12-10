@@ -1,5 +1,6 @@
 package io.github.nike442.despotifuck.ui
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,6 +55,10 @@ import io.github.nike442.despotifuck.ui.nav.Tab
 import io.github.nike442.despotifuck.ui.nowplaying.NowPlayingActions
 import io.github.nike442.despotifuck.ui.nowplaying.NowPlayingScreen
 import io.github.nike442.despotifuck.ui.nowplaying.NowPlayingState
+import io.github.nike442.despotifuck.ui.playlists.AddToPlaylistSheet
+import io.github.nike442.despotifuck.ui.playlists.PlaylistEdits
+import io.github.nike442.despotifuck.ui.playlists.SongRef
+import io.github.nike442.despotifuck.ui.playlists.UndoSnackbarHost
 import io.github.nike442.despotifuck.ui.theme.DsfColors
 import io.github.nike442.despotifuck.ui.theme.GradientHeight
 import io.github.nike442.despotifuck.ui.theme.TopGradient
@@ -101,6 +107,13 @@ fun AppShell(
     }
     val lyricsLoader = remember(library) { library?.let { lib -> LyricsLoader({ lib.lyrics(it.uri) }, { LrcLib.fetch(it) }) } }
     val shellScope = rememberCoroutineScope()
+    // M3b: playlist changes and their Undo messages, shared by Now Playing, the sheet and the lists
+    val snackbar = remember { SnackbarHostState() }
+    val edits = remember(library) {
+        library?.let { PlaylistEdits(it, shellScope, snackbar, toastContext.getSharedPreferences("dsf-playlists", Context.MODE_PRIVATE)) }
+    }
+    // the song the Add to playlist sheet is open for
+    var sheetFor by remember { mutableStateOf<SongRef?>(null) }
 
     // One list for Home and Library, loaded once (again after logging in, or on Retry).
     LaunchedEffect(library, playlistsAttempt, loggedOut) {
@@ -160,6 +173,7 @@ fun AppShell(
                         }
                         Route.Debug -> debug()
                     }
+                    if (!nowPlayingOpen) UndoSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp))
                 }
                 if (stats.title.isNotEmpty()) {
                     MiniPlayer(
@@ -205,10 +219,18 @@ fun AppShell(
                             onNowPlaying(false)
                             nav = nav.push(Route.Album(it.uri, it.name))
                         },
+                        onAddToPlaylist = { sheetFor = it },
                         onClose = { onNowPlaying(false) },
                     ),
                 )
             }
+        }
+        if (nowPlayingOpen && !loggedOut) {
+            UndoSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 8.dp))
+        }
+        val sheetSong = sheetFor
+        if (sheetSong != null && library != null && edits != null && !loggedOut) {
+            AddToPlaylistSheet(sheetSong, library, edits, onDismiss = { sheetFor = null })
         }
     }
 }
