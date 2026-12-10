@@ -190,6 +190,36 @@
       }
     }
 
+    /** A GET to a config.rest address, read as JSON; unknown item kinds are logged by name, as in op(). */
+    async function rest(fn, address, read) {
+      const url = spotifyUrl(address);
+      if (!url) throw new Failure("bad-args");
+      const res = await get(fn, url);
+      let body;
+      try {
+        body = await res.json();
+      } catch (e) {
+        throw new Failure("bad-response");
+      }
+      const unknown = {};
+      const report = function (kind) { unknown[kind] = (unknown[kind] || 0) + 1; };
+      try {
+        return shaped(function (r) { return read(r, report); }, body);
+      } finally {
+        Object.keys(unknown).forEach(function (kind) {
+          log("diag: " + fn + " skipped unknown " + kind + " x" + unknown[kind]);
+        });
+      }
+    }
+
+    /** A player command to the page's own device, from a config.play template. */
+    async function playerCommand(template, args) {
+      await command(fill(template, Object.assign({ commandId: randomHex(32) }, args)));
+      return { v: 1 };
+    }
+
+    const REPEAT = { off: [false, false], context: [true, false], track: [true, true] };
+
     const fns = {
       me: function () {
         return op("me", "me", {}, normalize.me);
@@ -222,6 +252,24 @@
         });
       },
       "player.play": play,
+      "player.state": function () {
+        return rest("player.state", config.rest.cluster, function (raw, report) {
+          return normalize.playerState(raw, config.likedSongsUri, config.artistTracksContextPrefix, config.queueMax, report);
+        });
+      },
+      "player.seek": function (args) {
+        if (!Number.isInteger(args.ms) || args.ms < 0) throw new Failure("bad-args");
+        return playerCommand(config.play.seekBody, { ms: args.ms });
+      },
+      "player.shuffle": function (args) {
+        if (typeof args.on !== "boolean") throw new Failure("bad-args");
+        return playerCommand(config.play.shuffleBody, { shuffle: args.on });
+      },
+      "player.repeat": function (args) {
+        const flags = Object.prototype.hasOwnProperty.call(REPEAT, args.mode) ? REPEAT[args.mode] : null;
+        if (!flags) throw new Failure("bad-args");
+        return playerCommand(config.play.repeatBody, { repeatContext: flags[0], repeatTrack: flags[1] });
+      },
       /** A song on its own (as the page plays a song tapped in search): it is its own context, autoplay follows. */
       "player.playSong": function (args) {
         if (typeof args.track !== "string" || args.track.length === 0) throw new Failure("bad-args");

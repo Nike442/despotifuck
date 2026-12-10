@@ -310,7 +310,51 @@
     });
   }
 
-  const api = { me: me, playlists: playlists, playlist: playlist, liked: liked, search: search, artist: artist, album: album };
+  /** What a context uri is, for the queue's "playing from" chip. */
+  function contextKind(uri, likedSongsUri, artistTracksPrefix) {
+    if (uri === likedSongsUri || /^spotify:user:[^:]+:collection$/.test(uri) || uri === "spotify:collection:tracks") return "liked";
+    if (uri.indexOf(artistTracksPrefix) === 0) return "artist";
+    const kind = uri.split(":")[1];
+    return ["playlist", "album", "artist", "track"].indexOf(kind) !== -1 ? kind : "other";
+  }
+
+  /**
+   * connect-state's cluster → {trackUri, shuffle, repeat, context, next}. [next]: the songs coming up before the end
+   * of the context (a spotify:delimiter item), at most [maxNext]; anything that isn't a song is left out and reported.
+   */
+  function playerState(raw, likedSongsUri, artistTracksPrefix, maxNext, report) {
+    const p = need(need(raw, "answer").player_state, "player_state");
+    const options = p.options || {};
+    const track = p.track && typeof p.track.uri === "string" && p.track.uri.indexOf("spotify:track:") === 0 ? p.track.uri : null;
+    const contextUri = typeof p.context_uri === "string" && p.context_uri ? p.context_uri : null;
+    let context = null;
+    if (contextUri) {
+      const kind = contextKind(contextUri, likedSongsUri, artistTracksPrefix);
+      const description = p.context_metadata && p.context_metadata.context_description;
+      context = { uri: contextUri, kind: kind, name: kind === "liked" ? "Liked Songs" : description || null };
+    }
+    const next = [];
+    const upcoming = Array.isArray(p.next_tracks) ? p.next_tracks : [];
+    for (let i = 0; i < upcoming.length && next.length < maxNext; i++) {
+      const uri = upcoming[i] && upcoming[i].uri;
+      if (typeof uri !== "string" || uri === "spotify:delimiter") break;
+      if (uri.indexOf("spotify:track:") === 0) next.push(uri);
+      else if (report) report(uri.split(":")[1] || "?");
+    }
+    return {
+      v: 1,
+      trackUri: track,
+      shuffle: options.shuffling_context === true,
+      repeat: options.repeating_track === true ? "track" : options.repeating_context === true ? "context" : "off",
+      context: context,
+      next: next,
+    };
+  }
+
+  const api = {
+    me: me, playlists: playlists, playlist: playlist, liked: liked, search: search, artist: artist, album: album,
+    playerState: playerState,
+  };
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;
   } else {

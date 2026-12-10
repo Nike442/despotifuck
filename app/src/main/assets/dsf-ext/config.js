@@ -72,6 +72,18 @@
       artist: { op: "queryArtistOverview", variables: { uri: "$uri", locale: "", preReleaseV2: true, includeMusicVideoPreviews: false } },
       album: { op: "getAlbum", variables: { uri: "$uri", locale: "", offset: "$offset", limit: "$limit" } },
     },
+    /**
+     * M3 (recorded 2026-12-09): for every new song the page asks for its moving video by the song's exact uri. These
+     * requests tell the app which song is playing (nowtrack.js). Values: pathfinder op + the variable holding the uri.
+     */
+    nowTrack: [{ op: "canvas", variable: "trackUri" }],
+    /** Plain GETs with the page's session; "spclient:/" = the page's own spclient host (calls.js spotifyUrl). */
+    rest: {
+      /** The player as Spotify's servers see it: current song, shuffle/repeat, context, the songs coming next. */
+      cluster: "spclient:/connect-state/v1/cluster",
+    },
+    /** At most this many upcoming songs are passed on (Spotify sends up to about 80). */
+    queueMax: 50,
     /** An artist's popular songs play in this list context + the artist id (what the page sends). */
     artistTracksContextPrefix: "spotify:list:popular-release-segments-main-roles:artist_",
     /**
@@ -101,6 +113,17 @@
           endpoint: "set_options",
         },
       },
+      /** Repeat (recorded): all = context true/track false, one = both true, off = both false. */
+      repeatBody: {
+        command: {
+          repeating_context: "$repeatContext",
+          repeating_track: "$repeatTrack",
+          endpoint: "set_options",
+          logging_params: { command_id: "$commandId" },
+        },
+      },
+      /** Seek: the page seeks its own player without a command; this is Spotify Connect's standard one. */
+      seekBody: { command: { value: "$ms", endpoint: "seek_to", logging_params: { command_id: "$commandId" } } },
     },
     /** What the web player plays Liked Songs as: one fixed id for every account (bundle's likedSongsUri). */
     likedSongsUri: "spotify:playlist:37i9dQZF1F5p3rmiWPIYgZ",

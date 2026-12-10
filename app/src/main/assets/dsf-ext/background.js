@@ -292,3 +292,15 @@ browser.webRequest.onBeforeRequest.addListener(
   },
   { urls: ["https://open.spotifycdn.com/*"] }
 );
+
+// ---- The song the page is playing (M3): its own requests name it; the uri goes to the app, never to the log ----
+
+const nowTrack = DsfNowTrack.create(DsfConfig);
+browser.webRequest.onBeforeRequest.addListener(
+  function (details) {
+    const uri = nowTrack.observe(details.url, bodyText(details));
+    if (uri) send({ type: "track", uri: uri });
+  },
+  { urls: ["https://api-partner.spotify.com/pathfinder/*"] },
+  ["requestBody"]
+);
