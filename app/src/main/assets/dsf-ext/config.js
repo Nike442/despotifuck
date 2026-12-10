@@ -94,7 +94,23 @@
       // without a song); whether he can change a playlist (the page asks on every playlist open)
       editable: { op: "editablePlaylists", variables: { offset: "$offset", limit: "$limit", textFilter: "", folderUri: "$folder", uris: ["$uri"] } },
       canEdit: { op: "playlistPermissions", variables: { uri: "$playlist" } },
+      // M3b changes (recorded 2026-12-10). A tick, an untick and the page's "Remove from this playlist" are all
+      // curations by song; adding a suggestion is addToPlaylist with a position.
+      curate: {
+        op: "applyCurations",
+        variables: { input: { curations: [{ contextUri: "$playlist", curationType: "CURATE" }], itemUris: ["$uri"] } },
+      },
+      uncurate: {
+        op: "applyCurations",
+        variables: { input: { curations: [{ contextUri: "$playlist", curationType: "UNCURATE" }], itemUris: ["$uri"] } },
+      },
+      add: {
+        op: "addToPlaylist",
+        variables: { playlistItemUris: ["$uri"], playlistUri: "$playlist", newPosition: "$newPosition", interactionId: "$interactionId" },
+      },
     },
+    /** addToPlaylist's newPosition move types (the bundle's): at the end, or before the row with uid fromUid. */
+    addAt: { end: "BOTTOM_OF_PLAYLIST", before: "BEFORE_UID" },
     /** At most this many songs are named in one tracks.info call. */
     tracksInfoMax: 50,
     /**

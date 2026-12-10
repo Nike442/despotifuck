@@ -240,6 +240,31 @@
     }
 
     const FOLDER = /^spotify:user:[^:]+:folder:[0-9A-Za-z]+$/;
+    const UID = /^[0-9A-Za-z]{1,64}$/;
+
+    /**
+     * Sends a change (config.ops[name]) and checks its answer: a refusal can come inside an OK answer, as errors next
+     * to data or as an …Error type in a result (or in a list of results). Logs the answer's names and types only.
+     */
+    async function change(fn, name, args) {
+      const spec = config.ops[name];
+      const raw = await query(spec.op, fill(spec.variables, args));
+      const errors = Array.isArray(raw.errors) ? raw.errors : [];
+      const data = raw.data && typeof raw.data === "object" ? raw.data : {};
+      let refused = errors.length > 0;
+      const typeOf = function (v) {
+        const type = v && typeof v.__typename === "string" ? v.__typename : null;
+        if (type && /Error$/.test(type)) refused = true;
+        return type;
+      };
+      const shape = Object.keys(data).filter(plainName).map(function (k) {
+        const types = (Array.isArray(data[k]) ? data[k] : [data[k]]).map(typeOf).filter(plainName);
+        return types.length > 0 ? k + ":" + types.join("|") : k;
+      });
+      log("diag: " + fn + " answer data=" + (shape.join(",") || "-") + " errors=" + errors.length);
+      if (refused) throw new Failure("api-error");
+      return { v: 1 };
+    }
     const SPOTIFY_ID = /^[0-9A-Za-z]{1,40}$/;
 
     function isTrackUri(uri) {
@@ -308,24 +333,27 @@
       "track.liked": function (args) {
         return op("track.liked", "saved", { uri: trackArg(args) }, normalize.saved);
       },
-      /** The one call that changes the account: adds a song to Liked Songs, or takes it out. Songs only. */
+      /** Changes Liked Songs: adds the song, or takes it out. Songs only. */
       "track.like": async function (args) {
         const uri = trackArg(args);
         if (typeof args.liked !== "boolean") throw new Failure("bad-args");
-        const spec = config.ops[args.liked ? "like" : "unlike"];
-        const raw = await query(spec.op, fill(spec.variables, { uri: uri, interactionId: uuid() }));
-        // a refusal can come inside an OK answer: errors next to data, or an error type as the result
-        const errors = Array.isArray(raw.errors) ? raw.errors : [];
-        const data = raw.data && typeof raw.data === "object" ? raw.data : {};
-        let refused = errors.length > 0;
-        const shape = Object.keys(data).filter(plainName).map(function (k) {
-          const type = data[k] && typeof data[k].__typename === "string" ? data[k].__typename : null;
-          if (type && /Error$/.test(type)) refused = true;
-          return type && plainName(type) ? k + ":" + type : k;
-        });
-        log("diag: track.like answer data=" + (shape.join(",") || "-") + " errors=" + errors.length);
-        if (refused) throw new Failure("api-error");
-        return { v: 1 };
+        return change("track.like", args.liked ? "like" : "unlike", { uri: uri, interactionId: uuid() });
+      },
+      /** M3b. Puts the song in one of Niko's playlists, or takes every copy out (a tick, an untick, a removal). */
+      "playlist.curate": function (args) {
+        const playlist = playlistArg(args);
+        const uri = trackArg(args);
+        if (typeof args.add !== "boolean") throw new Failure("bad-args");
+        return change("playlist.curate", args.add ? "curate" : "uncurate", { playlist: playlist, uri: uri });
+      },
+      /** M3b. Adds the song to one of Niko's playlists: before the row [beforeUid], or at the end. */
+      "playlist.add": function (args) {
+        const playlist = playlistArg(args);
+        const uri = trackArg(args);
+        const before = args.beforeUid;
+        if (before !== undefined && before !== null && !(typeof before === "string" && UID.test(before))) throw new Failure("bad-args");
+        const newPosition = before ? { moveType: config.addAt.before, fromUid: before } : { moveType: config.addAt.end, fromUid: null };
+        return change("playlist.add", "add", { playlist: playlist, uri: uri, newPosition: newPosition, interactionId: uuid() });
       },
       "track.canvas": function (args) {
         return op("track.canvas", "canvas", { uri: trackArg(args) }, normalize.canvas);
