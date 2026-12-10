@@ -30,4 +30,25 @@ data class TrackPager(
             header = p.header ?: header,
         )
     }
+
+    // M3b: Niko's edits. Spotify's list shifts the same way, so the next page still starts at the right song.
+
+    /** The row at [index] gone, with every other loaded copy of its song (Spotify removes by song). */
+    fun without(index: Int): TrackPager {
+        val uri = items.getOrNull(index)?.uri ?: return this
+        val kept = items.filter { it.uri != uri }
+        val gone = items.size - kept.size
+        return copy(items = kept, loadedUpTo = maxOf(0, loadedUpTo - gone), total = total?.let { maxOf(0, it - gone) })
+    }
+
+    /** [item] put in at [at] (clamped to the list), as Undo of a removal does. */
+    fun inserted(item: TrackItem, at: Int): TrackPager {
+        val i = at.coerceIn(0, items.size)
+        return copy(items = items.toMutableList().apply { add(i, item) }, loadedUpTo = loadedUpTo + 1, total = total?.plus(1))
+    }
+
+    /** [item] added at the end of the playlist: shown once everything is loaded, otherwise only counted. */
+    fun appended(item: TrackItem): TrackPager =
+        if (nextOffset() == null) copy(items = items + item, loadedUpTo = loadedUpTo + 1, total = total?.plus(1))
+        else copy(total = total?.plus(1))
 }
