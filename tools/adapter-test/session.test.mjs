@@ -108,3 +108,13 @@ test("awaitNewToken_givesUpAfterTimeout", async () => {
   s.observe("POST", API, headers("old"));
   assert.equal(await s.awaitNewToken("Bearer old", 20), false);
 });
+
+test("forgetDevice_noDeviceUntilTheNewPageNamesOne", () => {
+  // after the player is rebuilt the old page's device is gone: commands must wait for the new page's
+  const s = create(config);
+  s.observe("PUT", "https://gue1-spclient.spotify.com/track-playback/v1/devices/" + "d".repeat(40) + "/state", []);
+  s.forgetDevice();
+  assert.equal(s.deviceId(), null);
+  s.observe("PUT", "https://gue1-spclient.spotify.com/track-playback/v1/devices/" + "e".repeat(40) + "/state", []);
+  assert.equal(s.deviceId(), "e".repeat(40));
+});

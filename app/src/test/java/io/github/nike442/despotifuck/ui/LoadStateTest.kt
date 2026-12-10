@@ -42,6 +42,18 @@ class LoadStateTest {
     }
 
     @Test
+    fun retryWhileStarting_canAlsoWaitForTheNewPlayersDevice() = runTest {
+        var calls = 0
+        val r = retryWhileStarting(alsoWaitFor = setOf("no-device"), delayMs = { delays += it }) {
+            calls++
+            if (calls < 3) CallResult.Failed("no-device") else CallResult.Ok(1)
+        }
+        assertEquals(CallResult.Ok(1), r)
+        assertEquals(3, calls)
+        assertEquals(CallResult.Failed("no-device"), retryWhileStarting<Int>(delayMs = { delays += it }) { CallResult.Failed("no-device") })
+    }
+
+    @Test
     fun retryOnce_failedOnce_triesAgainAfterThePause() = runTest {
         var calls = 0
         val r = retryOnce(pauseMs = 2_000, delayMs = { delays += it }) {
