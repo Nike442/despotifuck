@@ -743,3 +743,64 @@ test("run_suggestions_refusesLikedSongsAndBadSkips", async () => {
   }
   assert.equal(seen.length, 0);
 });
+
+// ---- M3b: playlist changes ----
+
+const ED1 = "spotify:playlist:fixtureEd1";
+const NOW1 = "spotify:track:fixtureNow1";
+
+test("run_curate_add_sendsTheRecordedBody", async () => {
+  const { calls, seen } = playlistSetup(() => response(200, { data: { applyCurations: [{ __typename: "ApplyCurationsOk" }] } }));
+  const answer = await calls.run(call("playlist.curate", { playlist: ED1, uri: NOW1, add: true }));
+  assert.deepEqual(answer.data, { v: 1 });
+  assert.deepEqual(seen[0].body, fill(require("./fixtures/curate-request.json"), { playlist: ED1, uri: NOW1, hash: "f".repeat(64) }));
+});
+
+test("run_curate_remove_sendsTheRecordedBody", async () => {
+  const { calls, seen } = playlistSetup(() => response(200, { data: { applyCurations: [{ __typename: "ApplyCurationsOk" }] } }));
+  await calls.run(call("playlist.curate", { playlist: ED1, uri: NOW1, add: false }));
+  assert.deepEqual(seen[0].body, fill(require("./fixtures/uncurate-request.json"), { playlist: ED1, uri: NOW1, hash: "f".repeat(64) }));
+});
+
+test("run_add_atTheEnd", async () => {
+  const { calls, seen } = playlistSetup(() => response(200, { data: {} }));
+  const answer = await calls.run(call("playlist.add", { playlist: ED1, uri: NOW1 }));
+  assert.deepEqual(answer.data, { v: 1 });
+  assert.match(seen[0].body.variables.interactionId, UUID);
+  assert.deepEqual(seen[0].body, fill(require("./fixtures/add-request.json"),
+    { playlist: ED1, uri: NOW1, interactionId: seen[0].body.variables.interactionId, hash: "4".repeat(64) }));
+});
+
+test("run_add_beforeARow", async () => {
+  const { calls, seen } = playlistSetup(() => response(200, { data: {} }));
+  await calls.run(call("playlist.add", { playlist: ED1, uri: NOW1, beforeUid: "fixtureUid2" }));
+  assert.deepEqual(seen[0].body.variables.newPosition, { moveType: "BEFORE_UID", fromUid: "fixtureUid2" });
+  assert.deepEqual(seen[0].body.variables.playlistItemUris, [NOW1]);
+});
+
+test("run_playlistChanges_refuseOtherUris", async () => {
+  const { calls, seen } = playlistSetup(() => response(200, { data: {} }));
+  const bad = [
+    ["playlist.curate", { playlist: "spotify:album:x", uri: NOW1, add: true }],
+    ["playlist.curate", { playlist: config.likedSongsUri, uri: NOW1, add: false }],
+    ["playlist.curate", { playlist: "spotify:playlist:a/b", uri: NOW1, add: true }],
+    ["playlist.curate", { playlist: ED1, uri: "spotify:episode:x", add: true }],
+    ["playlist.curate", { playlist: ED1, uri: NOW1, add: "yes" }],
+    ["playlist.add", { playlist: "spotify:collection:tracks", uri: NOW1 }],
+    ["playlist.add", { playlist: ED1, uri: "spotify:album:x" }],
+    ["playlist.add", { playlist: ED1, uri: NOW1, beforeUid: "a b" }],
+  ];
+  for (const [fn, args] of bad) assert.equal((await calls.run(call(fn, args))).error, "bad-args", fn + " " + JSON.stringify(args));
+  assert.equal(seen.length, 0);
+});
+
+test("run_playlistChange_refusalInsideOk_isApiError", async () => {
+  for (const body of [
+    { data: { applyCurations: [{ __typename: "GenericError", message: "x" }] } },
+    { data: { applyCurations: null }, errors: [{ message: "Forbidden" }] },
+  ]) {
+    const { calls, logs } = playlistSetup(() => response(200, body));
+    assert.equal((await calls.run(call("playlist.curate", { playlist: ED1, uri: NOW1, add: true }))).error, "api-error", JSON.stringify(body));
+    assert.ok(logs.some((l) => l.indexOf("diag: playlist.curate answer") === 0), logs.join("\n"));
+  }
+});
