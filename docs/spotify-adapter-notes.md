@@ -180,3 +180,54 @@ uri + index; album and public playlist pages play; Back returns to the same sear
   (only if Spotify drops `searchDesktop`) holds other calls back while it runs; a script the extension reads for a
   hash is downloaded twice; the stored hash list is never pruned; a search in the first half-second after a Spotify
   release can say "Spotify changed something" until Retry; the artist page reloads on Back from an album.
+
+## Now Playing (2026-12-09)
+
+Recorded with the API trace while Niko used the web player (⏭, seek, shuffle, repeat all/one/off, queue, lyrics, ♡
+and un-♡ on one song, ⏭ from the app with the page hidden and from the lock screen), then read with read-only
+probes (`probe`, and `probe-get` for plain GETs). Shapes are in `tools/adapter-test/fixtures/` (`cluster*.json`,
+`decorateContextTracks.json`, `areEntitiesInLibrary.json`, `canvas*.json`, `lyrics-*.json`, `*-command.json`,
+`*-request.json`) with fake values.
+
+**Spotify's web API is closed to us.** `https://api.spotify.com/v1/me/player`, `/queue`, `/currently-playing` and
+even `/v1/me` all answer **http-429** with the web player's login, from the very first request and again after a
+ten-minute pause. Don't build on it.
+
+**The player state: `GET <spclient>/connect-state/v1/cluster`** (read-only, the page's session headers) answers
+`{timestamp, active_device_id, player_state}`. `player_state` has `track {uri, uid, metadata {title, artist_name,
+artist_uri, artist_name:1, artist_uri:1, album_title, album_uri, image_url, duration}}`, `options {shuffling_context,
+repeating_context, repeating_track}` (booleans), `context_uri`, `context_metadata.context_description` (the
+playlist's name, for example), `index.track`, `prev_tracks[]` (10) and `next_tracks[]` (up to 80). Numbers like
+`duration` and `position_as_of_timestamp` are strings. In `next_tracks` only the first item carries `metadata.title`;
+the rest are bare `{uri, uid, metadata {iteration}, provider}`. A `spotify:delimiter` item marks the end of the
+context (an artist list of 47 at song 16: the delimiter was item 31); `provider` is `context`, `queue` or
+`autoplay`. Other GETs tried: `connect-state/v1/devices` 404, `connect-state/v1/devices/hobs_<id>` 405,
+`track-playback/v1/devices/<id>/state` 403.
+
+What the page reports about itself (`PUT track-playback/v1/devices/<id>/state`) holds only `state_ref`,
+position, duration and `paused`: no shuffle, repeat or queue.
+
+| What | How | Answer |
+|---|---|---|
+| Song names, artists, album, cover (one or many) | `decorateContextTracks` `{uris:[…]}` (main bundle, `383de002…`; the page uses it to name queue songs) | `data.tracks[]`: `Track {uri, name, duration.totalMilliseconds, albumOfTrack {uri, name, coverArt.sources[]}, artists.items[{uri, profile.name}], contentRating.label}`, or `NotFound`/`GenericError`/`RestrictedContent` |
+| Moving video | `canvas` `{trackUri}` | `data.trackUnion.canvas {url, type, fileId, uri}` or `canvas: null`; `url` is `https://canvaz.scdn.co/upload/artist/<id>/video/<hex>.cnvs.mp4`, type `VIDEO_LOOPING_RANDOM` |
+| Is it in Liked Songs | `areEntitiesInLibrary` `{uris:[track]}` | `data.lookup[0].data.saved` |
+| ♡ | `addToLibrary` mutation `{libraryItemUris:[track], interactionId:<uuid>}` | |
+| un-♡ | `applyCurations` mutation `{input:{curations:[{contextUri:"spotify:collection:tracks", curationType:"UNCURATE"}], itemUris:[track]}}` | (`removeFromLibrary` exists too, sharing `addToLibrary`'s hash; the page doesn't use it) |
+| Lyrics | `GET <spclient>/color-lyrics/v2/track/<id>?format=json&vocalRemoval=false&market=from_token` (the page adds `/image/<encoded cover URL>`; not needed) | `{lyrics {syncType "LINE_SYNCED"/"UNSYNCED", lines[{startTimeMs (string), words, endTimeMs "0"}], capStatus, previewLines[]}, hasVocalRemoval}`; empty `words` mark gaps. Niko's free account: `capStatus` **UNCAPPED**, so Spotify goes first |
+
+Hashes (web-player bundle of 2026-12-09): `canvas` `575138ab…`, `areEntitiesInLibrary` `13433799…`, `addToLibrary`
+`896ebcb4…`, `applyCurations` `05b739a3…`, all in the main bundle.
+
+**Commands** (connect-state, as in "Web player API"): shuffle is M1's `set_options {shuffling_context}`; repeat is
+`set_options {repeating_context, repeating_track}`: all = `true, false`, one = `true, true`, off = `false, false`.
+Dragging the seek bar sent **no** command (the page seeks its own player); we use Spotify Connect's standard
+`{command:{value:<ms>, endpoint:"seek_to"}}` to our own device, to be checked on the phone (fallback: GeckoView's
+media session `seekTo`).
+
+**The song signal.** For every new song the page sends `canvas {trackUri}` with that song's exact uri: with the page
+shown, hidden, and for ⏭ from the lock screen. With the page hidden it came 20–150 ms after Gecko's metadata
+changed; with the page shown and ⏭ pressed in it, 1.3 s before. It was never sent for a song that wasn't playing
+(`track-playback/v1/media/<uri>` is, for the next song, so it's no signal). The page asks for `canvas` because its
+Now Playing panel is open; Spotify remembers that panel, but if it were ever closed the signal would stop, so the
+app treats a signal older than Gecko's last song change (by more than 3 s) as stale.

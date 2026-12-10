@@ -1,0 +1,39 @@
+{
+  "data": {
+    "tracks": [
+      {
+        "__typename": "Track",
+        "albumOfTrack": {
+          "coverArt": { "sources": [
+            { "height": 300, "url": "https://i.scdn.co/image/fixtureAl1", "width": 300 },
+            { "height": 64, "url": "https://i.scdn.co/image/fixtureAl1small", "width": 64 },
+            { "height": 640, "url": "https://i.scdn.co/image/fixtureAl1large", "width": 640 }
+          ] },
+          "name": "Fixture Album",
+          "uri": "spotify:album:fixtureAl1"
+        },
+        "artists": { "items": [
+          { "profile": { "name": "Fixture Artist" }, "uri": "spotify:artist:fixtureAr1" },
+          { "profile": { "name": "Fixture Artist Two" }, "uri": "spotify:artist:fixtureAr2" }
+        ] },
+        "associationsV3": { "videoAssociations": { "totalCount": 0 } },
+        "contentRating": { "label": "NONE" },
+        "duration": { "totalMilliseconds": 215000 },
+        "name": "Fixture Now Song",
+        "uri": "spotify:track:fixtureNow1"
+      },
+      {
+        "__typename": "Track",
+        "albumOfTrack": { "coverArt": { "sources": [] }, "name": "Fixture Album Two", "uri": "spotify:album:fixtureAl2" },
+        "artists": { "items": [ { "profile": { "name": "Fixture Artist" }, "uri": "spotify:artist:fixtureAr1" } ] },
+        "associationsV3": { "videoAssociations": { "totalCount": 0 } },
+        "contentRating": { "label": "EXPLICIT" },
+        "duration": { "totalMilliseconds": 201000 },
+        "name": "Fixture Next 2",
+        "uri": "spotify:track:fixtureQ2"
+      },
+      { "__typename": "NotFound" }
+    ]
+  },
+  "extensions": {}
+}

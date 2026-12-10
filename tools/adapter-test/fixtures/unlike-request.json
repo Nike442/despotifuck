@@ -1,0 +1,1 @@
+{ "variables": { "input": { "curations": [ { "contextUri": "spotify:collection:tracks", "curationType": "UNCURATE" } ], "itemUris": ["$uri"] } }, "operationName": "applyCurations", "extensions": { "persistedQuery": { "version": 1, "sha256Hash": "$hash" } } }

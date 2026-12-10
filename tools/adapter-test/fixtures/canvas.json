@@ -1,0 +1,1 @@
+{ "data": { "trackUnion": { "__typename": "Track", "canvas": { "fileId": "fixturefile", "type": "VIDEO_LOOPING_RANDOM", "uri": "spotify:canvas:fixtureC1", "url": "https://canvaz.scdn.co/upload/artist/fixtureAr1/video/fixture.cnvs.mp4" }, "uri": "spotify:track:fixtureNow1" } }, "extensions": {} }

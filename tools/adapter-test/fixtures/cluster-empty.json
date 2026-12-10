@@ -1,0 +1,9 @@
+{
+  "timestamp": "1700000000500",
+  "player_state": {
+    "timestamp": "1700000000400",
+    "is_playing": false,
+    "is_paused": false,
+    "options": { "shuffling_context": false, "repeating_context": false, "repeating_track": false, "playback_speed": 1 }
+  }
+}

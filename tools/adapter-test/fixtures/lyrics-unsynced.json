@@ -1,0 +1,13 @@
+{
+  "lyrics": {
+    "syncType": "UNSYNCED",
+    "lines": [
+      { "startTimeMs": "0", "words": "Fixture plain one", "syllables": [], "endTimeMs": "0", "transliteratedWords": "" },
+      { "startTimeMs": "0", "words": "Fixture plain two", "syllables": [], "endTimeMs": "0", "transliteratedWords": "" }
+    ],
+    "provider": "Fixture", "providerLyricsId": "fixture", "providerDisplayName": "Fixture", "syncLyricsUri": "",
+    "isDenseTypeface": false, "alternatives": [], "language": "en", "isRtlLanguage": false, "capStatus": "UNCAPPED",
+    "previewLines": [], "translationLanguages": []
+  },
+  "hasVocalRemoval": false
+}

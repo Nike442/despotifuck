@@ -1,0 +1,1 @@
+{ "variables": { "libraryItemUris": ["$uri"], "interactionId": "$interactionId" }, "operationName": "addToLibrary", "extensions": { "persistedQuery": { "version": 1, "sha256Hash": "$hash" } } }

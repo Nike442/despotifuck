@@ -1,0 +1,15 @@
+{
+  "lyrics": {
+    "syncType": "LINE_SYNCED",
+    "lines": [
+      { "startTimeMs": "1000", "words": "Fixture line one", "syllables": [], "endTimeMs": "0", "transliteratedWords": "" },
+      { "startTimeMs": "4500", "words": "Fixture line two", "syllables": [], "endTimeMs": "0", "transliteratedWords": "" },
+      { "startTimeMs": "9000", "words": "", "syllables": [], "endTimeMs": "0", "transliteratedWords": "" }
+    ],
+    "provider": "Fixture", "providerLyricsId": "fixture", "providerDisplayName": "Fixture", "syncLyricsUri": "",
+    "isDenseTypeface": false, "alternatives": [], "language": "en", "isRtlLanguage": false, "capStatus": "UNCAPPED",
+    "previewLines": [ { "startTimeMs": "1000", "words": "Fixture line one", "syllables": [], "endTimeMs": "0", "transliteratedWords": "" } ],
+    "translationLanguages": []
+  },
+  "hasVocalRemoval": false
+}

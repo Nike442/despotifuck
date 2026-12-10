@@ -1,0 +1,53 @@
+{
+  "timestamp": "1700000000500",
+  "active_device_id": "fixturedevice0000000000000000000000000000",
+  "player_state": {
+    "timestamp": "1700000000400",
+    "context_uri": "spotify:playlist:fixtureP1",
+    "context_url": "context://spotify:playlist:fixtureP1",
+    "context_restrictions": {},
+    "play_origin": { "feature_identifier": "playlist", "referrer_identifier": "your_library", "device_identifier": "fixture", "feature_classes": ["fixture"] },
+    "index": { "page": 0, "track": 3 },
+    "track": {
+      "uri": "spotify:track:fixtureNow1",
+      "uid": "fixtureUNow",
+      "metadata": {
+        "title": "Fixture Now Song", "artist_name": "Fixture Artist", "artist_uri": "spotify:artist:fixtureAr1",
+        "artist_name:1": "Fixture Artist Two", "artist_uri:1": "spotify:artist:fixtureAr2",
+        "album_title": "Fixture Album", "album_uri": "spotify:album:fixtureAl1", "image_url": "https://i.scdn.co/image/fixtureAl1",
+        "duration": "215000", "context_uri": "spotify:playlist:fixtureP1", "iteration": "0"
+      },
+      "provider": "context"
+    },
+    "playback_id": "fixtureplayback",
+    "playback_speed": 1,
+    "position_as_of_timestamp": "61000",
+    "duration": "215000",
+    "is_playing": true,
+    "is_paused": false,
+    "is_system_initiated": false,
+    "options": {
+      "shuffling_context": true, "repeating_context": true, "repeating_track": false, "playback_speed": 1,
+      "modes": { "context_enhancement": "NONE", "media": "audio", "jam": "off" }
+    },
+    "restrictions": {},
+    "prev_tracks": [
+      { "uri": "spotify:track:fixturePrev1", "uid": "fixtureUP1", "metadata": { "iteration": "0" }, "provider": "context" }
+    ],
+    "next_tracks": [
+      {
+        "uri": "spotify:track:fixtureQ1", "uid": "fixtureUQ1",
+        "metadata": { "title": "Fixture Next 1", "artist_name": "Fixture Artist", "artist_uri": "spotify:artist:fixtureAr1", "album_title": "Fixture Album", "album_uri": "spotify:album:fixtureAl1", "image_url": "https://i.scdn.co/image/fixtureAl1", "duration": "200000" },
+        "provider": "context"
+      },
+      { "uri": "spotify:track:fixtureQ2", "uid": "fixtureUQ2", "metadata": { "iteration": "0" }, "provider": "queue" },
+      { "uri": "spotify:episode:fixtureE1", "uid": "fixtureUE1", "metadata": { "iteration": "0" }, "provider": "context" },
+      { "uri": "spotify:delimiter", "uid": "delimiter0", "metadata": { "hidden": "true", "iteration": "0" }, "provider": "context" },
+      { "uri": "spotify:track:fixtureAfter1", "uid": "fixtureUA1", "metadata": { "iteration": "1" }, "provider": "context" }
+    ],
+    "context_metadata": { "context_description": "Fixture Playlist", "total_number_of_tracks": "5", "context_owner": "fixtureowner" },
+    "page_metadata": {},
+    "session_id": "fixturesession",
+    "queue_revision": "1"
+  }
+}
