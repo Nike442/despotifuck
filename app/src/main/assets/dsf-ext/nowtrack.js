@@ -25,10 +25,10 @@
 
   function create(config) {
     const signals = config.nowTrack || [];
-    let last = null;
 
     /**
-     * The uri of a new song when this request is a configured signal for it; null otherwise. [origin]: who sent it;
+     * The song's uri when this request is a configured signal for it (the same song again too: after a page rebuild
+     * the app has forgotten it); null otherwise. [origin]: who sent it;
      * the extension's own calls (moz-extension://) never count, only the page's.
      */
     function observe(url, body, origin) {
@@ -38,8 +38,7 @@
       for (let i = 0; i < signals.length; i++) {
         if (signals[i].op !== r.op) continue;
         const uri = r.variables[signals[i].variable];
-        if (typeof uri !== "string" || uri.indexOf("spotify:track:") !== 0 || uri === last) return null;
-        last = uri;
+        if (typeof uri !== "string" || uri.indexOf("spotify:track:") !== 0) return null;
         return uri;
       }
       return null;

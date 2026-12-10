@@ -38,17 +38,18 @@ object VideoCrop {
  * or the song changes. Any error calls [onFailed] (the cover stays).
  */
 @Composable
-fun CanvasVideo(url: String, onFailed: () -> Unit, modifier: Modifier = Modifier) {
+fun CanvasVideo(url: String, onFailed: () -> Unit, modifier: Modifier = Modifier, covered: Boolean = false) {
     var firstFrameOf by remember { mutableStateOf<String?>(null) }
     val failed by rememberUpdatedState(onFailed)
     val holder = remember { VideoHolder(onFirstFrame = { firstFrameOf = it }, onError = { failed() }) }
     LaunchedEffect(url) { holder.setUrl(url) }
+    LaunchedEffect(covered) { holder.covered(covered) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val watcher = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> holder.resume()
-                Lifecycle.Event.ON_STOP -> holder.pause()
+                Lifecycle.Event.ON_START -> holder.started(true)
+                Lifecycle.Event.ON_STOP -> holder.started(false)
                 else -> Unit
             }
         }
@@ -81,7 +82,7 @@ private class VideoHolder(
     private var player: MediaPlayer? = null
     private var url: String? = null
     private var prepared = false
-    private var visible = true
+    private val gate = VideoGate()
     private var videoW = 0
     private var videoH = 0
 
@@ -104,7 +105,7 @@ private class VideoHolder(
             p.isLooping = true
             p.setOnPreparedListener { mp ->
                 prepared = true
-                if (visible) mp.start()
+                if (gate.plays) mp.start()
             }
             p.setOnInfoListener { _, what, _ ->
                 if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) onFirstFrame(u)
@@ -128,14 +129,13 @@ private class VideoHolder(
         }
     }
 
-    fun pause() {
-        visible = false
-        player?.takeIf { prepared && it.isPlaying }?.pause()
-    }
+    fun started(on: Boolean) = follow(gate.started(on))
 
-    fun resume() {
-        visible = true
-        player?.takeIf { prepared && !it.isPlaying }?.start()
+    fun covered(on: Boolean) = follow(gate.covered(on))
+
+    private fun follow(plays: Boolean) {
+        val p = player?.takeIf { prepared } ?: return
+        if (plays && !p.isPlaying) p.start() else if (!plays && p.isPlaying) p.pause()
     }
 
     fun release() {
@@ -167,4 +167,23 @@ private class VideoHolder(
     }
 
     override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
+}
+
+/** Whether the moving video runs: only while the app is on screen and nothing (the full lyrics) covers it. */
+class VideoGate {
+    private var started = true
+    private var covered = false
+    val plays: Boolean get() = started && !covered
+
+    /** The app came to the front (true) or went to the background (false); gives [plays]. */
+    fun started(on: Boolean): Boolean {
+        started = on
+        return plays
+    }
+
+    /** Something opened over the video (true) or closed (false); gives [plays]. */
+    fun covered(on: Boolean): Boolean {
+        covered = on
+        return plays
+    }
 }

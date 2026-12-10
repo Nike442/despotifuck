@@ -1,6 +1,7 @@
 package io.github.nike442.despotifuck.ui
 
 import android.graphics.Bitmap
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
@@ -37,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,6 +92,13 @@ fun AppShell(
     val searchList = rememberLazyListState()
     // kept here so a reopened Now Playing shows the same song's details at once
     var nowPlaying by remember { mutableStateOf(NowPlayingState()) }
+    // Now Playing's messages show here, when they happen, even if the screen was closed meanwhile
+    val toastContext = LocalContext.current
+    LaunchedEffect(nowPlaying.message) {
+        val m = nowPlaying.message ?: return@LaunchedEffect
+        Toast.makeText(toastContext, m, Toast.LENGTH_SHORT).show()
+        nowPlaying = nowPlaying.messageShown()
+    }
     val lyricsLoader = remember(library) { library?.let { lib -> LyricsLoader({ lib.lyrics(it.uri) }, { LrcLib.fetch(it) }) } }
     val shellScope = rememberCoroutineScope()
 

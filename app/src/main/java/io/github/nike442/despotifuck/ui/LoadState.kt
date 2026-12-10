@@ -33,3 +33,15 @@ suspend fun <T> retryWhileStarting(
     }
     return r
 }
+
+/** Runs [block]; when it fails for any reason but "not-found", once more after [pauseMs] (a passing network hiccup). */
+suspend fun <T> retryOnce(
+    pauseMs: Long = 2_000,
+    delayMs: suspend (Long) -> Unit = { delay(it) },
+    block: suspend () -> CallResult<T>,
+): CallResult<T> {
+    val r = block()
+    if (r !is CallResult.Failed || r.error == "not-found") return r
+    delayMs(pauseMs)
+    return block()
+}

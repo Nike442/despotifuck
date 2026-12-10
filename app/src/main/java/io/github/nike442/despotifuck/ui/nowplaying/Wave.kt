@@ -88,3 +88,22 @@ private fun Modifier.waveClip(progress: State<Float>, amplitude: Float, line: Fl
     clipPath(below) { this@drawWithContent.drawContent() }
     drawPath(edge, Color.White.copy(alpha = 0.4f), style = Stroke(width = line))
 }
+
+/**
+ * Holds a new song back from the wave until its picture has arrived (Gecko sends the title first and the cover a
+ * moment later), or until [ART_WAIT_MS] passed; so the wave uncovers the new song's picture, not the old one.
+ * Changes within the same song show at once. Main thread only.
+ */
+class WaveHold<T>(first: T, private val songOf: (T) -> Any?, private val pictureOf: (T) -> Any?) {
+    private var shown = first
+
+    /** What to draw now, given the playing song's [now] and whether [ART_WAIT_MS] passed since it started. */
+    fun pick(now: T, waited: Boolean): T {
+        if (songOf(now) == songOf(shown) || pictureOf(now) !== pictureOf(shown) || waited) shown = now
+        return shown
+    }
+
+    companion object {
+        const val ART_WAIT_MS = 1_500L
+    }
+}

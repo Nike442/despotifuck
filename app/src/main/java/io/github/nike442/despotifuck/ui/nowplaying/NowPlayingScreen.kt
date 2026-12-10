@@ -2,7 +2,6 @@ package io.github.nike442.despotifuck.ui.nowplaying
 
 import android.graphics.Bitmap
 import android.os.SystemClock
-import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -44,6 +43,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -58,7 +58,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -82,6 +81,7 @@ import io.github.nike442.despotifuck.spotify.PlayerState
 import io.github.nike442.despotifuck.spotify.Repeat
 import io.github.nike442.despotifuck.spotify.SpotifyLibrary
 import io.github.nike442.despotifuck.ui.formatDuration
+import io.github.nike442.despotifuck.ui.retryOnce
 import io.github.nike442.despotifuck.ui.retryWhileStarting
 import io.github.nike442.despotifuck.ui.theme.DsfShapes
 import kotlinx.coroutines.CoroutineScope
@@ -133,7 +133,6 @@ fun NowPlayingScreen(
     var showQueue by remember { mutableStateOf(false) }
     var showDetails by remember { mutableStateOf(false) }
     var failedVideo by remember { mutableStateOf<String?>(null) }
-    val context = LocalContext.current
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val visible = lifecycle.isAtLeast(Lifecycle.State.STARTED)
     // ---- which song: the page's signal, else Spotify's player state once it reports the song Gecko plays ----
@@ -171,14 +170,14 @@ fun NowPlayingScreen(
         if (uri == null || !visible || stats.inAd) return@LaunchedEffect
         val s = current.song(uri)
         if (s.liked == null) {
-            launch { (library.isLiked(uri) as? CallResult.Ok)?.let { r -> onState { it.withLiked(uri, r.value) } } }
+            launch { (retryOnce { library.isLiked(uri) } as? CallResult.Ok)?.let { r -> onState { it.withLiked(uri, r.value) } } }
         }
         if (s.videoUrl == null) {
-            launch { (library.canvas(uri) as? CallResult.Ok)?.let { r -> onState { it.withVideo(uri, r.value) } } }
+            launch { (retryOnce { library.canvas(uri) } as? CallResult.Ok)?.let { r -> onState { it.withVideo(uri, r.value) } } }
         }
         if (s.info == null || s.lyrics == null) {
             launch {
-                val info = s.info ?: (library.trackInfo(uri) as? CallResult.Ok)?.value ?: return@launch
+                val info = s.info ?: (retryOnce { library.trackInfo(uri) } as? CallResult.Ok)?.value ?: return@launch
                 onState { it.withInfo(uri, info) }
                 if (info.title != geckoTitle) return@launch // the id is another song's: its lyrics aren't wanted
                 if (s.lyrics == null) {
@@ -201,18 +200,13 @@ fun NowPlayingScreen(
         now = SystemClock.elapsedRealtime()
         while (visible && (stats.playing || held != null)) {
             delay(TICK_MS)
+            withFrameMillis { } // no frames come while the app is in the background, so the tick sleeps there
             now = SystemClock.elapsedRealtime()
             held?.let { if (now - it.sinceMs >= SeekMath.HOLD_MAX_MS) held = null }
         }
     }
     val estimate = PositionClock.estimate(stats.positionMs, stats.durationMs, stats.playing, now - stats.positionAtMs)
     val shown = SeekMath.shown(estimate, dragMs, held, now)
-
-    LaunchedEffect(state.message) {
-        val m = state.message ?: return@LaunchedEffect
-        Toast.makeText(context, m, Toast.LENGTH_SHORT).show()
-        onState { it.messageShown() }
-    }
 
     // ---- taps ----
     fun refreshPlayerLater() {
@@ -246,14 +240,18 @@ fun NowPlayingScreen(
         }
     }
     val onLike: () -> Unit = {
-        val s = current
-        val u = s.uri
-        val was = s.liked
-        if (u != null && was != null && !s.likeBusy && !s.inAd) {
-            onState { it.likeTapped() }
+        // decided inside the state change, so a second tap before the screen redraws sends nothing
+        var send: NowPlayingState.LikeSend? = null
+        val v = current
+        onState {
+            val (next, s) = it.song(v.uri).titled(v.title).ad(v.inAd).likeTap()
+            send = s
+            next
+        }
+        send?.let { s ->
             scope.launch {
-                val ok = library.setLiked(u, !was) is CallResult.Ok
-                onState { it.likeDone(u, ok) }
+                val ok = library.setLiked(s.uri, s.liked) is CallResult.Ok
+                onState { it.likeDone(s.uri, ok) }
             }
         }
     }
@@ -264,6 +262,27 @@ fun NowPlayingScreen(
     val closeAfterPx = with(LocalDensity.current) { 120.dp.toPx() }
     val swipe = rememberDraggableState { dy -> dragY = (dragY + dy).coerceAtLeast(0f) }
     val details = view.showsSongDetails
+    // the wave: the new song's picture and heading together, once its picture has arrived
+    val waveNow = Wave(
+        Shown(songKey, image, view.videoUrl?.takeIf { details && it != failedVideo }),
+        Heading(
+            song = songKey,
+            title = when {
+                stats.inAd -> "Ad (muted)"
+                stats.title.isEmpty() -> "Nothing playing"
+                else -> stats.title
+            },
+            artist = stats.artist,
+            lyricsButton = details,
+        ),
+    )
+    val waveHold = remember { WaveHold(waveNow, songOf = { it.shown.song }, pictureOf = { it.shown.image }) }
+    var waited by remember(songKey) { mutableStateOf(false) }
+    LaunchedEffect(songKey) {
+        delay(WaveHold.ART_WAIT_MS)
+        waited = true
+    }
+    val wave = waveHold.pick(waveNow, waited)
 
     Box(
         Modifier
@@ -285,12 +304,16 @@ fun NowPlayingScreen(
                         onDragStopped = { velocity -> if (dragY > closeAfterPx || velocity > 2_000f) a.onClose() else dragY = 0f },
                     ),
             ) {
-                val video = view.videoUrl?.takeIf { details && it != failedVideo }
-                WaveReveal(Shown(songKey, image, video), key = { it.song }, modifier = Modifier.fillMaxSize().fadeOutAtBottom()) { s ->
+                WaveReveal(wave.shown, key = { it.song }, modifier = Modifier.fillMaxSize().fadeOutAtBottom()) { s ->
                     Box(Modifier.fillMaxSize()) {
                         Picture(s.image, Modifier.fillMaxSize())
                         if (s.videoUrl != null) {
-                            CanvasVideo(s.videoUrl, onFailed = { failedVideo = s.videoUrl }, modifier = Modifier.fillMaxSize())
+                            CanvasVideo(
+                                s.videoUrl,
+                                onFailed = { failedVideo = s.videoUrl },
+                                modifier = Modifier.fillMaxSize(),
+                                covered = showLyrics, // no decoding behind the full lyrics
+                            )
                         }
                     }
                 }
@@ -307,17 +330,7 @@ fun NowPlayingScreen(
                 Modifier.fillMaxWidth().weight(1f).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.SpaceEvenly,
             ) {
-                val heading = Heading(
-                    song = songKey,
-                    title = when {
-                        stats.inAd -> "Ad (muted)"
-                        stats.title.isEmpty() -> "Nothing playing"
-                        else -> stats.title
-                    },
-                    artist = stats.artist,
-                    lyricsButton = details,
-                )
-                WaveReveal(heading, key = { it.song }) { hd ->
+                WaveReveal(wave.heading, key = { it.song }) { hd ->
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -367,6 +380,7 @@ fun NowPlayingScreen(
     if (showQueue) {
         QueueSheet(
             state = view,
+            song = songKey,
             nowTitle = if (stats.inAd) "Ad (muted)" else stats.title,
             nowArtist = stats.artist,
             nowImage = image,
@@ -408,6 +422,8 @@ internal fun FrostedBackdrop(image: ImageBitmap?) {
 private data class Shown(val song: Any?, val image: ImageBitmap?, val videoUrl: String?)
 
 private data class Heading(val song: Any?, val title: String, val artist: String, val lyricsButton: Boolean)
+
+private data class Wave(val shown: Shown, val heading: Heading)
 
 /** The words under the artist: the line being sung, the first one before it starts, or a note. Null: no pill. */
 private fun lyricLine(lyrics: Lyrics?, positionMs: Long): String? = when (lyrics) {

@@ -49,6 +49,7 @@ import io.github.nike442.despotifuck.ui.toLoadState
 @Composable
 fun QueueSheet(
     state: NowPlayingState,
+    song: Any?,
     nowTitle: String,
     nowArtist: String,
     nowImage: ImageBitmap?,
@@ -58,7 +59,8 @@ fun QueueSheet(
     onDismiss: () -> Unit,
 ) {
     var names by remember { mutableStateOf<LoadState<List<TrackInfo>>>(LoadState.Loading) }
-    LaunchedEffect(Unit) {
+    // asked again when the song changes while the sheet is open
+    LaunchedEffect(song) {
         val fresh = (library.playerState() as? CallResult.Ok)?.value
         if (fresh != null) onPlayer(fresh)
         val player = fresh ?: state.player

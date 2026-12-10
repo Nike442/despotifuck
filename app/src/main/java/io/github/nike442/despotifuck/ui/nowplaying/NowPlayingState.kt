@@ -51,6 +51,17 @@ data class NowPlayingState(
         return copy(liked = !current, likeBusy = true)
     }
 
+    /** What a ♡ tap sends: the song and its new liked value. */
+    data class LikeSend(val uri: String, val liked: Boolean)
+
+    /** A ♡ tap: the new state, and what to send, or null when the tap changes nothing (busy, unconfirmed, an ad). */
+    fun likeTap(): Pair<NowPlayingState, LikeSend?> {
+        val next = likeTapped()
+        val u = uri
+        val l = next.liked
+        return if (next === this || u == null || l == null) this to null else next to LikeSend(u, l)
+    }
+
     fun likeDone(uri: String, ok: Boolean): NowPlayingState {
         val said = if (ok) message else LIKE_FAILED
         if (uri != this.uri) return copy(message = said)
