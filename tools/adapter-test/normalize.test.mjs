@@ -381,3 +381,38 @@ test("lyrics_badTime_isRejected", () => {
   raw.lyrics.lines[1].startTimeMs = "soon";
   assert.throws(() => normalize.lyrics(raw));
 });
+
+// ---- M3b: playlists ----
+
+test("editable_readsPlaylistsTicksAndFolders", () => {
+  assert.deepEqual(normalize.editable(fixture("editablePlaylists")), {
+    v: 1, offset: 0, total: 4, next: 4,
+    items: [
+      { kind: "playlist", uri: "spotify:playlist:fixtureEd1", name: "Fixture Gym", imageUrl: "https://i.scdn.co/image/fixtureEd1", holds: true },
+      { kind: "playlist", uri: "spotify:playlist:fixtureEd2", name: "Fixture Chill", imageUrl: null, holds: false },
+      { kind: "folder", uri: "spotify:user:fixtureowner:folder:fixtureF1", name: "Fixture Folder" },
+    ],
+  });
+});
+
+test("editable_refusedAnswer_throws", () => {
+  assert.throws(() => normalize.editable(fixture("editablePlaylists-refused")));
+});
+
+test("canEdit_readsTheCapability", () => {
+  assert.deepEqual(normalize.canEdit(fixture("playlistPermissions")), { v: 1, canEdit: true });
+  assert.deepEqual(normalize.canEdit(fixture("playlistPermissions-other")), { v: 1, canEdit: false });
+});
+
+test("suggestions_readsTracks", () => {
+  assert.deepEqual(normalize.suggestions(fixture("extendp")), {
+    v: 1,
+    tracks: [
+      { uri: "spotify:track:fixtureS1", uid: null, title: "Fixture Suggestion 1", artists: ["Fixture Artist"], album: "Fixture Album",
+        imageUrl: "https://i.scdn.co/image/fixtureS1", durationMs: 180000, playable: true },
+      { uri: "spotify:track:fixtureS2", uid: null, title: "Fixture Suggestion 2", artists: ["Fixture Artist", "Fixture Artist Two"],
+        album: "Fixture Album", imageUrl: null, durationMs: 181000, playable: true },
+    ],
+  });
+  assert.deepEqual(normalize.suggestions(fixture("extendp-empty")), { v: 1, tracks: [] });
+});

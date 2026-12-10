@@ -658,3 +658,88 @@ test("probePost_otherAddresses_refusedWithoutFetching", async () => {
   }
   assert.equal(seen.length, 0);
 });
+
+// ---- M3b: playlist reads ----
+
+const PLAYLIST_BUNDLE = [
+  '"editablePlaylists","query","' + "1".repeat(64) + '"',
+  '"playlistPermissions","query","' + "2".repeat(64) + '"',
+  '"applyCurations","mutation","' + "f".repeat(64) + '"',
+  '"addToPlaylist","mutation","' + "4".repeat(64) + '"',
+].join(";");
+
+function playlistSetup(answer) {
+  const s = setup(answer, { bundle: PLAYLIST_BUNDLE });
+  s.session.observe("PUT", SPCLIENT + "/track-playback/v1/devices/" + DEVICE + "/state", []);
+  return s;
+}
+
+test("run_editable_sendsTheSongAndPage", async () => {
+  const { calls, seen } = playlistSetup(() => response(200, require("./fixtures/editablePlaylists.json")));
+  const answer = await calls.run(call("playlists.editable", { uri: "spotify:track:fixtureNow1", offset: 0, limit: 50 }));
+  assert.equal(answer.ok, true, JSON.stringify(answer));
+  assert.equal(seen[0].body.operationName, "editablePlaylists");
+  assert.deepEqual(seen[0].body.variables, { offset: 0, limit: 50, textFilter: "", uris: ["spotify:track:fixtureNow1"] });
+  assert.equal(answer.data.items.length, 3);
+});
+
+test("run_editable_folder_sendsTheFolder", async () => {
+  const { calls, seen } = playlistSetup(() => response(200, require("./fixtures/editablePlaylists-folder.json")));
+  const folder = "spotify:user:fixtureowner:folder:fixtureF1";
+  await calls.run(call("playlists.editable", { uri: "spotify:track:fixtureNow1", offset: 0, limit: 50, folder: folder }));
+  assert.equal(seen[0].body.variables.folderUri, folder);
+});
+
+test("run_editable_badArgs", async () => {
+  const { calls, seen } = playlistSetup(() => response(200, require("./fixtures/editablePlaylists.json")));
+  for (const args of [
+    { offset: 0, limit: 50 }, // Spotify refuses the list without a song
+    { uri: "spotify:album:x", offset: 0, limit: 50 },
+    { uri: "spotify:track:fixtureNow1", offset: 0, limit: 50, folder: "x" },
+  ]) {
+    assert.equal((await calls.run(call("playlists.editable", args))).error, "bad-args", JSON.stringify(args));
+  }
+  assert.equal(seen.length, 0);
+});
+
+test("run_canEdit_asksThePlaylistsPermissions", async () => {
+  const { calls, seen } = playlistSetup(() => response(200, require("./fixtures/playlistPermissions.json")));
+  const answer = await calls.run(call("playlist.canEdit", { playlist: "spotify:playlist:fixtureEd1" }));
+  assert.equal(seen[0].body.operationName, "playlistPermissions");
+  assert.deepEqual(seen[0].body.variables, { uri: "spotify:playlist:fixtureEd1" });
+  assert.deepEqual(answer.data, { v: 1, canEdit: true });
+});
+
+test("run_canEdit_refusesOtherUris", async () => {
+  const { calls, seen } = playlistSetup(() => response(200, require("./fixtures/playlistPermissions.json")));
+  for (const playlist of ["spotify:album:x", config.likedSongsUri, "spotify:playlist:a/b", undefined]) {
+    assert.equal((await calls.run(call("playlist.canEdit", { playlist: playlist }))).error, "bad-args", String(playlist));
+  }
+  assert.equal(seen.length, 0);
+});
+
+test("run_suggestions_sendsPlaylistAndSkips", async () => {
+  const { calls, seen } = playlistSetup(() => response(200, require("./fixtures/extendp.json")));
+  const answer = await calls.run(call("playlist.suggestions", { playlist: "spotify:playlist:fixtureEd1", skip: ["fixtureS1"] }));
+  assert.equal(seen[0].url, SPCLIENT + "/playlistextender/extendp/");
+  assert.equal(seen[0].init.method, "POST");
+  assert.deepEqual(seen[0].body, fill(require("./fixtures/extendp-request.json"), { playlist: "spotify:playlist:fixtureEd1", skip: ["fixtureS1"] }));
+  assert.deepEqual(seen[0].body.trackSkipIDs, ["fixtureS1"]);
+  assert.equal(seen[0].body.numResults, 10);
+  assert.equal(answer.data.tracks.length, 2);
+});
+
+test("run_suggestions_refusesLikedSongsAndBadSkips", async () => {
+  const { calls, seen } = playlistSetup(() => response(200, require("./fixtures/extendp.json")));
+  const many = Array.from({ length: 201 }, (_, i) => "id" + i);
+  for (const args of [
+    { playlist: config.likedSongsUri, skip: [] },
+    { playlist: "spotify:album:x", skip: [] },
+    { playlist: "spotify:playlist:fixtureEd1", skip: ["a/b"] },
+    { playlist: "spotify:playlist:fixtureEd1", skip: many },
+    { playlist: "spotify:playlist:fixtureEd1", skip: "fixtureS1" },
+  ]) {
+    assert.equal((await calls.run(call("playlist.suggestions", args))).error, "bad-args", JSON.stringify(args).slice(0, 80));
+  }
+  assert.equal(seen.length, 0);
+});
