@@ -1,0 +1,18 @@
+{
+ "variables": {
+  "includeHomeChapterVideoCards": false,
+  "homeEndUserIntegration": "INTEGRATION_WEB_PLAYER",
+  "timeZone": "Europe/Somewhere",
+  "sp_t": "00000000-0000-0000-0000-000000000000",
+  "facet": "",
+  "sectionItemsLimit": 10,
+  "includeEpisodeContentRatingsV2": true
+ },
+ "operationName": "home",
+ "extensions": {
+  "persistedQuery": {
+   "version": 1,
+   "sha256Hash": "b15801631eddd11480e2ffff75f2e7e68678c3f2fa4e9893829ee6b7dff1ff0b"
+  }
+ }
+}

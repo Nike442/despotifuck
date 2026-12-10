@@ -298,3 +298,17 @@ playlist is reopened; a folder answer of another shape is skipped without a `dia
 Undo put back sends its own Undo to the end; a failed removal's put-back can land in a list that just reloaded;
 changes are by song, so Undo of ⊕ also takes out an older copy of the same song; the "+" sheet can come back after a
 logout and login; the sheet's error box has no spinner while it retries; a sheet row isn't busy while its Undo runs.
+
+## Home and Settings (2026-12-10)
+
+Recorded by Claude driving Debug → Show web player (Niko's standing OK), then probed with the extension's own call.
+Raw files: `logs/trace-m4.txt`, `logs/api-dumps-m4*` (never committed).
+
+| What | Request | Answer / notes |
+|---|---|---|
+| Spotify's Home (its top tiles first) | pathfinder `home` (hash `b1580163…`) `{includeHomeChapterVideoCards:false, homeEndUserIntegration:"INTEGRATION_WEB_PLAYER", timeZone:<IANA zone>, sp_t:<the page's device id>, facet:"", sectionItemsLimit:10, includeEpisodeContentRatingsV2:true}` | `data.home.sectionContainer.sections.items[]`; the **first** section has `data.__typename:"HomeShortsSectionData"` (no title) and holds the tiles: `sectionItems.items[]` = `{uri, data, content:{__typename, data}}`, 10 items, in Spotify's order (the web player shows 8). Kinds seen: `PlaylistResponseWrapper`/`Playlist` (`name`, `images.items[0].sources`), `AlbumResponseWrapper`/`Album` (`name`, `coverArt.sources`), `ArtistResponseWrapper`/`Artist` (`profile.name`, `visuals.avatarImage.sources`), **Liked Songs** = uri `spotify:user:<id>:collection` with `content.__typename:"UnknownType"` and no name or image, and elsewhere on Home `PodcastOrAudiobookResponseWrapper`, `EpisodeOrChapterResponseWrapper`, `ListResponseWrapper`. Other sections: "Made For …", "Your top mixes", `HomeRecentlyPlayedSectionData` ("Recents")… |
+| The page also asks | `feedBaselineLookup {uris:[…]}`, `lookupChildEntities` | not needed for the tiles |
+| Profile | `profileAttributes` (as M1) | the picture: see `me` in `normalize.js` (Task 2 checks the field) |
+| **Autoplay** | — | **The web player has no Autoplay setting** (its Settings: account, language, audio quality, library, display, videos, equaliser, privacy). So M4 has no Autoplay row (spec). |
+
+`sp_t` is in the page's own request; the probe reused it. Whether `home` answers without it is checked in Task 2.
