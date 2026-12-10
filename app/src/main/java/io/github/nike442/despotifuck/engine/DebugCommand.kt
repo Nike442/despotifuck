@@ -22,16 +22,28 @@ sealed interface DebugCommand {
     /** Discovery: save the raw answer of a GET to api.spotify.com or "spclient:/…" (the extension refuses others). */
     data class ProbeGet(val name: String, val url: String) : DebugCommand
 
+    /** POST [bodyJson] to [address] (one of the extension's allowed read-only addresses); dumped as <name>.response. */
+    data class ProbePost(val name: String, val address: String, val bodyJson: String) : DebugCommand
+
     companion object {
         fun parse(extra: String?): DebugCommand? = when (extra) {
             "trace-api" -> TraceApi(180)
             "clear-dumps" -> ClearDumps
             "selftest" -> SelfTest
             "play-test" -> PlayTest
-            else -> parseProbeGet(extra) ?: parseProbe(extra)
+            else -> parseProbePost(extra) ?: parseProbeGet(extra) ?: parseProbe(extra)
         }
 
         private val PROBE_NAME = Regex("[A-Za-z0-9_-]{1,40}")
+
+        /** "probe-post <name> <address> <json>" */
+        private fun parseProbePost(extra: String?): ProbePost? {
+            if (extra == null || !extra.startsWith("probe-post ")) return null
+            val parts = extra.removePrefix("probe-post ").trim().split(Regex("\\s+"), limit = 3)
+            if (parts.size != 3 || !parts[0].matches(PROBE_NAME)) return null
+            if (runCatching { org.json.JSONObject(parts[2]) }.isFailure) return null
+            return ProbePost(parts[0], parts[1], parts[2])
+        }
 
         /** "probe-get <name> <url>" */
         private fun parseProbeGet(extra: String?): ProbeGet? {

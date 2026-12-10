@@ -101,6 +101,8 @@
       /** A song's lyrics ($id = the song's id); http-404 when it has none. */
       lyrics: "spclient:/color-lyrics/v2/track/$id?format=json&vocalRemoval=false&market=from_token",
     },
+    /** Discovery only: the POST addresses probe-post may send to. Reads only (M3b: the playlist suggestions). */
+    probePostAddresses: ["spclient:/extendp/"],
     /** At most this many upcoming songs are passed on (Spotify sends up to about 80). */
     queueMax: 50,
     /** An artist's popular songs play in this list context + the artist id (what the page sends). */

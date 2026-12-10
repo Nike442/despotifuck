@@ -386,7 +386,20 @@
       }
     }
 
-    return { run: run, probe: probe, probeGet: probeGet };
+    /** Discovery only: the raw answer of a POST to one of config.probePostAddresses (reads only). */
+    async function probePost(address, body) {
+      try {
+        if ((config.probePostAddresses || []).indexOf(address) === -1) return { ok: false, error: "not-allowed" };
+        const full = spotifyUrl(address);
+        if (!full) return { ok: false, error: "not-allowed" };
+        const res = await post("probe-post", full, body || {});
+        return { ok: true, body: await res.text() };
+      } catch (e) {
+        return { ok: false, error: e instanceof Failure ? e.code : String(e) };
+      }
+    }
+
+    return { run: run, probe: probe, probeGet: probeGet, probePost: probePost };
   }
 
   const api = { create: create, fill: fill };

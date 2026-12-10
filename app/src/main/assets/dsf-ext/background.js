@@ -45,6 +45,11 @@ function connect() {
         if (r.ok) send({ type: "dump", name: msg.op + ".response", body: r.body });
         else send({ type: "log", msg: "probe " + msg.op + " failed: " + r.error });
       });
+    } else if (msg && msg.cmd === "probe-post") {
+      calls.probePost(msg.address, msg.body).then(function (r) {
+        if (r.ok) send({ type: "dump", name: msg.name + ".response", body: r.body });
+        else send({ type: "log", msg: "probe-post " + msg.name + " failed: " + r.error });
+      });
     } else if (msg && msg.cmd === "probe-get") {
       calls.probeGet(msg.url).then(function (r) {
         if (r.ok) send({ type: "dump", name: msg.name + ".response", body: r.body });
