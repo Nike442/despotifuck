@@ -1,0 +1,58 @@
+{
+  "data": {
+    "me": {
+      "editablePlaylists": {
+        "__typename": "EditablePlaylistPage",
+        "pagingInfo": {
+          "limit": 50,
+          "offset": 0
+        },
+        "totalCount": 1,
+        "items": [
+          {
+            "curates": false,
+            "pinned": false,
+            "item": {
+              "__typename": "PlaylistResponseWrapper",
+              "_uri": "spotify:playlist:fixtureEd3",
+              "data": {
+                "__typename": "Playlist",
+                "name": "Fixture Inside",
+                "uri": "spotify:playlist:fixtureEd3",
+                "images": {
+                  "items": [
+                    {
+                      "extractedColors": {
+                        "colorDark": {
+                          "hex": "#535353",
+                          "isFallback": false
+                        }
+                      },
+                      "sources": [
+                        {
+                          "height": 640,
+                          "url": "https://i.scdn.co/image/fixtureEd3-640",
+                          "width": 640
+                        },
+                        {
+                          "height": 300,
+                          "url": "https://i.scdn.co/image/fixtureEd3",
+                          "width": 300
+                        },
+                        {
+                          "height": 60,
+                          "url": "https://i.scdn.co/image/fixtureEd3-60",
+                          "width": 60
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

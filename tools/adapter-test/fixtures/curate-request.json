@@ -1,0 +1,22 @@
+{
+  "variables": {
+    "input": {
+      "curations": [
+        {
+          "contextUri": "$playlist",
+          "curationType": "CURATE"
+        }
+      ],
+      "itemUris": [
+        "$uri"
+      ]
+    }
+  },
+  "operationName": "applyCurations",
+  "extensions": {
+    "persistedQuery": {
+      "version": 1,
+      "sha256Hash": "$hash"
+    }
+  }
+}

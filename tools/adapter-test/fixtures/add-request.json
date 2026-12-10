@@ -1,0 +1,20 @@
+{
+  "variables": {
+    "playlistItemUris": [
+      "$uri"
+    ],
+    "playlistUri": "$playlist",
+    "newPosition": {
+      "moveType": "BOTTOM_OF_PLAYLIST",
+      "fromUid": null
+    },
+    "interactionId": "$interactionId"
+  },
+  "operationName": "addToPlaylist",
+  "extensions": {
+    "persistedQuery": {
+      "version": 1,
+      "sha256Hash": "$hash"
+    }
+  }
+}

@@ -262,3 +262,20 @@ can't play this right now"; only closing and reopening the app helped. Found on 
 - The app log now carries the time on each line, Spotify's failed requests (`diag: spotify request failed http-503
   <host>/<service>`), play/pause changes, and `diag: Android closed :media (low memory) at …` at start-up, on a
   rebuild and when the music stops.
+
+## Playlists (2026-12-10)
+
+Recorded with Niko on a throwaway playlist he made ("DSF test"), then probed with the extension's own calls. Raw
+files: `logs/trace-m3b*.txt`, `logs/api-dumps-m3b*`, `logs/m3b-*.json` (never committed).
+
+| What | Request | Answer / notes |
+|---|---|---|
+| A song's playlist list with ticks (the "Save in" list and the ··· menu's "Add to playlist") | pathfinder `editablePlaylists` `{offset:0, limit:50, textFilter:"", uris:[<track>]}` | `data.me.editablePlaylists {items[], totalCount, pagingInfo}`; each item `{curates: bool (the tick), pinned, item:{__typename, _uri, data}}`: `PlaylistResponseWrapper`/`Playlist` (`name`, `uri`, `images.items[0].sources[]`), `LibraryPseudoPlaylistResponseWrapper`/`PseudoPlaylist` (Liked Songs first, pinned; counts in the total), `LibraryFolderResponseWrapper`/`Folder` (from the bundle, with `folderUri`; Niko has no folders). **`uris: []` is refused** (`GenericError` "Could not fetch items"). |
+| Can I change this playlist? | pathfinder `playlistPermissions` `{uri}` (the page asks on every playlist open) | `data.playlistV2.currentUserCapabilities.canEditItems` (true for his own, false for Spotify's) |
+| Tick / untick in the list | pathfinder `applyCurations` `{input:{curations:[{contextUri:<playlist>, curationType:"CURATE"\|"UNCURATE"}], itemUris:[<track>]}}` | the same op and hash as M3's un-♡ (with Liked Songs' `spotify:collection:tracks`) |
+| ··· → **Remove from this playlist** | **the same `applyCurations` UNCURATE**, by song | not `removeFromPlaylist` with row uids (that op is in the bundle but wasn't sent) |
+| Recommended songs → Add | pathfinder `addToPlaylist` `{playlistItemUris:[<track>], playlistUri, newPosition:{moveType:"BOTTOM_OF_PLAYLIST", fromUid:null}, interactionId:<uuid>}` | the bundle's other move types: `BEFORE_UID`, `AFTER_UID`, `TOP_OF_PLAYLIST` (`fromUid` = a row's uid) |
+| Recommended songs (on opening the playlist; Refresh) | `POST spclient.wg.spotify.com/playlistextender/extendp/` `{playlistURI, trackSkipIDs:[ids], numResults:10}` (the extension's own spclient origin answers it too) | `{recommendedTracks:[{id, originalId (track uri), name, artists:[{id,name}], album:{id, name, imageUrl (~300 px), largeImageUrl}, duration (ms), explicit, popularity, score, contentRating}], request, details}`. Skipping the first ten ids gives ten new ones (no overlap): that is Refresh. |
+
+The trace dumps only the first request of each operation, so the removal was recorded again on its own. No
+free-account limit showed up.

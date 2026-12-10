@@ -1,0 +1,34 @@
+{
+  "data": {
+    "playlistV2": {
+      "__typename": "Playlist",
+      "basePermission": "VIEWER",
+      "currentUserCapabilities": {
+        "canAdministratePermissions": false,
+        "canCancelMembership": false,
+        "canEditItems": false,
+        "canEditMetadata": false,
+        "canView": true,
+        "grantableLevel": []
+      },
+      "members": {
+        "items": [
+          {
+            "isOwner": true,
+            "permissionLevel": "CONTRIBUTOR",
+            "user": {
+              "data": {
+                "__typename": "User",
+                "avatar": null,
+                "name": "Fixture Owner",
+                "socialHandle": null,
+                "uri": "spotify:user:fixtureowner",
+                "username": "fixtureowner"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

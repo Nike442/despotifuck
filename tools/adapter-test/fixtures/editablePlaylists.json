@@ -1,0 +1,103 @@
+{
+  "data": {
+    "me": {
+      "editablePlaylists": {
+        "__typename": "EditablePlaylistPage",
+        "pagingInfo": {
+          "limit": 50,
+          "offset": 0
+        },
+        "totalCount": 4,
+        "items": [
+          {
+            "curates": true,
+            "pinned": true,
+            "item": {
+              "__typename": "LibraryPseudoPlaylistResponseWrapper",
+              "_uri": "spotify:collection:tracks",
+              "data": {
+                "__typename": "PseudoPlaylist",
+                "image": {
+                  "sources": []
+                },
+                "name": "Liked Songs",
+                "uri": "spotify:collection:tracks"
+              }
+            }
+          },
+          {
+            "curates": true,
+            "pinned": false,
+            "item": {
+              "__typename": "PlaylistResponseWrapper",
+              "_uri": "spotify:playlist:fixtureEd1",
+              "data": {
+                "__typename": "Playlist",
+                "name": "Fixture Gym",
+                "uri": "spotify:playlist:fixtureEd1",
+                "images": {
+                  "items": [
+                    {
+                      "extractedColors": {
+                        "colorDark": {
+                          "hex": "#535353",
+                          "isFallback": false
+                        }
+                      },
+                      "sources": [
+                        {
+                          "height": 640,
+                          "url": "https://i.scdn.co/image/fixtureEd1-640",
+                          "width": 640
+                        },
+                        {
+                          "height": 300,
+                          "url": "https://i.scdn.co/image/fixtureEd1",
+                          "width": 300
+                        },
+                        {
+                          "height": 60,
+                          "url": "https://i.scdn.co/image/fixtureEd1-60",
+                          "width": 60
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "curates": false,
+            "pinned": false,
+            "item": {
+              "__typename": "PlaylistResponseWrapper",
+              "_uri": "spotify:playlist:fixtureEd2",
+              "data": {
+                "__typename": "Playlist",
+                "name": "Fixture Chill",
+                "uri": "spotify:playlist:fixtureEd2",
+                "images": {
+                  "items": []
+                }
+              }
+            }
+          },
+          {
+            "curates": false,
+            "pinned": false,
+            "item": {
+              "__typename": "LibraryFolderResponseWrapper",
+              "_uri": "spotify:user:fixtureowner:folder:fixtureF1",
+              "data": {
+                "__typename": "Folder",
+                "name": "Fixture Folder",
+                "uri": "spotify:user:fixtureowner:folder:fixtureF1"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

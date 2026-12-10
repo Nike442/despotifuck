@@ -1,0 +1,10 @@
+{
+  "data": {
+    "me": {
+      "editablePlaylists": {
+        "__typename": "GenericError",
+        "message": "Could not fetch items"
+      }
+    }
+  }
+}

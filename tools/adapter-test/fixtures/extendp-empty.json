@@ -1,0 +1,15 @@
+{
+  "recommendedTracks": [],
+  "request": {
+    "playlistURI": "spotify:playlist:fixtureEd1",
+    "trackIDs": [],
+    "artistIDs": [],
+    "trackSkipIDs": [],
+    "artistSkipIDs": [],
+    "numResults": 10
+  },
+  "details": {
+    "playlistLoad": 30,
+    "totalTime": 41
+  }
+}
