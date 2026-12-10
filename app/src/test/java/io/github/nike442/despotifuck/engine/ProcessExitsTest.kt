@@ -1,0 +1,43 @@
+package io.github.nike442.despotifuck.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.time.ZoneId
+
+class ProcessExitsTest {
+    private val pkg = "io.github.nike442.despotifuck"
+    private val utc = ZoneId.of("UTC")
+
+    @Test
+    fun lines_newExitsOnly_oldestFirst() {
+        val exits = listOf(
+            ProcessExits.Exit("$pkg:media", ProcessExits.LOW_MEMORY, 20_000L),
+            ProcessExits.Exit("$pkg:gpu_disable_art_image_", ProcessExits.LOW_MEMORY, 15_000L),
+            ProcessExits.Exit(pkg, 10, 5_000L), // seen at the last look
+        )
+        assertEquals(
+            listOf(
+                "diag: Android closed :gpu (low memory) at 00:00:15",
+                "diag: Android closed :media (low memory) at 00:00:20",
+            ),
+            ProcessExits.lines(exits, pkg, sinceMs = 10_000L, zone = utc),
+        )
+    }
+
+    @Test
+    fun lines_namesTheEnginePartAndReason() {
+        val exits = listOf(
+            ProcessExits.Exit("$pkg:sandboxed_tab_disable_art_image_11", 4, 1_000L),
+            ProcessExits.Exit(pkg, 10, 2_000L),
+            ProcessExits.Exit("$pkg:media", 99, 3_000L),
+        )
+        assertEquals(
+            listOf(
+                "diag: Android closed :sandboxed_tab (crash) at 00:00:01",
+                "diag: Android closed the app (user request) at 00:00:02",
+                "diag: Android closed :media (reason 99) at 00:00:03",
+            ),
+            ProcessExits.lines(exits, pkg, sinceMs = 0L, zone = utc),
+        )
+    }
+}
