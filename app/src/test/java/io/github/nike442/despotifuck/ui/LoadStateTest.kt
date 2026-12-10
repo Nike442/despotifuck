@@ -42,6 +42,35 @@ class LoadStateTest {
     }
 
     @Test
+    fun retryOnce_failedOnce_triesAgainAfterThePause() = runTest {
+        var calls = 0
+        val r = retryOnce(pauseMs = 2_000, delayMs = { delays += it }) {
+            calls++
+            if (calls == 1) CallResult.Failed("timeout") else CallResult.Ok(7)
+        }
+        assertEquals(CallResult.Ok(7), r)
+        assertEquals(2, calls)
+        assertEquals(listOf(2_000L), delays)
+    }
+
+    @Test
+    fun retryOnce_failsTwice_givesUp() = runTest {
+        var calls = 0
+        val r = retryOnce<Int>(delayMs = { delays += it }) { calls++; CallResult.Failed("http-500") }
+        assertEquals(CallResult.Failed("http-500"), r)
+        assertEquals(2, calls)
+    }
+
+    @Test
+    fun retryOnce_notFoundOrOk_returnsAtOnce() = runTest {
+        var calls = 0
+        assertEquals(CallResult.Failed("not-found"), retryOnce<Int>(delayMs = { delays += it }) { calls++; CallResult.Failed("not-found") })
+        assertEquals(CallResult.Ok(1), retryOnce(delayMs = { delays += it }) { calls++; CallResult.Ok(1) })
+        assertEquals(2, calls)
+        assertEquals(emptyList<Long>(), delays)
+    }
+
+    @Test
     fun toLoadState_mapsResults() {
         assertEquals(LoadState.Loaded(1), CallResult.Ok(1).toLoadState())
         assertEquals(LoadState.Failed("timeout"), CallResult.Failed("timeout").toLoadState())

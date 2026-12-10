@@ -162,6 +162,21 @@ class NowPlayingStateTest {
         assertEquals(s, s.likeTapped())
     }
 
+    @Test
+    fun likeTap_sendsTheNewValueOnce() {
+        val (first, send) = full().likeTap()
+        assertEquals(NowPlayingState.LikeSend(a, false), send)
+        val (second, again) = first.likeTap() // a second tap before Spotify answers
+        assertNull(again)
+        assertEquals(first, second)
+    }
+
+    @Test
+    fun likeTap_unconfirmedSong_sendsNothing() {
+        val s = full().titled("Another Song")
+        assertEquals(s to null, s.likeTap())
+    }
+
     // ---- SeekMath ----
 
     @Test

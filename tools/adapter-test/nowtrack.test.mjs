@@ -14,10 +14,11 @@ test("observe_signalRequest_givesTheTrack", () => {
   assert.equal(nowtrack.create(config).observe(API, signal()), "spotify:track:fixtureNow1");
 });
 
-test("observe_sameTrackTwice_givesNullTheSecondTime", () => {
+test("observe_sameTrackAgain_reportedAgain", () => {
+  // after a page rebuild the page names the same song again; the app forgot it, so it must hear it again
   const t = nowtrack.create(config);
   assert.equal(t.observe(API, signal()), "spotify:track:fixtureNow1");
-  assert.equal(t.observe(API, signal()), null);
+  assert.equal(t.observe(API, signal()), "spotify:track:fixtureNow1");
   assert.equal(t.observe(API, body("canvas", { trackUri: "spotify:track:fixtureNow2" })), "spotify:track:fixtureNow2");
 });
 
