@@ -150,4 +150,105 @@ class ModelsTest {
             ),
         )
     }
+
+    // ---- Now Playing (M3) ----
+
+    private val cluster = """{"v":1,"trackUri":"spotify:track:fixtureNow1","shuffle":true,"repeat":"context",
+        "context":{"uri":"spotify:playlist:fixtureP1","kind":"playlist","name":"Fixture Playlist"},
+        "next":["spotify:track:fixtureQ1","spotify:track:fixtureQ2"]}"""
+
+    @Test
+    fun playerState_readsAll() {
+        assertEquals(
+            PlayerState(
+                trackUri = "spotify:track:fixtureNow1",
+                shuffle = true,
+                repeat = Repeat.CONTEXT,
+                context = PlayingContext("spotify:playlist:fixtureP1", "playlist", "Fixture Playlist"),
+                next = listOf("spotify:track:fixtureQ1", "spotify:track:fixtureQ2"),
+            ),
+            Models.playerState(JSONObject(cluster)),
+        )
+    }
+
+    @Test
+    fun playerState_nothingPlaying() {
+        val empty = """{"v":1,"trackUri":null,"shuffle":false,"repeat":"off","context":null,"next":[]}"""
+        assertEquals(PlayerState(null, false, Repeat.OFF, null, emptyList()), Models.playerState(JSONObject(empty)))
+    }
+
+    @Test
+    fun playerState_badRepeat_isRejected() {
+        assertThrows(IllegalArgumentException::class.java) {
+            Models.playerState(JSONObject(cluster.replace("\"context\",\n", "\"all\",\n")))
+        }
+    }
+
+    @Test
+    fun repeat_cyclesOffContextTrack() {
+        assertEquals(listOf(Repeat.CONTEXT, Repeat.TRACK, Repeat.OFF), listOf(Repeat.OFF.next(), Repeat.CONTEXT.next(), Repeat.TRACK.next()))
+        assertEquals(listOf("off", "context", "track"), Repeat.entries.map { it.wire })
+    }
+
+    @Test
+    fun tracksInfo_reads() {
+        val o = JSONObject("""{"v":1,"tracks":[{"uri":"spotify:track:fixtureNow1","title":"Fixture Now Song",
+            "artists":[{"uri":"spotify:artist:fixtureAr1","name":"Fixture Artist"},{"uri":"spotify:artist:fixtureAr2","name":"Fixture Artist Two"}],
+            "album":{"uri":"spotify:album:fixtureAl1","name":"Fixture Album"},"imageUrl":null,"durationMs":215000}]}""")
+        assertEquals(
+            listOf(
+                TrackInfo(
+                    uri = "spotify:track:fixtureNow1",
+                    title = "Fixture Now Song",
+                    artists = listOf(NamedUri("spotify:artist:fixtureAr1", "Fixture Artist"), NamedUri("spotify:artist:fixtureAr2", "Fixture Artist Two")),
+                    album = NamedUri("spotify:album:fixtureAl1", "Fixture Album"),
+                    imageUrl = null,
+                    durationMs = 215000,
+                ),
+            ),
+            Models.tracksInfo(o),
+        )
+    }
+
+    @Test
+    fun saved_reads() {
+        assertEquals(true, Models.saved(JSONObject("""{"v":1,"liked":true}""")))
+        assertEquals(false, Models.saved(JSONObject("""{"v":1,"liked":false}""")))
+    }
+
+    @Test
+    fun canvas_null() {
+        assertEquals(null, Models.canvas(JSONObject("""{"v":1,"videoUrl":null}""")))
+        assertEquals("https://canvaz.scdn.co/x.mp4", Models.canvas(JSONObject("""{"v":1,"videoUrl":"https://canvaz.scdn.co/x.mp4"}""")))
+    }
+
+    @Test
+    fun lyrics_synced() {
+        val o = JSONObject("""{"v":1,"synced":true,"lines":[{"ms":1000,"text":"Fixture line one"},{"ms":9000,"text":""}]}""")
+        assertEquals(
+            io.github.nike442.despotifuck.lyrics.LyricsText(
+                synced = true,
+                lines = listOf(io.github.nike442.despotifuck.lyrics.LyricLine(1000, "Fixture line one"), io.github.nike442.despotifuck.lyrics.LyricLine(9000, "")),
+            ),
+            Models.lyrics(o),
+        )
+    }
+
+    @Test
+    fun lyrics_unsynced_hasNoTimes() {
+        val o = JSONObject("""{"v":1,"synced":false,"lines":[{"ms":null,"text":"Fixture plain one"}]}""")
+        assertEquals(listOf(io.github.nike442.despotifuck.lyrics.LyricLine(null, "Fixture plain one")), Models.lyrics(o)!!.lines)
+    }
+
+    @Test
+    fun lyrics_syncedWithAMissingTime_isRejected() {
+        assertThrows(IllegalArgumentException::class.java) {
+            Models.lyrics(JSONObject("""{"v":1,"synced":true,"lines":[{"ms":null,"text":"a"}]}"""))
+        }
+    }
+
+    @Test
+    fun lyrics_noLines_isNull() {
+        assertEquals(null, Models.lyrics(JSONObject("""{"v":1,"synced":false,"lines":[]}""")))
+    }
 }

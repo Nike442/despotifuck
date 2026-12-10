@@ -96,4 +96,19 @@ class PageMessageTest {
     fun parse_resultWithoutId_returnsNull() {
         assertNull(PageMessageParser.parse("""{"v":1,"type":"result","ok":false,"error":"x"}"""))
     }
+
+    @Test
+    fun parse_track() {
+        assertEquals(
+            PageMessage.Track("spotify:track:fixtureNow1"),
+            PageMessageParser.parse("""{"v":1,"type":"track","uri":"spotify:track:fixtureNow1"}"""),
+        )
+    }
+
+    @Test
+    fun parse_track_notATrackUri_isNull() {
+        assertNull(PageMessageParser.parse("""{"v":1,"type":"track","uri":"spotify:episode:x"}"""))
+        assertNull(PageMessageParser.parse("""{"v":1,"type":"track","uri":""}"""))
+        assertNull(PageMessageParser.parse("""{"v":1,"type":"track"}"""))
+    }
 }

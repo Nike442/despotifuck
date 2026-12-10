@@ -253,4 +253,80 @@ class SpotifyLibraryTest {
         library(caller).albumTracks("spotify:album:x", 0, 100)
         assertEquals(50, caller.seen.single().second.getInt("limit"))
     }
+
+    // ---- Now Playing (M3) ----
+
+    private val ok = JSONObject("""{"v":1}""")
+
+    @Test
+    fun seek_sendsMs() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Ok(ok) }
+        assertEquals(CallResult.Ok(Unit), library(caller).seek(61_000))
+        assertEquals("player.seek", caller.seen[0].first)
+        assertEquals(61_000L, caller.seen[0].second.getLong("ms"))
+    }
+
+    @Test
+    fun setShuffle_sendsOn() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Ok(ok) }
+        library(caller).setShuffle(true)
+        assertEquals("player.shuffle" to true, caller.seen[0].first to caller.seen[0].second.getBoolean("on"))
+    }
+
+    @Test
+    fun setRepeat_sendsTheWireName() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Ok(ok) }
+        library(caller).setRepeat(Repeat.TRACK)
+        assertEquals("player.repeat" to "track", caller.seen[0].first to caller.seen[0].second.getString("mode"))
+    }
+
+    @Test
+    fun setLiked_sendsUriAndFlag() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Ok(ok) }
+        library(caller).setLiked("spotify:track:fixtureNow1", false)
+        assertEquals("track.like", caller.seen[0].first)
+        assertEquals("spotify:track:fixtureNow1", caller.seen[0].second.getString("uri"))
+        assertEquals(false, caller.seen[0].second.getBoolean("liked"))
+    }
+
+    @Test
+    fun tracksInfo_sendsTheUris() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Ok(JSONObject("""{"v":1,"tracks":[]}""")) }
+        library(caller).tracksInfo(listOf("spotify:track:a", "spotify:track:b"))
+        assertEquals("tracks.info", caller.seen[0].first)
+        assertEquals("""["spotify:track:a","spotify:track:b"]""", caller.seen[0].second.getJSONArray("uris").toString())
+    }
+
+    @Test
+    fun trackInfo_unknownSong_isNotFound() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Ok(JSONObject("""{"v":1,"tracks":[]}""")) }
+        assertEquals(CallResult.Failed("not-found"), library(caller).trackInfo("spotify:track:a"))
+    }
+
+    @Test
+    fun isLiked_canvas_lyrics_sendTheUri() = runTest {
+        val caller = FakeCaller { fn, _, _ ->
+            CallResult.Ok(
+                when (fn) {
+                    "track.liked" -> JSONObject("""{"v":1,"liked":true}""")
+                    "track.canvas" -> JSONObject("""{"v":1,"videoUrl":null}""")
+                    else -> JSONObject("""{"v":1,"synced":false,"lines":[]}""")
+                },
+            )
+        }
+        val lib = library(caller)
+        assertEquals(CallResult.Ok(true), lib.isLiked("spotify:track:a"))
+        assertEquals(CallResult.Ok(null), lib.canvas("spotify:track:a"))
+        assertEquals(CallResult.Ok(null), lib.lyrics("spotify:track:a"))
+        assertEquals(listOf("track.liked", "track.canvas", "track.lyrics"), caller.seen.map { it.first })
+        caller.seen.forEach { assertEquals("spotify:track:a", it.second.getString("uri")) }
+    }
+
+    @Test
+    fun playerState_parses() = runTest {
+        val caller = FakeCaller { _, _, _ ->
+            CallResult.Ok(JSONObject("""{"v":1,"trackUri":null,"shuffle":false,"repeat":"off","context":null,"next":[]}"""))
+        }
+        assertEquals(CallResult.Ok(PlayerState(null, false, Repeat.OFF, null, emptyList())), library(caller).playerState())
+    }
 }
