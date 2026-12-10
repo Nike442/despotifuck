@@ -329,4 +329,101 @@ class SpotifyLibraryTest {
         }
         assertEquals(CallResult.Ok(PlayerState(null, false, Repeat.OFF, null, emptyList())), library(caller).playerState())
     }
+
+    // ---- M3b: playlists ----
+
+    private fun editableItem(uri: String) = JSONObject().put("kind", "playlist").put("uri", uri).put("name", "P")
+        .put("imageUrl", JSONObject.NULL).put("holds", uri.endsWith("1"))
+
+    private fun folderItem(uri: String) = JSONObject().put("kind", "folder").put("uri", uri).put("name", "F")
+
+    private fun editablePage(offset: Int, total: Int, items: List<JSONObject>) = JSONObject()
+        .put("v", 1).put("offset", offset).put("total", total).put("next", offset + items.size).put("items", JSONArray(items))
+
+    @Test
+    fun editablePlaylists_flattensFoldersOnce() = runTest {
+        val f1 = "spotify:user:u:folder:f1"
+        val caller = FakeCaller { _, args, _ ->
+            CallResult.Ok(
+                if (!args.has("folder")) editablePage(0, 3, listOf(editableItem("spotify:playlist:e1"), folderItem(f1), editableItem("spotify:playlist:e2")))
+                else editablePage(0, 3, listOf(editableItem("spotify:playlist:e3"), folderItem(f1), editableItem("spotify:playlist:e1"))),
+            )
+        }
+
+        val r = library(caller).editablePlaylists("spotify:track:t1") as CallResult.Ok
+
+        assertEquals(listOf("spotify:playlist:e1", "spotify:playlist:e3", "spotify:playlist:e2"), r.value.map { it.uri })
+        assertEquals(listOf(true, false, false), r.value.map { it.holds })
+        assertEquals(1, caller.seen.count { it.second.optString("folder") == f1 })
+    }
+
+    @Test
+    fun editablePlaylists_pagesToTheEnd() = runTest {
+        val caller = FakeCaller { _, args, _ ->
+            val offset = args.getInt("offset")
+            CallResult.Ok(editablePage(offset, 120, (offset until minOf(offset + 50, 120)).map { editableItem("spotify:playlist:p$it") }))
+        }
+
+        val r = library(caller).editablePlaylists("spotify:track:t1") as CallResult.Ok
+
+        assertEquals(listOf(0, 50, 100), caller.seen.map { it.second.getInt("offset") })
+        assertEquals(120, r.value.size)
+    }
+
+    @Test
+    fun editablePlaylists_sendsTheSong() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Ok(editablePage(0, 1, listOf(editableItem("spotify:playlist:e1")))) }
+
+        library(caller).editablePlaylists("spotify:track:t1")
+
+        assertEquals("playlists.editable", caller.seen[0].first)
+        assertEquals("spotify:track:t1", caller.seen[0].second.getString("uri"))
+        assertEquals(SpotifyLibrary.EDITABLE_PAGE, caller.seen[0].second.getInt("limit"))
+    }
+
+    @Test
+    fun editablePlaylists_failure_isReturned() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Failed("http-500") }
+
+        assertEquals(CallResult.Failed("http-500"), library(caller).editablePlaylists("spotify:track:t1"))
+    }
+
+    @Test
+    fun changes_sendTheirArgs() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Ok(JSONObject("""{"v":1}""")) }
+        val lib = library(caller)
+
+        lib.setInPlaylist("spotify:playlist:e1", "spotify:track:t1", inIt = true)
+        lib.setInPlaylist("spotify:playlist:e1", "spotify:track:t1", inIt = false)
+        lib.addToPlaylist("spotify:playlist:e1", "spotify:track:t1")
+        lib.addToPlaylist("spotify:playlist:e1", "spotify:track:t1", beforeUid = "u2")
+
+        assertEquals(listOf("playlist.curate", "playlist.curate", "playlist.add", "playlist.add"), caller.seen.map { it.first })
+        assertEquals(listOf(true, false), caller.seen.take(2).map { it.second.getBoolean("add") })
+        caller.seen.forEach {
+            assertEquals("spotify:playlist:e1", it.second.getString("playlist"))
+            assertEquals("spotify:track:t1", it.second.getString("uri"))
+        }
+        assertEquals(false, caller.seen[2].second.has("beforeUid"))
+        assertEquals("u2", caller.seen[3].second.getString("beforeUid"))
+    }
+
+    @Test
+    fun canEdit_sendsThePlaylist() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Ok(JSONObject("""{"v":1,"canEdit":true}""")) }
+
+        assertEquals(CallResult.Ok(true), library(caller).canEdit("spotify:playlist:e1"))
+        assertEquals("playlist.canEdit", caller.seen[0].first)
+        assertEquals("spotify:playlist:e1", caller.seen[0].second.getString("playlist"))
+    }
+
+    @Test
+    fun suggestions_sendsSkips() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Ok(JSONObject("""{"v":1,"tracks":[]}""")) }
+
+        assertEquals(CallResult.Ok(emptyList<TrackItem>()), library(caller).suggestions("spotify:playlist:e1", listOf("a", "b")))
+        assertEquals("playlist.suggestions", caller.seen[0].first)
+        assertEquals("spotify:playlist:e1", caller.seen[0].second.getString("playlist"))
+        assertEquals("[\"a\",\"b\"]", caller.seen[0].second.getJSONArray("skip").toString())
+    }
 }

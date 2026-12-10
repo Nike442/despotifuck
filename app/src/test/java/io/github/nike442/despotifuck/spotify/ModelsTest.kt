@@ -252,4 +252,46 @@ class ModelsTest {
     fun lyrics_noLines_isNull() {
         assertEquals(null, Models.lyrics(JSONObject("""{"v":1,"synced":false,"lines":[]}""")))
     }
+
+    // ---- M3b: playlists ----
+
+    @Test
+    fun editablePage_readsPlaylistsAndFolders() {
+        val o = JSONObject(
+            """{"v":1,"offset":0,"total":4,"next":4,"items":[
+            {"kind":"playlist","uri":"spotify:playlist:e1","name":"Gym","imageUrl":"https://i.scdn.co/image/e1","holds":true},
+            {"kind":"playlist","uri":"spotify:playlist:e2","name":"Chill","imageUrl":null,"holds":false},
+            {"kind":"folder","uri":"spotify:user:u:folder:f1","name":"F"}]}""",
+        )
+        assertEquals(
+            Page(
+                0, 4,
+                listOf(
+                    EditableEntry("spotify:playlist:e1", "Gym", "https://i.scdn.co/image/e1", folder = false, holds = true),
+                    EditableEntry("spotify:playlist:e2", "Chill", null, folder = false, holds = false),
+                    EditableEntry("spotify:user:u:folder:f1", "F", null, folder = true, holds = null),
+                ),
+                4,
+            ),
+            Models.editablePage(o),
+        )
+    }
+
+    @Test
+    fun canEdit_reads() {
+        assertEquals(true, Models.canEdit(JSONObject("""{"v":1,"canEdit":true}""")))
+        assertEquals(false, Models.canEdit(JSONObject("""{"v":1,"canEdit":false}""")))
+    }
+
+    @Test
+    fun suggestions_readsTracks() {
+        val o = JSONObject(
+            """{"v":1,"tracks":[{"uri":"spotify:track:s1","uid":null,"title":"S","artists":["A","B"],"album":"Al",
+            "imageUrl":null,"durationMs":180000,"playable":true}]}""",
+        )
+        assertEquals(
+            listOf(TrackItem("spotify:track:s1", null, "S", listOf("A", "B"), "Al", null, 180_000L, true)),
+            Models.suggestions(o),
+        )
+    }
 }
