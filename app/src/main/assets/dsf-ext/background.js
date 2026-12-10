@@ -304,3 +304,13 @@ browser.webRequest.onBeforeRequest.addListener(
   { urls: ["https://api-partner.spotify.com/pathfinder/*"] },
   ["requestBody"]
 );
+
+// ---- Spotify's own requests that fail: why the page may say "Spotify can't play this right now" ----
+
+const failures = DsfFailures.create({ now: Date.now });
+function reportFailure(details) {
+  const line = failures.describe(details);
+  if (line) send({ type: "log", msg: line });
+}
+browser.webRequest.onCompleted.addListener(reportFailure, { urls: ["<all_urls>"] });
+browser.webRequest.onErrorOccurred.addListener(reportFailure, { urls: ["<all_urls>"] });

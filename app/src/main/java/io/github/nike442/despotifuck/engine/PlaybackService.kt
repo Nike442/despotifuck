@@ -107,6 +107,7 @@ class PlaybackService : Service() {
         powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "DeSpotiFUCK:playback")
         appendLog("diag: notifications enabled=${androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()}")
+        logProcessExits() // what Android closed since the last look (e.g. before the app was reopened)
         mediaSession = SystemMediaSession(
             service = this,
             onCommand = { cmd, from ->
@@ -128,6 +129,7 @@ class PlaybackService : Service() {
                 _art.value = it
             },
             onSessionReplaced = {
+                logProcessExits()
                 signalUri = null
                 _stats.update { it.copy(playerRestarts = it.playerRestarts + 1) }
                 publishTrackUri()
@@ -202,6 +204,10 @@ class PlaybackService : Service() {
             appendLog(if (isAd) "audio ad → muted" else "ad over → sound back on")
         }
         mediaSession.update(m)
+        if (m.playing != lastMedia.playing && lastMediaAt != 0L) {
+            appendLog(if (m.playing) "diag: player playing" else "diag: player paused")
+            if (!m.playing) logProcessExits() // music stopped: did Android close part of the engine?
+        }
         val now = android.os.SystemClock.elapsedRealtime()
         if (m.title.isNotEmpty() && (m.title to m.artist) != songKey) {
             songKey = m.title to m.artist
@@ -239,9 +245,26 @@ class PlaybackService : Service() {
         if (!m.playing && wakeLock.isHeld) wakeLock.release()
     }
 
+    /** Logs the app's processes Android closed since the last look (Android 11+), and remembers the look. */
+    private fun logProcessExits() {
+        if (android.os.Build.VERSION.SDK_INT < 30) return
+        val prefs = getSharedPreferences(EXITS_PREFS, Context.MODE_PRIVATE)
+        val since = prefs.getLong(EXITS_SEEN, System.currentTimeMillis() - EXITS_FIRST_LOOK_MS)
+        val exits = try {
+            getSystemService(android.app.ActivityManager::class.java)
+                .getHistoricalProcessExitReasons(packageName, 0, 0)
+                .map { ProcessExits.Exit(it.processName, it.reason, it.timestamp) }
+        } catch (e: Exception) {
+            appendLog("diag: process exits unreadable ${e.javaClass.simpleName}")
+            return
+        }
+        ProcessExits.lines(exits, packageName, since).forEach(::appendLog)
+        prefs.edit().putLong(EXITS_SEEN, maxOf(since, exits.maxOfOrNull { it.timeMs } ?: since)).apply()
+    }
+
     fun appendLog(line: String) {
         android.util.Log.i("DSF", line) // also readable over adb: `adb logcat -s DSF`
-        _stats.update { it.copy(log = (it.log + line).takeLast(MAX_LOG)) }
+        _stats.update { it.copy(log = (it.log + LogTime.stamp(line, System.currentTimeMillis())).takeLast(MAX_LOG)) }
     }
 
     /** The notification card's own buttons and adb debug commands (via MainActivity) land here. */
@@ -355,6 +378,10 @@ class PlaybackService : Service() {
         const val ACTION_DEBUG = "io.github.nike442.despotifuck.DEBUG"
         const val EXTRA_DEBUG = "dsf_debug"
         private const val MAX_LOG = 300
+        private const val EXITS_PREFS = "dsf-exits"
+        private const val EXITS_SEEN = "seen-until"
+        /** On the very first look, exits from the last 6 hours. */
+        private const val EXITS_FIRST_LOOK_MS = 6 * 3_600_000L
         private const val AD_TRACE_SECONDS = 20
         private const val CHIP_TICK_MS = 5_000L
         private const val WAKE_LOCK_MAX_MS = 4L * 60 * 60 * 1000
