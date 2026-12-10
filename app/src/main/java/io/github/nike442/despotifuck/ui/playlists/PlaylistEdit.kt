@@ -51,6 +51,10 @@ fun PlaylistEdit.message(playlistName: String?): String {
 suspend fun SpotifyLibrary.applyEdit(e: PlaylistEdit): CallResult<Unit> = when (e) {
     is PlaylistEdit.InPlaylist -> setInPlaylist(e.playlist, e.song, e.add)
     is PlaylistEdit.RemoveRow -> setInPlaylist(e.playlist, e.song, inIt = false)
-    is PlaylistEdit.AddAt -> addToPlaylist(e.playlist, e.song, e.beforeUid)
+    is PlaylistEdit.AddAt -> {
+        val r = addToPlaylist(e.playlist, e.song, e.beforeUid)
+        // putting a song back in its spot refused: at the end rather than lost (no answer may mean it went through)
+        if (r is CallResult.Failed && r.error != "timeout" && e.beforeUid != null) addToPlaylist(e.playlist, e.song) else r
+    }
     is PlaylistEdit.Liked -> setLiked(e.song, e.liked)
 }

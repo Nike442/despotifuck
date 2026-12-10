@@ -189,7 +189,6 @@ fun AppShell(
                         }
                         Route.Debug -> debug()
                     }
-                    if (!nowPlayingOpen) UndoSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp))
                 }
                 if (stats.title.isNotEmpty()) {
                     MiniPlayer(
@@ -241,8 +240,14 @@ fun AppShell(
                 )
             }
         }
-        if (nowPlayingOpen && !loggedOut) {
-            UndoSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 8.dp))
+        // The Undo message never sits over something that changes the account when it vanishes under a finger: over
+        // Now Playing's picture (it ignores taps), or over the tab bar.
+        if (!loggedOut) {
+            UndoSnackbarHost(
+                snackbar,
+                if (nowPlayingOpen) Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 72.dp)
+                else Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 4.dp),
+            )
         }
         val sheetSong = sheetFor
         if (sheetSong != null && library != null && edits != null && !loggedOut) {

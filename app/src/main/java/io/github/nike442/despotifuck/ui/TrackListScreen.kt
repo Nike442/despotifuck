@@ -105,12 +105,12 @@ fun TrackListScreen(
             }.filterNotNull().first()
             when (val r = retryWhileStarting { loadPage(next, pager.limit) }) {
                 is CallResult.Ok -> {
-                    val before = pager
-                    pager = pager.append(r.value)
-                    if (pager == before) {
+                    val (after, fit) = pager.take(r.value, askedAt = next)
+                    pager = after
+                    if (fit == PageFit.WRONG) {
                         error = "bad-response" // Spotify answered with another page than asked: stop, don't loop
                         break
-                    }
+                    } // STALE: a row was removed or put back meanwhile; the loop asks again at the new offset
                 }
                 is CallResult.Failed -> {
                     error = r.error

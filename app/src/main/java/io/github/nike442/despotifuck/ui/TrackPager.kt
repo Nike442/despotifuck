@@ -31,6 +31,16 @@ data class TrackPager(
         )
     }
 
+    /**
+     * The page asked for at [askedAt] arrived. STALE: the list changed while it was on its way (an edit), so ask
+     * again at the new offset; WRONG: Spotify answered with another page than asked.
+     */
+    fun take(p: TrackPage, askedAt: Int): Pair<TrackPager, PageFit> {
+        if (askedAt != nextOffset()) return this to PageFit.STALE
+        val next = append(p)
+        return if (next == this) this to PageFit.WRONG else next to PageFit.ADDED
+    }
+
     // M3b: Niko's edits. Spotify's list shifts the same way, so the next page still starts at the right song.
 
     /** The row at [index] gone, with every other loaded copy of its song (Spotify removes by song). */
@@ -52,3 +62,5 @@ data class TrackPager(
         if (nextOffset() == null) copy(items = items + item, loadedUpTo = loadedUpTo + 1, total = total?.plus(1))
         else copy(total = total?.plus(1))
 }
+
+enum class PageFit { ADDED, STALE, WRONG }

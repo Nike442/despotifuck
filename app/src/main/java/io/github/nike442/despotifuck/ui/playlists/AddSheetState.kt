@@ -72,7 +72,15 @@ data class AddSheetState(
 
     fun messageShown(): AddSheetState = copy(message = null)
 
-    private companion object {
-        const val TIMEOUT = "timeout"
+    companion object {
+        private const val TIMEOUT = "timeout"
+
+        /** What to say when Spotify answers [edit] after the sheet closed (null: it went through). */
+        fun afterClose(edit: PlaylistEdit.InPlaylist, result: CallResult<Unit>, name: String): String? = when {
+            result is CallResult.Ok -> null
+            result is CallResult.Failed && result.error == TIMEOUT -> "Spotify didn't confirm the change to $name. Check the playlist."
+            edit.add -> "Couldn't add to $name"
+            else -> "Couldn't remove from $name"
+        }
     }
 }

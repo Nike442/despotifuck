@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -64,6 +65,10 @@ fun AddToPlaylistSheet(song: SongRef, library: SpotifyLibrary, edits: PlaylistEd
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
+    // Spotify can answer after the sheet closed (Done right after a tap): then a failure is said with a Toast
+    val open = remember { booleanArrayOf(true) }
+    DisposableEffect(Unit) { onDispose { open[0] = false } }
+    val appContext = context.applicationContext
 
     LaunchedEffect(song, attempt) {
         when (val r = library.editablePlaylists(song.uri)) {
@@ -86,9 +91,13 @@ fun AddToPlaylistSheet(song: SongRef, library: SpotifyLibrary, edits: PlaylistEd
         state = next
         if (edit == null) return
         edits.run(edit, playlist.name, fromList = null) { result ->
-            val (after, askAgain) = state.done(edit, result)
-            state = after
-            if (askAgain) attempt++ // no answer in time: ask Spotify instead of guessing
+            if (!open[0]) {
+                AddSheetState.afterClose(edit, result, playlist.name)?.let { Toast.makeText(appContext, it, Toast.LENGTH_LONG).show() }
+            } else {
+                val (after, askAgain) = state.done(edit, result)
+                state = after
+                if (askAgain) attempt++ // no answer in time: ask Spotify instead of guessing
+            }
         }
     }
 
@@ -129,7 +138,7 @@ fun AddToPlaylistSheet(song: SongRef, library: SpotifyLibrary, edits: PlaylistEd
                     }
                 }
             }
-            UndoSnackbarHost(edits.snackbar, Modifier.align(Alignment.BottomCenter))
+            UndoSnackbarHost(edits.snackbar, Modifier.align(Alignment.TopCenter).padding(top = 50.dp))
         }
     }
 }
