@@ -42,23 +42,16 @@ class ProcessExitsTest {
     }
 
     @Test
-    fun soundPartClosed_lowMemoryAfterThePageStarted() {
+    fun soundPartClosed_anyBreakdownSinceTheTime() {
+        // the caller picks the time: a few seconds before the music broke, or when the page started
         val exits = listOf(
-            ProcessExits.Exit("$pkg:media", ProcessExits.LOW_MEMORY, 5_000L), // before this page: already rebuilt
-            ProcessExits.Exit("$pkg:sandboxed_tab_disable_art_image_3", ProcessExits.LOW_MEMORY, 22_000L), // the page: handled by Gecko
+            ProcessExits.Exit("$pkg:media", ProcessExits.LOW_MEMORY, 5_000L), // earlier
+            ProcessExits.Exit("$pkg:sandboxed_tab_disable_art_image_3", ProcessExits.LOW_MEMORY, 22_000L), // the page: Gecko's
         )
-        assertEquals(false, ProcessExits.soundPartClosed(exits, pkg, afterMs = 10_000L))
-        assertEquals(true, ProcessExits.soundPartClosed(exits + ProcessExits.Exit("$pkg:media", ProcessExits.LOW_MEMORY, 15_000L), pkg, afterMs = 10_000L))
-        assertEquals(true, ProcessExits.soundPartClosed(listOf(ProcessExits.Exit("$pkg:media", 5, 15_000L)), pkg, afterMs = 10_000L)) // native crash
-    }
-
-    @Test
-    fun soundPartClosed_otherKill_onlyRightBeforeTheMusicBroke() {
-        // Gecko also ends an idle sound part itself (a plain kill signal): that breaks nothing
-        val exits = listOf(ProcessExits.Exit("$pkg:media", 2, 15_000L))
-        assertEquals(false, ProcessExits.soundPartClosed(exits, pkg, afterMs = 10_000L))
-        assertEquals(true, ProcessExits.soundPartClosed(exits, pkg, afterMs = 10_000L, musicBrokeAtMs = 16_000L))
-        assertEquals(false, ProcessExits.soundPartClosed(exits, pkg, afterMs = 10_000L, musicBrokeAtMs = 40_000L))
+        assertEquals(false, ProcessExits.soundPartClosed(exits, pkg, sinceMs = 10_000L))
+        for (reason in listOf(ProcessExits.LOW_MEMORY, 2, 5)) { // low memory, a kill signal, a native crash
+            assertEquals(true, ProcessExits.soundPartClosed(exits + ProcessExits.Exit("$pkg:media", reason, 15_000L), pkg, sinceMs = 10_000L))
+        }
     }
 
     @Test
@@ -68,6 +61,6 @@ class ProcessExitsTest {
             ProcessExits.Exit("$pkg:media", 16, 16_000L), // app update
             ProcessExits.Exit("$pkg:media", 10, 17_000L), // user request
         )
-        assertEquals(false, ProcessExits.soundPartClosed(exits, pkg, afterMs = 10_000L, musicBrokeAtMs = 17_500L))
+        assertEquals(false, ProcessExits.soundPartClosed(exits, pkg, sinceMs = 10_000L))
     }
 }

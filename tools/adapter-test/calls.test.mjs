@@ -625,3 +625,14 @@ test("run_like_logsTheAnswersShapeOnly", async () => {
   assert.ok(logs.includes("diag: track.like answer data=addToLibrary:AddToLibraryResponse errors=0"), logs.join("\n"));
   assert.ok(logs.every((l) => l.indexOf("fixture") === -1));
 });
+
+test("run_playerState_afterARebuild_needsNoDevice", async () => {
+  // the page was rebuilt: Spotify's player state is still readable; commands wait for the new page's device
+  const s = setup(() => response(200, require("./fixtures/cluster.json")));
+  s.session.observe("PUT", SPCLIENT + "/track-playback/v1/devices/" + DEVICE + "/state", []);
+  s.session.forgetDevice();
+  const answer = await s.calls.run(call("player.state"));
+  assert.equal(answer.ok, true, JSON.stringify(answer));
+  assert.equal(s.seen[0].url, SPCLIENT + "/connect-state/v1/cluster");
+  assert.equal((await s.calls.run(call("player.seek", { ms: 1000 }))).error, "no-device");
+});
