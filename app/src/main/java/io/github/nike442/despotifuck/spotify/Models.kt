@@ -108,6 +108,12 @@ data class TrackInfo(
     val durationMs: Long,
 )
 
+/** M3b: one of the playlists Niko can change; [holds]: whether it holds the song asked about. */
+data class EditablePlaylist(val uri: String, val name: String, val imageUrl: String?, val holds: Boolean?)
+
+/** One row of Spotify's editable list: a playlist, or a [folder] of them (a folder has no picture and no tick). */
+data class EditableEntry(val uri: String, val name: String, val imageUrl: String?, val folder: Boolean, val holds: Boolean?)
+
 /** Reads the extension's normalized answers (schema v1, see assets/dsf-ext/normalize.js). */
 object Models {
     private const val VERSION = 1
@@ -166,6 +172,23 @@ object Models {
     }
 
     fun saved(o: JSONObject): Boolean = read(o) { it.getBoolean("liked") }
+
+    fun editablePage(o: JSONObject): Page<EditableEntry> = read(o) {
+        page(it) { e ->
+            val folder = e.getString("kind") == "folder"
+            EditableEntry(
+                uri = e.getString("uri"),
+                name = e.getString("name"),
+                imageUrl = if (folder) null else e.stringOrNull("imageUrl"),
+                folder = folder,
+                holds = if (folder) null else e.getBoolean("holds"),
+            )
+        }
+    }
+
+    fun canEdit(o: JSONObject): Boolean = read(o) { it.getBoolean("canEdit") }
+
+    fun suggestions(o: JSONObject): List<TrackItem> = read(o) { it.getJSONArray("tracks").objects(::track) }
 
     fun canvas(o: JSONObject): String? = read(o) { it.stringOrNull("videoUrl") }
 

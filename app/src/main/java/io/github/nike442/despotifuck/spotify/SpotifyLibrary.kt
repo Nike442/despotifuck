@@ -100,6 +100,63 @@ class SpotifyLibrary(
     suspend fun setLiked(uri: String, liked: Boolean): CallResult<Unit> =
         get("track.like", JSONObject().put("uri", uri).put("liked", liked)) { }
 
+    /**
+     * M3b. The playlists Niko can change, each saying whether it holds [songUri] (Spotify lists them only for a
+     * song). Folders' playlists take the folder's place, at most [FOLDER_DEPTH] levels deep; each folder is asked for
+     * once and each playlist kept once. The first failure is returned.
+     */
+    suspend fun editablePlaylists(songUri: String): CallResult<List<EditablePlaylist>> {
+        val found = LinkedHashMap<String, EditablePlaylist>()
+        val folders = mutableSetOf<String>()
+        return editableLevel(songUri, null, 0, found, folders) ?: CallResult.Ok(found.values.toList())
+    }
+
+    private suspend fun editableLevel(
+        songUri: String,
+        folder: String?,
+        depth: Int,
+        found: MutableMap<String, EditablePlaylist>,
+        folders: MutableSet<String>,
+    ): CallResult.Failed? {
+        var offset = 0
+        while (true) {
+            val args = JSONObject().put("uri", songUri).put("offset", offset).put("limit", EDITABLE_PAGE)
+            if (folder != null) args.put("folder", folder)
+            val page = when (val r = get("playlists.editable", args, Models::editablePage)) {
+                is CallResult.Ok -> r.value
+                is CallResult.Failed -> return r
+            }
+            for (e in page.items) {
+                if (!e.folder) {
+                    found.putIfAbsent(e.uri, EditablePlaylist(e.uri, e.name, e.imageUrl, e.holds))
+                } else if (depth < FOLDER_DEPTH && folders.add(e.uri)) {
+                    editableLevel(songUri, e.uri, depth + 1, found, folders)?.let { return it }
+                }
+            }
+            if (page.next <= offset || page.next >= page.total) return null // nothing sent, or done
+            offset = page.next
+        }
+    }
+
+    /** M3b. Whether Niko may add and remove songs in the playlist (his own and collaborative ones). */
+    suspend fun canEdit(playlistUri: String): CallResult<Boolean> =
+        get("playlist.canEdit", JSONObject().put("playlist", playlistUri), Models::canEdit)
+
+    /** M3b. Puts the song in the playlist ([inIt] true) or takes every copy out, as Spotify's own page does. */
+    suspend fun setInPlaylist(playlistUri: String, trackUri: String, inIt: Boolean): CallResult<Unit> =
+        get("playlist.curate", JSONObject().put("playlist", playlistUri).put("uri", trackUri).put("add", inIt)) { }
+
+    /** M3b. Adds the song before the row [beforeUid], or at the end. */
+    suspend fun addToPlaylist(playlistUri: String, trackUri: String, beforeUid: String? = null): CallResult<Unit> {
+        val args = JSONObject().put("playlist", playlistUri).put("uri", trackUri)
+        if (beforeUid != null) args.put("beforeUid", beforeUid)
+        return get("playlist.add", args) { }
+    }
+
+    /** M3b. Spotify's suggestions for the playlist, without the songs in [skipIds] (Refresh). */
+    suspend fun suggestions(playlistUri: String, skipIds: List<String>): CallResult<List<TrackItem>> =
+        get("playlist.suggestions", JSONObject().put("playlist", playlistUri).put("skip", JSONArray(skipIds)), Models::suggestions)
+
     /** The song's moving video (a short looping MP4), or null when it has none. */
     suspend fun canvas(uri: String): CallResult<String?> = get("track.canvas", JSONObject().put("uri", uri), Models::canvas)
 
@@ -130,6 +187,8 @@ class SpotifyLibrary(
         const val PLAYLIST_PAGE = 50
         const val SEARCH_LIMIT = 10
         const val ALBUM_PAGE = 50
+        const val EDITABLE_PAGE = 50
+        const val FOLDER_DEPTH = 3
         private const val AUTH_EXPIRED = "http-401"
         private const val AUTH_RETRY_DELAY_MS = 2_000L
     }
