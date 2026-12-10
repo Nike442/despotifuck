@@ -65,4 +65,32 @@ class PlaylistEditTest {
         assertEquals("u2", seen[2].second.getString("beforeUid"))
         assertEquals(false, seen[3].second.getBoolean("liked"))
     }
+
+    // ---- review fix: Undo of a removal never loses the song ----
+
+    private fun libraryAnswering(seen: MutableList<JSONObject>, answer: (JSONObject) -> CallResult<JSONObject>) =
+        SpotifyLibrary(object : Caller {
+            override suspend fun call(fn: String, args: JSONObject): CallResult<JSONObject> {
+                seen += args
+                return answer(args)
+            }
+        }, delayMs = {})
+
+    @Test
+    fun apply_putBackRefused_addsAtTheEnd() = runTest {
+        val seen = mutableListOf<JSONObject>()
+        val lib = libraryAnswering(seen) { if (it.has("beforeUid")) CallResult.Failed("api-error") else CallResult.Ok(JSONObject("""{"v":1}""")) }
+
+        assertEquals(CallResult.Ok(Unit), lib.applyEdit(PlaylistEdit.AddAt(p, s, beforeUid = "u2")))
+        assertEquals(listOf(true, false), seen.map { it.has("beforeUid") })
+    }
+
+    @Test
+    fun apply_putBackWithoutAnswer_isNotSentTwice() = runTest {
+        val seen = mutableListOf<JSONObject>()
+        val lib = libraryAnswering(seen) { CallResult.Failed("timeout") } // it may have gone through: don't add it twice
+
+        assertEquals(CallResult.Failed("timeout"), lib.applyEdit(PlaylistEdit.AddAt(p, s, beforeUid = "u2")))
+        assertEquals(1, seen.size)
+    }
 }

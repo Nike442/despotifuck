@@ -113,4 +113,19 @@ class AddSheetStateTest {
         val (busy, edit) = sheet.tap(chill.uri)
         assertNull(busy.done(edit!!, CallResult.Failed("api-error")).first.messageShown().message)
     }
+
+    // ---- review fix: an answer that comes after the sheet closed still says when it didn't work ----
+
+    @Test
+    fun afterClose_saysWhatFailed() {
+        val add = PlaylistEdit.InPlaylist(chill.uri, song.uri, add = true)
+        val remove = PlaylistEdit.InPlaylist(gym.uri, song.uri, add = false)
+        assertNull(AddSheetState.afterClose(add, CallResult.Ok(Unit), "Chill"))
+        assertEquals("Couldn't add to Chill", AddSheetState.afterClose(add, CallResult.Failed("http-503"), "Chill"))
+        assertEquals("Couldn't remove from Gym", AddSheetState.afterClose(remove, CallResult.Failed("api-error"), "Gym"))
+        assertEquals(
+            "Spotify didn't confirm the change to Chill. Check the playlist.",
+            AddSheetState.afterClose(add, CallResult.Failed("timeout"), "Chill"),
+        )
+    }
 }

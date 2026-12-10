@@ -120,4 +120,32 @@ class TrackPagerTest {
         assertEquals(251, p.total)
         assertEquals(100, p.nextOffset())
     }
+
+    // ---- review fix: a page that arrives after an edit made meanwhile is asked for again, not an error ----
+
+    @Test
+    fun take_pageAskedBeforeAnEdit_asksAgain() {
+        val p = loaded100of250()
+        val askedAt = p.nextOffset()!! // 100, then a row is removed while the page is on its way
+        val (after, fit) = p.without(5).take(page(100, 100, 250), askedAt)
+        assertEquals(PageFit.STALE, fit)
+        assertEquals(99, after.nextOffset())
+        assertEquals(99, after.items.size)
+    }
+
+    @Test
+    fun take_rightPage_isAdded() {
+        val p = loaded100of250()
+        val (after, fit) = p.take(page(100, 100, 250), askedAt = 100)
+        assertEquals(PageFit.ADDED, fit)
+        assertEquals(200, after.items.size)
+    }
+
+    @Test
+    fun take_otherPageThanAsked_isWrong() {
+        val p = loaded100of250()
+        val (after, fit) = p.take(page(0, 100, 250), askedAt = 100)
+        assertEquals(PageFit.WRONG, fit)
+        assertEquals(p, after)
+    }
 }
