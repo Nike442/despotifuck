@@ -249,6 +249,7 @@ test("playerState_readsTheFixtures", () => {
   assert.deepEqual(normalize.playerState(fixture("cluster"), LIKED, ARTIST_PREFIX, 50), {
     v: 1,
     trackUri: "spotify:track:fixtureNow1",
+    trackTitle: "Fixture Now Song",
     shuffle: true,
     repeat: "context",
     context: { uri: "spotify:playlist:fixtureP1", kind: "playlist", name: "Fixture Playlist" },
@@ -296,7 +297,7 @@ test("playerState_nextIsCapped", () => {
 
 test("playerState_nothingPlaying_isEmpty", () => {
   assert.deepEqual(normalize.playerState(fixture("cluster-empty"), LIKED, ARTIST_PREFIX, 50), {
-    v: 1, trackUri: null, shuffle: false, repeat: "off", context: null, next: [],
+    v: 1, trackUri: null, trackTitle: null, shuffle: false, repeat: "off", context: null, next: [],
   });
 });
 

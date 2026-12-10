@@ -605,3 +605,23 @@ test("run_songDetails_badUri_isBadArgs", async () => {
   }
   assert.equal(seen.length, 0);
 });
+
+// ---- Final review fixes ----
+
+test("run_like_errorsInAnOkAnswer_isAFailure", async () => {
+  const answers = [
+    { data: { addToLibrary: null }, errors: [{ message: "Forbidden" }] },
+    { data: { addToLibrary: { __typename: "AddToLibraryError" } } },
+  ];
+  for (const body of answers) {
+    const { calls } = detailsSetup(() => response(200, body));
+    assert.equal((await calls.run(call("track.like", { uri: "spotify:track:fixtureNow1", liked: true }))).error, "api-error", JSON.stringify(body));
+  }
+});
+
+test("run_like_logsTheAnswersShapeOnly", async () => {
+  const { calls, logs } = detailsSetup(() => response(200, { data: { addToLibrary: { __typename: "AddToLibraryResponse", item: "fixtureSecret" } } }));
+  await calls.run(call("track.like", { uri: "spotify:track:fixtureNow1", liked: true }));
+  assert.ok(logs.includes("diag: track.like answer data=addToLibrary:AddToLibraryResponse errors=0"), logs.join("\n"));
+  assert.ok(logs.every((l) => l.indexOf("fixture") === -1));
+});

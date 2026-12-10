@@ -45,3 +45,9 @@ test("observe_getForm_isRead", () => {
     "&extensions=" + encodeURIComponent(JSON.stringify({ persistedQuery: { version: 1, sha256Hash: "1".repeat(64) } }));
   assert.equal(nowtrack.create(config).observe(API + q, ""), "spotify:track:fixtureNow1");
 });
+
+test("observe_extensionsOwnRequest_ignored", () => {
+  const t = nowtrack.create(config);
+  assert.equal(t.observe(API, signal(), "moz-extension://fixture-id/_generated_background_page.html"), null);
+  assert.equal(t.observe(API, signal(), "https://open.spotify.com/"), "spotify:track:fixtureNow1");
+});

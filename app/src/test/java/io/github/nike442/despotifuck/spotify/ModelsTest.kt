@@ -155,7 +155,7 @@ class ModelsTest {
 
     private val cluster = """{"v":1,"trackUri":"spotify:track:fixtureNow1","shuffle":true,"repeat":"context",
         "context":{"uri":"spotify:playlist:fixtureP1","kind":"playlist","name":"Fixture Playlist"},
-        "next":["spotify:track:fixtureQ1","spotify:track:fixtureQ2"]}"""
+        "next":["spotify:track:fixtureQ1","spotify:track:fixtureQ2"],"trackTitle":"Fixture Now Song"}"""
 
     @Test
     fun playerState_readsAll() {
@@ -166,6 +166,7 @@ class ModelsTest {
                 repeat = Repeat.CONTEXT,
                 context = PlayingContext("spotify:playlist:fixtureP1", "playlist", "Fixture Playlist"),
                 next = listOf("spotify:track:fixtureQ1", "spotify:track:fixtureQ2"),
+                trackTitle = "Fixture Now Song",
             ),
             Models.playerState(JSONObject(cluster)),
         )

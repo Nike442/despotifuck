@@ -22,11 +22,11 @@ class NowPlayingStateTest {
     private val lyrics = Lyrics.Found(LyricsText(true, listOf(LyricLine(1000, "l"))), LyricsSource.SPOTIFY)
     private val player = PlayerState(a, false, Repeat.OFF, null, emptyList())
     private fun full(uri: String = a) = NowPlayingState().song(uri).withInfo(uri, info(uri)).withLiked(uri, true)
-        .withVideo(uri, "https://canvaz.scdn.co/fixture.mp4").withLyrics(uri, lyrics).withPlayer(player)
+        .withVideo(uri, "https://canvaz.scdn.co/fixture.mp4").withLyrics(uri, lyrics).withPlayer(player).titled("T")
 
     @Test
     fun song_newUri_clearsTheOldSongsDetails() {
-        assertEquals(NowPlayingState(uri = b, player = player), full().likeTapped().song(b))
+        assertEquals(NowPlayingState(uri = b, player = player, title = "T"), full().likeTapped().song(b))
     }
 
     @Test
@@ -115,7 +115,7 @@ class NowPlayingStateTest {
 
     @Test
     fun likeDone_forAnOlderSong_leavesTheNewSongAlone() {
-        val onB = full().likeTapped().song(b).withLiked(b, false).likeTapped()
+        val onB = full().likeTapped().song(b).withInfo(b, info(b)).withLiked(b, false).likeTapped()
         assertEquals(onB, onB.likeDone(a, ok = true))
         val failed = onB.likeDone(a, ok = false)
         assertEquals(true, failed.liked)
@@ -147,6 +147,19 @@ class NowPlayingStateTest {
         assertEquals(player, back.player)
         assertEquals("Couldn't change that", back.message)
         assertNull(back.messageShown().message)
+    }
+
+    @Test
+    fun showsSongDetails_needsTheSongsOwnTitle() {
+        assertTrue(full().showsSongDetails)
+        assertFalse(full().titled("Another Song").showsSongDetails) // the id belongs to another song
+        assertFalse(NowPlayingState().song(a).titled("T").showsSongDetails) // not confirmed yet
+    }
+
+    @Test
+    fun likeTapped_songNotConfirmed_doesNothing() {
+        val s = full().titled("Another Song")
+        assertEquals(s, s.likeTapped())
     }
 
     // ---- SeekMath ----
