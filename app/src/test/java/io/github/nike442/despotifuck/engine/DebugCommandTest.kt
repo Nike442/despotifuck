@@ -68,4 +68,19 @@ class DebugCommandTest {
         assertNull(DebugCommand.parse("probe-get player"))
         assertNull(DebugCommand.parse("probe-get"))
     }
+
+    @Test
+    fun parse_probePost() {
+        assertEquals(
+            DebugCommand.ProbePost("sugg", "spclient:/extendp/", """{"playlistURI":"spotify:playlist:x","numResults":10}"""),
+            DebugCommand.parse("""probe-post sugg spclient:/extendp/ {"playlistURI":"spotify:playlist:x","numResults":10}"""),
+        )
+    }
+
+    @Test
+    fun parse_probePost_badJson_isNull() {
+        assertNull(DebugCommand.parse("probe-post sugg spclient:/extendp/ {not json"))
+        assertNull(DebugCommand.parse("probe-post sugg spclient:/extendp/"))
+        assertNull(DebugCommand.parse("probe-post a/b spclient:/extendp/ {}"))
+    }
 }
