@@ -40,4 +40,24 @@ class ProcessExitsTest {
             ProcessExits.lines(exits, pkg, sinceMs = 0L, zone = utc),
         )
     }
+
+    @Test
+    fun soundPartClosed_byAndroidAfterThePageStarted() {
+        val exits = listOf(
+            ProcessExits.Exit("$pkg:media", ProcessExits.LOW_MEMORY, 5_000L), // before this page: already rebuilt
+            ProcessExits.Exit("$pkg:sandboxed_tab_disable_art_image_3", ProcessExits.LOW_MEMORY, 22_000L), // the page: handled by Gecko
+        )
+        assertEquals(false, ProcessExits.soundPartClosed(exits, pkg, afterMs = 10_000L))
+        assertEquals(true, ProcessExits.soundPartClosed(exits + ProcessExits.Exit("$pkg:media", 2, 15_000L), pkg, afterMs = 10_000L))
+    }
+
+    @Test
+    fun soundPartClosed_notWhenItEndedNormally() {
+        val exits = listOf(
+            ProcessExits.Exit("$pkg:media", 1, 15_000L), // ended by itself
+            ProcessExits.Exit("$pkg:media", 16, 16_000L), // app update
+            ProcessExits.Exit("$pkg:media", 10, 17_000L), // user request
+        )
+        assertEquals(false, ProcessExits.soundPartClosed(exits, pkg, afterMs = 10_000L))
+    }
 }
