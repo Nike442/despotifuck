@@ -220,6 +220,30 @@
 
     const REPEAT = { off: [false, false], context: [true, false], track: [true, true] };
 
+    function isTrackUri(uri) {
+      return typeof uri === "string" && /^spotify:track:[A-Za-z0-9]+$/.test(uri);
+    }
+
+    /** One song's uri from args, or bad-args. */
+    function trackArg(args) {
+      if (!isTrackUri(args.uri)) throw new Failure("bad-args");
+      return args.uri;
+    }
+
+    /** A random version-4 UUID (the page sends one as interactionId with a like). */
+    function uuid() {
+      const h = randomHex(32).split("");
+      h[12] = "4";
+      h[16] = "89ab".charAt(parseInt(h[16], 16) % 4);
+      const s = h.join("");
+      return s.slice(0, 8) + "-" + s.slice(8, 12) + "-" + s.slice(12, 16) + "-" + s.slice(16, 20) + "-" + s.slice(20);
+    }
+
+    /** A word-only capStatus for the log ("?" for anything else). */
+    function plainWord(s) {
+      return typeof s === "string" && /^[A-Z_]{1,30}$/.test(s) ? s : "?";
+    }
+
     const fns = {
       me: function () {
         return op("me", "me", {}, normalize.me);
@@ -252,6 +276,37 @@
         });
       },
       "player.play": play,
+      "tracks.info": function (args) {
+        const uris = args.uris;
+        if (!Array.isArray(uris) || uris.length === 0 || uris.length > config.tracksInfoMax || !uris.every(isTrackUri)) {
+          throw new Failure("bad-args");
+        }
+        return op("tracks.info", "tracksInfo", { uris: uris }, normalize.tracksInfo);
+      },
+      "track.liked": function (args) {
+        return op("track.liked", "saved", { uri: trackArg(args) }, normalize.saved);
+      },
+      /** The one call that changes the account: adds a song to Liked Songs, or takes it out. Songs only. */
+      "track.like": function (args) {
+        const uri = trackArg(args);
+        if (typeof args.liked !== "boolean") throw new Failure("bad-args");
+        const name = args.liked ? "like" : "unlike";
+        return op("track.like", name, { uri: uri, interactionId: uuid() }, function () { return { v: 1 }; });
+      },
+      "track.canvas": function (args) {
+        return op("track.canvas", "canvas", { uri: trackArg(args) }, normalize.canvas);
+      },
+      "track.lyrics": async function (args) {
+        const id = trackArg(args).split(":")[2];
+        try {
+          return await rest("track.lyrics", config.rest.lyrics.split("$id").join(encodeURIComponent(id)), function (raw) {
+            return normalize.lyrics(raw, function (status) { log("diag: lyrics capStatus=" + plainWord(status)); });
+          });
+        } catch (e) {
+          if (e instanceof Failure && e.code === "http-404") return { v: 1, synced: false, lines: [] }; // no lyrics
+          throw e;
+        }
+      },
       "player.state": function () {
         return rest("player.state", config.rest.cluster, function (raw, report) {
           return normalize.playerState(raw, config.likedSongsUri, config.artistTracksContextPrefix, config.queueMax, report);

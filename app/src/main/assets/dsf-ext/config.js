@@ -41,6 +41,12 @@
       searchDesktop: "dd4baf2c2759133c5422531bda654eadd8363589991778e0496abb8b9d9a40bc",
       queryArtistOverview: "eafb1620d783ece118e72fbfede2b0064483e029d3c1aafafa1c2de0e25a89e7",
       getAlbum: "0b6ce3511e1b02e4a40fa95440f992acbe85080eb308af9194322d708fc1914f",
+      // M3, the main bundle of 2026-12-09
+      decorateContextTracks: "383de00240775c39a6afe0b1055dc562b2a3930894201f9762f3fc32a74971c7",
+      areEntitiesInLibrary: "134337999233cc6fdd6b1e6dbf94841409f04a946c5c7b744b09ba0dfe5a85ed",
+      canvas: "575138ab27cd5c1b3e54da54d0a7cc8d85485402de26340c2145f0f6bb5e7a9f",
+      addToLibrary: "896ebcb47815681340860d121cb5d494e157e2a78d3950385cd54e0393c67148",
+      applyCurations: "05b739a3a73091c213385233b9d3ed8a857c2ca29d2eebadb3d04ed12e288697",
     },
     ops: {
       me: { op: "profileAttributes", variables: {} },
@@ -71,7 +77,18 @@
       },
       artist: { op: "queryArtistOverview", variables: { uri: "$uri", locale: "", preReleaseV2: true, includeMusicVideoPreviews: false } },
       album: { op: "getAlbum", variables: { uri: "$uri", locale: "", offset: "$offset", limit: "$limit" } },
+      // M3 (recorded 2026-12-09): song names (the page names its queue with this), liked state, ♡, moving video
+      tracksInfo: { op: "decorateContextTracks", variables: { uris: "$uris" } },
+      saved: { op: "areEntitiesInLibrary", variables: { uris: ["$uri"] } },
+      like: { op: "addToLibrary", variables: { libraryItemUris: ["$uri"], interactionId: "$interactionId" } },
+      unlike: {
+        op: "applyCurations",
+        variables: { input: { curations: [{ contextUri: "spotify:collection:tracks", curationType: "UNCURATE" }], itemUris: ["$uri"] } },
+      },
+      canvas: { op: "canvas", variables: { trackUri: "$uri" } },
     },
+    /** At most this many songs are named in one tracks.info call. */
+    tracksInfoMax: 50,
     /**
      * M3 (recorded 2026-12-09): for every new song the page asks for its moving video by the song's exact uri. These
      * requests tell the app which song is playing (nowtrack.js). Values: pathfinder op + the variable holding the uri.
@@ -81,6 +98,8 @@
     rest: {
       /** The player as Spotify's servers see it: current song, shuffle/repeat, context, the songs coming next. */
       cluster: "spclient:/connect-state/v1/cluster",
+      /** A song's lyrics ($id = the song's id); http-404 when it has none. */
+      lyrics: "spclient:/color-lyrics/v2/track/$id?format=json&vocalRemoval=false&market=from_token",
     },
     /** At most this many upcoming songs are passed on (Spotify sends up to about 80). */
     queueMax: 50,

@@ -351,9 +351,71 @@
     };
   }
 
+  /** decorateContextTracks → the songs' names, artists, album and cover; anything that isn't a song is reported. */
+  function tracksInfo(raw, report) {
+    const list = need(need(need(raw, "answer").data, "data").tracks, "tracks");
+    const tracks = [];
+    list.forEach(function (d) {
+      if (!d || d.__typename !== "Track" || typeof d.uri !== "string") {
+        if (report) report((d && d.__typename) || "?");
+        return;
+      }
+      const album = d.albumOfTrack || {};
+      tracks.push({
+        uri: d.uri,
+        title: d.name || "",
+        artists: ((d.artists && d.artists.items) || [])
+          .filter(function (a) { return a && typeof a.uri === "string"; })
+          .map(function (a) { return { uri: a.uri, name: (a.profile && a.profile.name) || "" }; }),
+        album: { uri: album.uri || "", name: album.name || "" },
+        imageUrl: pickImage(album.coverArt && album.coverArt.sources),
+        durationMs: (d.duration && d.duration.totalMilliseconds) || 0,
+      });
+    });
+    return { v: 1, tracks: tracks };
+  }
+
+  /** areEntitiesInLibrary for one song → is it in Liked Songs. */
+  function saved(raw) {
+    const lookup = need(need(need(raw, "answer").data, "data").lookup, "lookup");
+    const first = need(lookup[0], "lookup[0]");
+    const value = need(first.data, "lookup data").saved;
+    if (typeof value !== "boolean") throw new Error("saved is not a boolean");
+    return { v: 1, liked: value };
+  }
+
+  /** canvas → the moving video's URL (https only), or null when the song has none. */
+  function canvas(raw) {
+    const t = need(need(need(raw, "answer").data, "data").trackUnion, "trackUnion");
+    const url = t.canvas && t.canvas.url;
+    return { v: 1, videoUrl: typeof url === "string" && url.indexOf("https://") === 0 ? url : null };
+  }
+
+  /**
+   * color-lyrics → {synced, lines[{ms, text}]}; empty words are gaps. An answer Spotify marks as capped (a free
+   * account's limit) counts as none, and [onCapped] hears its capStatus.
+   */
+  function lyrics(raw, onCapped) {
+    const l = need(need(raw, "answer").lyrics, "lyrics");
+    if (typeof l.capStatus === "string" && l.capStatus !== "UNCAPPED") {
+      if (onCapped) onCapped(l.capStatus);
+      return { v: 1, synced: false, lines: [] };
+    }
+    const synced = l.syncType === "LINE_SYNCED";
+    const lines = need(l.lines, "lines").map(function (line) {
+      let ms = null;
+      if (synced) {
+        if (!/^[0-9]+$/.test(String(line.startTimeMs))) throw new Error("bad line time");
+        ms = parseInt(line.startTimeMs, 10);
+      }
+      return { ms: ms, text: typeof line.words === "string" ? line.words : "" };
+    });
+    return { v: 1, synced: synced && lines.length > 0, lines: lines };
+  }
+
   const api = {
     me: me, playlists: playlists, playlist: playlist, liked: liked, search: search, artist: artist, album: album,
-    playerState: playerState,
+    playerState: playerState, tracksInfo: tracksInfo, saved: saved, canvas: canvas, lyrics: lyrics,
   };
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;
