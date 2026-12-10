@@ -2,6 +2,9 @@ package io.github.nike442.despotifuck.ui
 
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,11 +41,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nike442.despotifuck.engine.SpikeStats
+import io.github.nike442.despotifuck.lyrics.LrcLib
+import io.github.nike442.despotifuck.lyrics.LyricsLoader
 import io.github.nike442.despotifuck.spotify.PlaylistSummary
 import io.github.nike442.despotifuck.spotify.SpotifyLibrary
 import io.github.nike442.despotifuck.ui.nav.Nav
 import io.github.nike442.despotifuck.ui.nav.Route
 import io.github.nike442.despotifuck.ui.nav.Tab
+import io.github.nike442.despotifuck.ui.nowplaying.NowPlayingActions
+import io.github.nike442.despotifuck.ui.nowplaying.NowPlayingScreen
+import io.github.nike442.despotifuck.ui.nowplaying.NowPlayingState
 import io.github.nike442.despotifuck.ui.theme.DsfColors
 import io.github.nike442.despotifuck.ui.theme.GradientHeight
 import io.github.nike442.despotifuck.ui.theme.TopGradient
@@ -52,6 +61,7 @@ class ShellActions(
     val onPrev: () -> Unit,
     val onPlayPause: () -> Unit,
     val onNext: () -> Unit,
+    val onSeek: (Long) -> Unit,
     val onWebShown: (GeckoView) -> Unit,
     val onWebHidden: () -> Unit,
 )
@@ -63,6 +73,8 @@ fun AppShell(
     art: Bitmap?,
     session: GeckoSession?,
     library: SpotifyLibrary?,
+    nowPlayingOpen: Boolean,
+    onNowPlaying: (Boolean) -> Unit,
     a: ShellActions,
     debug: @Composable () -> Unit,
 ) {
@@ -76,6 +88,10 @@ fun AppShell(
     // the search words, results and scroll, kept while an artist, album or playlist from them is open
     var search by remember { mutableStateOf(SearchState()) }
     val searchList = rememberLazyListState()
+    // kept here so a reopened Now Playing shows the same song's details at once
+    var nowPlaying by remember { mutableStateOf(NowPlayingState()) }
+    val lyricsLoader = remember(library) { library?.let { lib -> LyricsLoader({ lib.lyrics(it.uri) }, { LrcLib.fetch(it) }) } }
+    val shellScope = rememberCoroutineScope()
 
     // One list for Home and Library, loaded once (again after logging in, or on Retry).
     LaunchedEffect(library, playlistsAttempt, loggedOut) {
@@ -85,6 +101,8 @@ fun AppShell(
     }
 
     BackHandler(enabled = nav.back() != null) { nav.back()?.let { nav = it } }
+    // declared after the one above, so Back closes Now Playing first
+    BackHandler(enabled = nowPlayingOpen && !loggedOut) { onNowPlaying(false) }
 
     Box(Modifier.fillMaxSize().background(DsfColors.Background)) {
         Box(Modifier.fillMaxWidth().height(GradientHeight).background(TopGradient))
@@ -143,10 +161,43 @@ fun AppShell(
                         onPrev = a.onPrev,
                         onPlayPause = a.onPlayPause,
                         onNext = a.onNext,
+                        onOpen = { onNowPlaying(true) },
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                     )
                 }
                 BottomBar(nav.tab) { nav = nav.select(it) }
+            }
+        }
+        if (library != null && lyricsLoader != null) {
+            AnimatedVisibility(
+                visible = nowPlayingOpen && !loggedOut,
+                enter = slideInVertically { it },
+                exit = slideOutVertically { it },
+            ) {
+                NowPlayingScreen(
+                    stats = stats,
+                    art = art,
+                    state = nowPlaying,
+                    onState = { change -> nowPlaying = change(nowPlaying) },
+                    library = library,
+                    lyrics = lyricsLoader,
+                    scope = shellScope,
+                    a = NowPlayingActions(
+                        onPrev = a.onPrev,
+                        onPlayPause = a.onPlayPause,
+                        onNext = a.onNext,
+                        onSeek = a.onSeek,
+                        onOpenArtist = {
+                            onNowPlaying(false)
+                            nav = nav.push(Route.Artist(it.uri, it.name))
+                        },
+                        onOpenAlbum = {
+                            onNowPlaying(false)
+                            nav = nav.push(Route.Album(it.uri, it.name))
+                        },
+                        onClose = { onNowPlaying(false) },
+                    ),
+                )
             }
         }
     }

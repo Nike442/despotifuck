@@ -1,0 +1,93 @@
+package io.github.nike442.despotifuck.ui.nowplaying
+
+import io.github.nike442.despotifuck.lyrics.Lyrics
+import io.github.nike442.despotifuck.spotify.PlayerState
+import io.github.nike442.despotifuck.spotify.TrackInfo
+import kotlin.math.abs
+
+/**
+ * What the Now Playing screen knows beyond Gecko's title/artist/cover/position. Everything song-specific belongs to
+ * [uri] (the exact Spotify id); answers that arrive for another song are dropped.
+ */
+data class NowPlayingState(
+    val uri: String? = null,
+    val info: TrackInfo? = null,
+    val liked: Boolean? = null,
+    val likeBusy: Boolean = false,
+    val videoUrl: String? = null,
+    val lyrics: Lyrics? = null,
+    val player: PlayerState? = null,
+    val inAd: Boolean = false,
+    val message: String? = null,
+) {
+    /** ♡, lyrics, the video and the details are drawn only for a known song that isn't an ad. */
+    val showsSongDetails: Boolean get() = !inAd && uri != null
+
+    fun song(uri: String?): NowPlayingState =
+        if (uri == this.uri) this else copy(uri = uri, info = null, liked = null, likeBusy = false, videoUrl = null, lyrics = null)
+
+    fun ad(on: Boolean): NowPlayingState = if (on == inAd) this else copy(inAd = on)
+
+    fun withInfo(uri: String, info: TrackInfo): NowPlayingState = if (uri != this.uri) this else copy(info = info)
+
+    fun withLiked(uri: String, liked: Boolean): NowPlayingState = if (uri != this.uri) this else copy(liked = liked)
+
+    fun withVideo(uri: String, url: String?): NowPlayingState = if (uri != this.uri) this else copy(videoUrl = url)
+
+    fun withLyrics(uri: String, lyrics: Lyrics): NowPlayingState = if (uri != this.uri) this else copy(lyrics = lyrics)
+
+    fun withPlayer(p: PlayerState): NowPlayingState = copy(player = p)
+
+    fun likeTapped(): NowPlayingState {
+        val current = liked ?: return this
+        if (likeBusy || inAd) return this
+        return copy(liked = !current, likeBusy = true)
+    }
+
+    fun likeDone(uri: String, ok: Boolean): NowPlayingState {
+        val said = if (ok) message else LIKE_FAILED
+        if (uri != this.uri) return copy(message = said)
+        return copy(likeBusy = false, liked = if (ok) liked else liked?.not(), message = said)
+    }
+
+    fun shuffleTapped(): NowPlayingState = player?.let { copy(player = it.copy(shuffle = !it.shuffle)) } ?: this
+
+    fun repeatTapped(): NowPlayingState = player?.let { copy(player = it.copy(repeat = it.repeat.next())) } ?: this
+
+    fun playerCommandFailed(before: PlayerState?): NowPlayingState = copy(player = before, message = COMMAND_FAILED)
+
+    fun messageShown(): NowPlayingState = copy(message = null)
+
+    companion object {
+        const val LIKE_FAILED = "Couldn't update Liked Songs"
+        const val COMMAND_FAILED = "Couldn't change that"
+    }
+}
+
+/** The seek bar's numbers: where a touch lands, and what the bar shows while a seek is on its way. */
+object SeekMath {
+    /** A seek never lands in the last second (Spotify would skip to the next song). */
+    const val END_GUARD_MS = 1_000L
+
+    /** After a release the bar shows the target until the reported position is this close to it… */
+    const val CLOSE_ENOUGH_MS = 1_500L
+
+    /** …or this long has passed. */
+    const val HOLD_MAX_MS = 2_000L
+
+    data class Held(val targetMs: Long, val sinceMs: Long)
+
+    fun target(fraction: Float, durationMs: Long): Long {
+        if (durationMs <= 0) return 0
+        val max = (durationMs - END_GUARD_MS).coerceAtLeast(0)
+        return (fraction.coerceIn(0f, 1f).toDouble() * durationMs).toLong().coerceIn(0, max)
+    }
+
+    fun shown(estimateMs: Long, dragMs: Long?, held: Held?, nowMs: Long): Long = when {
+        dragMs != null -> dragMs
+        held == null -> estimateMs
+        nowMs - held.sinceMs >= HOLD_MAX_MS -> estimateMs
+        abs(estimateMs - held.targetMs) <= CLOSE_ENOUGH_MS -> estimateMs
+        else -> held.targetMs
+    }
+}

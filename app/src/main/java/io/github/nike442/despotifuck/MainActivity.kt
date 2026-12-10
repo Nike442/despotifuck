@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
     private var service by mutableStateOf<PlaybackService?>(null)
     private var showWeb by mutableStateOf(false)
     private var fullWeb by mutableStateOf(false)
+    private var nowPlayingOpen by mutableStateOf(false)
     private val noStats = MutableStateFlow(SpikeStats())
     private val noArt = MutableStateFlow<android.graphics.Bitmap?>(null)
 
@@ -64,6 +65,10 @@ class MainActivity : ComponentActivity() {
         startService(intent)
         bindService(Intent(intent).setAction(PlaybackService.ACTION_LOCAL_BIND), connection, BIND_AUTO_CREATE)
         forwardDebug(getIntent())
+        // not on a re-creation, nor when Android relaunches the app from Recents with the old notification tap
+        if (savedInstanceState == null && getIntent().flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+            openFrom(getIntent())
+        }
 
         setContent {
             DsfTheme {
@@ -82,10 +87,13 @@ class MainActivity : ComponentActivity() {
                     art = art,
                     session = session,
                     library = svc?.library,
+                    nowPlayingOpen = nowPlayingOpen,
+                    onNowPlaying = { nowPlayingOpen = it },
                     a = ShellActions(
                         onPrev = { svc?.send(PlayerCommand.PREV) },
                         onPlayPause = onPlayPause,
                         onNext = { svc?.send(PlayerCommand.NEXT) },
+                        onSeek = { svc?.seek(it) },
                         onWebShown = onWebShown,
                         onWebHidden = onWebHidden,
                     ),
@@ -139,6 +147,12 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         forwardDebug(intent)
+        openFrom(intent)
+    }
+
+    /** The notification, the Now Bar and the status-bar chip open Now Playing (OpenRequest). */
+    private fun openFrom(intent: Intent?) {
+        if (OpenRequest.wantsNowPlaying(intent?.getStringExtra(OpenRequest.EXTRA))) nowPlayingOpen = true
     }
 
     /** `adb shell am start -n …/.MainActivity --es dsf_debug <command>` → the service (see DebugCommand). */

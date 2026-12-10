@@ -93,9 +93,9 @@ class PlaybackService : Service() {
     /** Position moves on its own between Gecko's updates, so estimate it for the chip's progress ring. */
     private fun refreshChip() {
         val m = lastMedia
-        val elapsed = if (m.playing) android.os.SystemClock.elapsedRealtime() - lastMediaAt else 0
+        val position = PositionClock.estimate(m.positionMs, m.durationMs, m.playing, android.os.SystemClock.elapsedRealtime() - lastMediaAt)
         val progress = if (m.durationMs > 0) {
-            (((m.positionMs + elapsed).coerceAtMost(m.durationMs)) * LiveChip.PROGRESS_MAX / m.durationMs).toInt()
+            (position * LiveChip.PROGRESS_MAX / m.durationMs).toInt()
         } else {
             null
         }

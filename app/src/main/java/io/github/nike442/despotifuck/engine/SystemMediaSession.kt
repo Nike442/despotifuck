@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import io.github.nike442.despotifuck.OpenRequest
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -36,8 +37,11 @@ class SystemMediaSession(
     private val openApp = PendingIntent.getActivity(
         service,
         0,
-        Intent(service, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-        PendingIntent.FLAG_IMMUTABLE,
+        Intent(service, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(OpenRequest.EXTRA, OpenRequest.NOW_PLAYING),
+        // UPDATE_CURRENT: an older PendingIntent without the extra would otherwise be reused
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
     private var media = MediaState()
     private var art: Bitmap? = null

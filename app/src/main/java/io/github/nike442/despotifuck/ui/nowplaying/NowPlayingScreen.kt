@@ -1,0 +1,495 @@
+package io.github.nike442.despotifuck.ui.nowplaying
+
+import android.graphics.Bitmap
+import android.os.SystemClock
+import android.widget.Toast
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import io.github.nike442.despotifuck.engine.PositionClock
+import io.github.nike442.despotifuck.engine.SpikeStats
+import io.github.nike442.despotifuck.lyrics.Lyrics
+import io.github.nike442.despotifuck.lyrics.LyricsLoader
+import io.github.nike442.despotifuck.lyrics.lineAt
+import io.github.nike442.despotifuck.spotify.CallResult
+import io.github.nike442.despotifuck.spotify.NamedUri
+import io.github.nike442.despotifuck.spotify.Repeat
+import io.github.nike442.despotifuck.spotify.SpotifyLibrary
+import io.github.nike442.despotifuck.ui.formatDuration
+import io.github.nike442.despotifuck.ui.retryWhileStarting
+import io.github.nike442.despotifuck.ui.theme.DsfShapes
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+class NowPlayingActions(
+    val onPrev: () -> Unit,
+    val onPlayPause: () -> Unit,
+    val onNext: () -> Unit,
+    val onSeek: (Long) -> Unit,
+    val onOpenArtist: (NamedUri) -> Unit,
+    val onOpenAlbum: (NamedUri) -> Unit,
+    val onClose: () -> Unit,
+)
+
+private val Backdrop = Color(0xFF242228)
+private val Frost = Color(0xB31E1C22)
+private val Grey = Color(0xFFB4AFBA)
+private val Dark = Color(0xFF141216)
+private const val TICK_MS = 250L
+
+/** After our own shuffle/repeat change, Spotify's servers need a moment before they report it. */
+private const val SETTLE_MS = 1_500L
+
+/**
+ * The full-screen player. Opens at once with Gecko's title, artist, cover and position; the exact song's ♡, lyrics
+ * and details fill in as they arrive. Nothing here runs while the screen isn't visible.
+ * [scope] outlives the screen, so a ♡ tap finishes even if the screen is closed right after.
+ */
+@Composable
+fun NowPlayingScreen(
+    stats: SpikeStats,
+    art: Bitmap?,
+    state: NowPlayingState,
+    onState: ((NowPlayingState) -> NowPlayingState) -> Unit,
+    library: SpotifyLibrary,
+    lyrics: LyricsLoader,
+    scope: CoroutineScope,
+    a: NowPlayingActions,
+) {
+    val context = LocalContext.current
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val visible = lifecycle.isAtLeast(Lifecycle.State.STARTED)
+    val current by rememberUpdatedState(state)
+
+    // ---- which song: the page's signal, else Spotify's player state asked for this very song ----
+    val songKey = stats.title to stats.artist
+    var playerKey by remember { mutableStateOf<Pair<String, String>?>(null) }
+    LaunchedEffect(songKey, stats.inAd, visible) {
+        onState { it.ad(stats.inAd) }
+        if (!visible || stats.inAd || stats.title.isEmpty()) return@LaunchedEffect
+        val r = retryWhileStarting { library.playerState() }
+        if (r is CallResult.Ok) {
+            onState { it.withPlayer(r.value) }
+            playerKey = songKey
+        }
+    }
+    val uri = stats.trackUri ?: state.player?.trackUri?.takeIf { playerKey == songKey }
+
+    // ---- the song's details, each asked once per song (again only if it failed) ----
+    LaunchedEffect(uri, visible, stats.inAd) {
+        onState { it.song(uri) }
+        if (uri == null || !visible || stats.inAd) return@LaunchedEffect
+        val s = current.song(uri)
+        if (s.liked == null) {
+            launch { (library.isLiked(uri) as? CallResult.Ok)?.let { r -> onState { it.withLiked(uri, r.value) } } }
+        }
+        if (s.videoUrl == null) {
+            launch { (library.canvas(uri) as? CallResult.Ok)?.let { r -> onState { it.withVideo(uri, r.value) } } }
+        }
+        if (s.info == null || s.lyrics == null) {
+            launch {
+                val info = s.info ?: (library.trackInfo(uri) as? CallResult.Ok)?.value ?: return@launch
+                onState { it.withInfo(uri, info) }
+                if (s.lyrics == null) {
+                    val found = lyrics.load(info)
+                    onState { it.withLyrics(uri, found) }
+                }
+            }
+        }
+    }
+
+    // ---- position: Gecko's last report moved on by the time since; a 250 ms tick only while visible and moving ----
+    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    var dragMs by remember { mutableStateOf<Long?>(null) }
+    var held by remember { mutableStateOf<SeekMath.Held?>(null) }
+    LaunchedEffect(songKey) {
+        dragMs = null
+        held = null
+    }
+    LaunchedEffect(stats.playing, stats.positionAtMs, held, visible) {
+        now = SystemClock.elapsedRealtime()
+        while (visible && (stats.playing || held != null)) {
+            delay(TICK_MS)
+            now = SystemClock.elapsedRealtime()
+            held?.let { if (now - it.sinceMs >= SeekMath.HOLD_MAX_MS) held = null }
+        }
+    }
+    val estimate = PositionClock.estimate(stats.positionMs, stats.durationMs, stats.playing, now - stats.positionAtMs)
+    val shown = SeekMath.shown(estimate, dragMs, held, now)
+
+    LaunchedEffect(state.message) {
+        val m = state.message ?: return@LaunchedEffect
+        Toast.makeText(context, m, Toast.LENGTH_SHORT).show()
+        onState { it.messageShown() }
+    }
+
+    // ---- taps ----
+    fun refreshPlayerLater() {
+        scope.launch {
+            delay(SETTLE_MS)
+            (library.playerState() as? CallResult.Ok)?.let { r -> onState { it.withPlayer(r.value) } }
+        }
+    }
+    val onShuffle: () -> Unit = {
+        val before = current.player
+        if (before != null && !current.inAd) {
+            onState { it.shuffleTapped() }
+            scope.launch {
+                when (library.setShuffle(!before.shuffle)) {
+                    is CallResult.Ok -> refreshPlayerLater()
+                    is CallResult.Failed -> onState { it.playerCommandFailed(before) }
+                }
+            }
+        }
+    }
+    val onRepeat: () -> Unit = {
+        val before = current.player
+        if (before != null && !current.inAd) {
+            onState { it.repeatTapped() }
+            scope.launch {
+                when (library.setRepeat(before.repeat.next())) {
+                    is CallResult.Ok -> refreshPlayerLater()
+                    is CallResult.Failed -> onState { it.playerCommandFailed(before) }
+                }
+            }
+        }
+    }
+    val onLike: () -> Unit = {
+        val s = current
+        val u = s.uri
+        val was = s.liked
+        if (u != null && was != null && !s.likeBusy && !s.inAd) {
+            onState { it.likeTapped() }
+            scope.launch {
+                val ok = library.setLiked(u, !was) is CallResult.Ok
+                onState { it.likeDone(u, ok) }
+            }
+        }
+    }
+
+    // ---- the look ----
+    val image = remember(art) { art?.asImageBitmap() }
+    var dragY by remember { mutableFloatStateOf(0f) }
+    val closeAfterPx = with(LocalDensity.current) { 120.dp.toPx() }
+    val swipe = rememberDraggableState { dy -> dragY = (dragY + dy).coerceAtLeast(0f) }
+    val details = state.showsSongDetails
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { translationY = dragY }
+            .background(Backdrop)
+            // nothing under this screen gets the touches
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+    ) {
+        if (image != null) {
+            Image(image, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().blur(60.dp))
+        }
+        Box(Modifier.fillMaxSize().background(Frost))
+        Column(Modifier.fillMaxSize()) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .draggable(
+                        state = swipe,
+                        orientation = Orientation.Vertical,
+                        onDragStopped = { velocity -> if (dragY > closeAfterPx || velocity > 2_000f) a.onClose() else dragY = 0f },
+                    ),
+            ) {
+                Picture(image, Modifier.fillMaxSize().fadeOutAtBottom())
+                Box(Modifier.fillMaxWidth().height(120.dp).background(Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent))))
+                TopBar(onClose = a.onClose, onQueue = {}, onMore = {}, modifier = Modifier.statusBarsPadding())
+            }
+            Column(
+                Modifier.fillMaxWidth().weight(1f).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = when {
+                                stats.inAd -> "Ad (muted)"
+                                stats.title.isEmpty() -> "Nothing playing"
+                                else -> stats.title
+                            },
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (details) {
+                            Spacer(Modifier.width(12.dp))
+                            GlassButton(NpIcons.Lyrics, "Lyrics", onClick = {})
+                        }
+                    }
+                    Text(stats.artist, fontSize = 17.sp, color = Grey, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                LyricPill(if (details) lyricLine(state.lyrics, shown) else null, onClick = {})
+                Column {
+                    SeekBar(
+                        positionMs = shown,
+                        durationMs = stats.durationMs,
+                        onDrag = { dragMs = it },
+                        onRelease = { ms ->
+                            dragMs = null
+                            held = SeekMath.Held(ms, SystemClock.elapsedRealtime())
+                            a.onSeek(ms)
+                        },
+                    )
+                    Row(Modifier.fillMaxWidth()) {
+                        Text(formatDuration(shown), fontSize = 12.sp, color = Grey)
+                        Spacer(Modifier.weight(1f))
+                        Text(formatDuration(stats.durationMs), fontSize = 12.sp, color = Grey)
+                    }
+                }
+                Controls(stats.playing, a)
+                Pill(state, onShuffle, onRepeat, onLike)
+            }
+        }
+    }
+}
+
+/** The words under the artist: the line being sung, the first one before it starts, or a note. Null: no pill. */
+private fun lyricLine(lyrics: Lyrics?, positionMs: Long): String? = when (lyrics) {
+    null -> "" // still loading
+    Lyrics.None -> "No lyrics for this song"
+    is Lyrics.Found -> {
+        val text = lyrics.text
+        if (text.synced) {
+            val words = text.lines.getOrNull(text.lineAt(positionMs).coerceAtLeast(0))?.text ?: ""
+            words.ifBlank { "♪" }
+        } else {
+            text.lines.firstOrNull { it.text.isNotBlank() }?.text ?: ""
+        }
+    }
+}
+
+private fun Modifier.fadeOutAtBottom(): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        drawRect(Brush.verticalGradient(0.55f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+    }
+
+@Composable
+private fun Picture(image: ImageBitmap?, modifier: Modifier) {
+    if (image != null) {
+        Image(image, null, contentScale = ContentScale.Crop, modifier = modifier)
+    } else {
+        Box(modifier.background(Dark), contentAlignment = Alignment.Center) {
+            Text("♪", fontSize = 64.sp, color = Grey)
+        }
+    }
+}
+
+@Composable
+private fun TopBar(onClose: () -> Unit, onQueue: () -> Unit, onMore: () -> Unit, modifier: Modifier) {
+    Row(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClose).semantics { contentDescription = "Close" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(NpIcons.Down, null, tint = Color.White, modifier = Modifier.size(30.dp))
+        }
+        Text(
+            "Now Playing",
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Color.White,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1f),
+        )
+        GlassButton(NpIcons.Queue, "Queue", onQueue)
+        Spacer(Modifier.width(8.dp))
+        GlassButton(NpIcons.More, "Song details", onMore)
+    }
+}
+
+@Composable
+fun GlassButton(icon: ImageVector, label: String, onClick: () -> Unit, enabled: Boolean = true) {
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.16f))
+            .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, null, tint = Color.White.copy(alpha = if (enabled) 1f else 0.4f), modifier = Modifier.size(22.dp))
+    }
+}
+
+@Composable
+private fun LyricPill(text: String?, onClick: () -> Unit) {
+    if (text == null) {
+        Spacer(Modifier.height(44.dp))
+        return
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .clip(DsfShapes.Pill)
+            .background(Color.White.copy(alpha = 0.10f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text,
+            fontSize = 15.sp,
+            color = Color.White.copy(alpha = 0.85f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text("›", fontSize = 20.sp, color = Grey)
+    }
+}
+
+@Composable
+private fun Controls(playing: Boolean, a: NowPlayingActions) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+        PlainButton(NpIcons.Prev, "Previous", a.onPrev)
+        Box(
+            Modifier
+                .size(76.dp)
+                .clip(CircleShape)
+                .background(Color.White)
+                .clickable(onClick = a.onPlayPause)
+                .semantics { contentDescription = if (playing) "Pause" else "Play" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(if (playing) NpIcons.Pause else NpIcons.Play, null, tint = Dark, modifier = Modifier.size(40.dp))
+        }
+        PlainButton(NpIcons.Next, "Next", a.onNext)
+    }
+}
+
+@Composable
+private fun PlainButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(56.dp).clip(CircleShape).clickable(onClick = onClick).semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size(38.dp))
+    }
+}
+
+/** shuffle | repeat | ♡ — a part that's on gets a white background and a dark icon. */
+@Composable
+private fun Pill(state: NowPlayingState, onShuffle: () -> Unit, onRepeat: () -> Unit, onLike: () -> Unit) {
+    val player = state.player
+    val canChange = player != null && !state.inAd
+    Row(
+        Modifier.fillMaxWidth().height(52.dp).clip(DsfShapes.Pill).background(Color.White.copy(alpha = 0.12f)).padding(4.dp),
+    ) {
+        PillPart(NpIcons.Shuffle, "Shuffle", on = player?.shuffle == true, enabled = canChange, onClick = onShuffle)
+        val repeat = player?.repeat ?: Repeat.OFF
+        PillPart(
+            if (repeat == Repeat.TRACK) NpIcons.RepeatOne else NpIcons.Repeat,
+            when (repeat) {
+                Repeat.OFF -> "Repeat off"
+                Repeat.CONTEXT -> "Repeat all"
+                Repeat.TRACK -> "Repeat one"
+            },
+            on = repeat != Repeat.OFF,
+            enabled = canChange,
+            onClick = onRepeat,
+        )
+        if (!state.inAd) {
+            PillPart(
+                if (state.liked == true) NpIcons.Heart else NpIcons.HeartOutline,
+                if (state.liked == true) "Remove from Liked Songs" else "Save to Liked Songs",
+                on = false,
+                enabled = state.showsSongDetails && state.liked != null && !state.likeBusy,
+                onClick = onLike,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RowScope.PillPart(icon: ImageVector, label: String, on: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(24.dp))
+            .background(if (on) Color.White else Color.Transparent)
+            .clickable(enabled = enabled, onClick = onClick)
+            .semantics {
+                contentDescription = label
+                stateDescription = if (on) "On" else "Off"
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, null, tint = (if (on) Dark else Color.White).copy(alpha = if (enabled) 1f else 0.4f), modifier = Modifier.size(22.dp))
+    }
+}
