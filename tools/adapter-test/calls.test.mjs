@@ -402,3 +402,94 @@ test("probeGet_fillsTheDevice", async () => {
   await calls.probeGet("spclient:/connect-state/v1/devices/hobs_$device");
   assert.equal(seen[0].url, SPCLIENT + "/connect-state/v1/devices/hobs_" + DEVICE);
 });
+
+// ---- Player controls (M3 Task 3) ----
+
+function commandSetup() {
+  return playSetup(200);
+}
+
+function filledFixture(name, args) {
+  const expected = fill(require("./fixtures/" + name + ".json"), Object.assign({ commandId: "x" }, args));
+  delete expected.command.logging_params.command_id;
+  return expected;
+}
+
+test("run_seek_sendsTheRecordedCommand", async () => {
+  const { calls, seen } = commandSetup();
+  const answer = await calls.run(call("player.seek", { ms: 61000 }));
+  assert.deepEqual(answer.data, { v: 1 });
+  assert.equal(seen[0].url, PLAY_URL);
+  assert.deepEqual(withoutCommandId(seen[0].body), filledFixture("seek-command", { ms: 61000 }));
+});
+
+test("run_seek_negativeOrMissing_isBadArgs", async () => {
+  const { calls, seen } = commandSetup();
+  for (const args of [{}, { ms: -1 }, { ms: "5" }, { ms: 1.5 }]) {
+    assert.equal((await calls.run(call("player.seek", args))).error, "bad-args", JSON.stringify(args));
+  }
+  assert.equal(seen.length, 0);
+});
+
+test("run_shuffle_sendsSetOptions", async () => {
+  for (const on of [true, false]) {
+    const { calls, seen } = commandSetup();
+    await calls.run(call("player.shuffle", { on: on }));
+    assert.deepEqual(withoutCommandId(seen[0].body), filledFixture("shuffle-command", { shuffle: on }));
+  }
+  const { calls, seen } = commandSetup();
+  assert.equal((await calls.run(call("player.shuffle", { on: "yes" }))).error, "bad-args");
+  assert.equal(seen.length, 0);
+});
+
+test("run_repeat_eachModeSendsItsBody", async () => {
+  const modes = { off: [false, false], context: [true, false], track: [true, true] };
+  for (const [mode, [repeatContext, repeatTrack]] of Object.entries(modes)) {
+    const { calls, seen } = commandSetup();
+    await calls.run(call("player.repeat", { mode: mode }));
+    assert.deepEqual(withoutCommandId(seen[0].body), filledFixture("repeat-command", { repeatContext, repeatTrack }), mode);
+  }
+});
+
+test("run_repeat_unknownMode_isBadArgs", async () => {
+  const { calls, seen } = commandSetup();
+  for (const mode of [undefined, "all", "one", ""]) assert.equal((await calls.run(call("player.repeat", { mode: mode }))).error, "bad-args");
+  assert.equal(seen.length, 0);
+});
+
+test("run_playerState_readsTheCluster", async () => {
+  const s = setup(() => response(200, require("./fixtures/cluster.json")));
+  s.session.observe("PUT", SPCLIENT + "/track-playback/v1/devices/" + DEVICE + "/state", []);
+  const answer = await s.calls.run(call("player.state"));
+  assert.equal(s.seen[0].url, SPCLIENT + "/connect-state/v1/cluster");
+  assert.equal(s.seen[0].init.method, "GET");
+  assert.equal(answer.ok, true);
+  assert.equal(answer.data.trackUri, "spotify:track:fixtureNow1");
+  assert.deepEqual(answer.data.next, ["spotify:track:fixtureQ1", "spotify:track:fixtureQ2"]);
+});
+
+test("run_playerState_logsSkippedKindsByNameOnly", async () => {
+  const s = setup(() => response(200, require("./fixtures/cluster.json")));
+  s.session.observe("PUT", SPCLIENT + "/track-playback/v1/devices/" + DEVICE + "/state", []);
+  await s.calls.run(call("player.state"));
+  assert.ok(s.logs.includes("diag: player.state skipped unknown episode x1"), s.logs.join("\n"));
+  assert.ok(s.logs.every((l) => l.indexOf("fixture") === -1));
+});
+
+test("run_get_401_waitsForNewTokenThenRetries", async () => {
+  let s;
+  const r = setup((url, init, n) => {
+    if (n === 1) {
+      setTimeout(() => s.observe("POST", API, [{ name: "authorization", value: "Bearer renewed" }]), 5);
+      return response(401, {});
+    }
+    return response(200, require("./fixtures/cluster.json"));
+  });
+  s = r.session;
+  s.observe("PUT", SPCLIENT + "/track-playback/v1/devices/" + DEVICE + "/state", []);
+  const answer = await r.calls.run(call("player.state"));
+  assert.equal(answer.ok, true);
+  assert.equal(r.seen.length, 2);
+  assert.equal(r.seen[1].init.method, "GET");
+  assert.equal(r.seen[1].init.headers.authorization, "Bearer renewed");
+});

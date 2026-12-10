@@ -240,3 +240,66 @@ test("search_everythingUnknown_throws", () => {
   for (const list of [s.artists, s.albumsV2, s.playlists]) for (const e of list.items) e.__typename = "FixtureThing";
   assert.throws(() => normalize.search(raw, "fixture", () => {}));
 });
+
+// ---- Now Playing (M3 Task 3) ----
+
+const ARTIST_PREFIX = "spotify:list:popular-release-segments-main-roles:artist_";
+
+test("playerState_readsTheFixtures", () => {
+  assert.deepEqual(normalize.playerState(fixture("cluster"), LIKED, ARTIST_PREFIX, 50), {
+    v: 1,
+    trackUri: "spotify:track:fixtureNow1",
+    shuffle: true,
+    repeat: "context",
+    context: { uri: "spotify:playlist:fixtureP1", kind: "playlist", name: "Fixture Playlist" },
+    next: ["spotify:track:fixtureQ1", "spotify:track:fixtureQ2"],
+  });
+});
+
+test("playerState_skipsEpisodesAndReportsThem", () => {
+  const reported = [];
+  normalize.playerState(fixture("cluster"), LIKED, ARTIST_PREFIX, 50, (kind) => reported.push(kind));
+  assert.deepEqual(reported, ["episode"]);
+});
+
+test("playerState_likedSongsContext_isNamed", () => {
+  const raw = fixture("cluster");
+  raw.player_state.context_uri = LIKED;
+  delete raw.player_state.context_metadata.context_description;
+  assert.deepEqual(normalize.playerState(raw, LIKED, ARTIST_PREFIX, 50).context, { uri: LIKED, kind: "liked", name: "Liked Songs" });
+});
+
+test("playerState_contextKinds", () => {
+  const kinds = {
+    "spotify:album:x": "album", "spotify:artist:x": "artist", [ARTIST_PREFIX + "x"]: "artist",
+    "spotify:track:x": "track", "spotify:user:x:collection": "liked", "spotify:station:x": "other",
+  };
+  for (const [uri, kind] of Object.entries(kinds)) {
+    const raw = fixture("cluster");
+    raw.player_state.context_uri = uri;
+    assert.equal(normalize.playerState(raw, LIKED, ARTIST_PREFIX, 50).context.kind, kind, uri);
+  }
+});
+
+test("playerState_repeatOne_isTrack", () => {
+  const raw = fixture("cluster");
+  raw.player_state.options.repeating_track = true;
+  assert.equal(normalize.playerState(raw, LIKED, ARTIST_PREFIX, 50).repeat, "track");
+  raw.player_state.options.repeating_track = false;
+  raw.player_state.options.repeating_context = false;
+  assert.equal(normalize.playerState(raw, LIKED, ARTIST_PREFIX, 50).repeat, "off");
+});
+
+test("playerState_nextIsCapped", () => {
+  assert.deepEqual(normalize.playerState(fixture("cluster"), LIKED, ARTIST_PREFIX, 1).next, ["spotify:track:fixtureQ1"]);
+});
+
+test("playerState_nothingPlaying_isEmpty", () => {
+  assert.deepEqual(normalize.playerState(fixture("cluster-empty"), LIKED, ARTIST_PREFIX, 50), {
+    v: 1, trackUri: null, shuffle: false, repeat: "off", context: null, next: [],
+  });
+});
+
+test("playerState_withoutPlayerState_isRejected", () => {
+  assert.throws(() => normalize.playerState({ timestamp: "1" }, LIKED, ARTIST_PREFIX, 50));
+});
