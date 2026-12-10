@@ -181,6 +181,7 @@ fun AppShell(
                     onState = { change -> nowPlaying = change(nowPlaying) },
                     library = library,
                     lyrics = lyricsLoader,
+                    playlistName = { uri -> (playlists as? LoadState.Loaded)?.value?.firstOrNull { it.uri == uri }?.name },
                     scope = shellScope,
                     a = NowPlayingActions(
                         onPrev = a.onPrev,

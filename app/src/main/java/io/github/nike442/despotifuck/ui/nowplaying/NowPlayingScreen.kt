@@ -3,6 +3,10 @@ package io.github.nike442.despotifuck.ui.nowplaying
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -93,10 +97,11 @@ class NowPlayingActions(
     val onClose: () -> Unit,
 )
 
-private val Backdrop = Color(0xFF242228)
-private val Frost = Color(0xB31E1C22)
-private val Grey = Color(0xFFB4AFBA)
-private val Dark = Color(0xFF141216)
+internal val Backdrop = Color(0xFF242228)
+internal val Frost = Color(0xB31E1C22)
+internal val Grey = Color(0xFFB4AFBA)
+internal val Dark = Color(0xFF141216)
+internal val SheetColor = Color(0xFF1E1C22)
 private const val TICK_MS = 250L
 
 /** After our own shuffle/repeat change, Spotify's servers need a moment before they report it. */
@@ -115,9 +120,13 @@ fun NowPlayingScreen(
     onState: ((NowPlayingState) -> NowPlayingState) -> Unit,
     library: SpotifyLibrary,
     lyrics: LyricsLoader,
+    playlistName: (String) -> String?,
     scope: CoroutineScope,
     a: NowPlayingActions,
 ) {
+    var showLyrics by remember { mutableStateOf(false) }
+    var showQueue by remember { mutableStateOf(false) }
+    var showDetails by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val visible = lifecycle.isAtLeast(Lifecycle.State.STARTED)
@@ -244,10 +253,7 @@ fun NowPlayingScreen(
             // nothing under this screen gets the touches
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
     ) {
-        if (image != null) {
-            Image(image, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().blur(60.dp))
-        }
-        Box(Modifier.fillMaxSize().background(Frost))
+        FrostedBackdrop(image)
         Column(Modifier.fillMaxSize()) {
             Box(
                 Modifier
@@ -261,7 +267,13 @@ fun NowPlayingScreen(
             ) {
                 Picture(image, Modifier.fillMaxSize().fadeOutAtBottom())
                 Box(Modifier.fillMaxWidth().height(120.dp).background(Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent))))
-                TopBar(onClose = a.onClose, onQueue = {}, onMore = {}, modifier = Modifier.statusBarsPadding())
+                TopBar(
+                    onClose = a.onClose,
+                    onQueue = { showQueue = true },
+                    onMore = { showDetails = true },
+                    moreEnabled = details,
+                    modifier = Modifier.statusBarsPadding(),
+                )
             }
             Column(
                 Modifier.fillMaxWidth().weight(1f).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 8.dp),
@@ -284,12 +296,12 @@ fun NowPlayingScreen(
                         )
                         if (details) {
                             Spacer(Modifier.width(12.dp))
-                            GlassButton(NpIcons.Lyrics, "Lyrics", onClick = {})
+                            GlassButton(NpIcons.Lyrics, "Lyrics", onClick = { showLyrics = true })
                         }
                     }
                     Text(stats.artist, fontSize = 17.sp, color = Grey, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                LyricPill(if (details) lyricLine(state.lyrics, shown) else null, onClick = {})
+                LyricPill(if (details) lyricLine(state.lyrics, shown) else null, onClick = { showLyrics = true })
                 Column {
                     SeekBar(
                         positionMs = shown,
@@ -311,7 +323,48 @@ fun NowPlayingScreen(
                 Pill(state, onShuffle, onRepeat, onLike)
             }
         }
+        AnimatedVisibility(visible = showLyrics && details, enter = fadeIn() + slideInVertically { it / 6 }, exit = fadeOut()) {
+            LyricsView(stats.title, stats.artist, image, state.lyrics, shown, onClose = { showLyrics = false })
+        }
     }
+    if (showQueue) {
+        QueueSheet(
+            state = state,
+            nowTitle = if (stats.inAd) "Ad (muted)" else stats.title,
+            nowArtist = stats.artist,
+            nowImage = image,
+            library = library,
+            playlistName = playlistName,
+            onPlayer = { p -> onState { it.withPlayer(p) } },
+            onDismiss = { showQueue = false },
+        )
+    }
+    if (showDetails && details) {
+        DetailsSheet(
+            info = state.info,
+            title = stats.title,
+            artist = stats.artist,
+            image = image,
+            onOpenAlbum = {
+                showDetails = false
+                a.onOpenAlbum(it)
+            },
+            onOpenArtist = {
+                showDetails = false
+                a.onOpenArtist(it)
+            },
+            onDismiss = { showDetails = false },
+        )
+    }
+}
+
+/** The cover, blurred over the whole screen under a grey frost. */
+@Composable
+internal fun FrostedBackdrop(image: ImageBitmap?) {
+    if (image != null) {
+        Image(image, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().blur(60.dp))
+    }
+    Box(Modifier.fillMaxSize().background(Frost))
 }
 
 /** The words under the artist: the line being sung, the first one before it starts, or a note. Null: no pill. */
@@ -347,7 +400,7 @@ private fun Picture(image: ImageBitmap?, modifier: Modifier) {
 }
 
 @Composable
-private fun TopBar(onClose: () -> Unit, onQueue: () -> Unit, onMore: () -> Unit, modifier: Modifier) {
+private fun TopBar(onClose: () -> Unit, onQueue: () -> Unit, onMore: () -> Unit, moreEnabled: Boolean, modifier: Modifier) {
     Row(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClose).semantics { contentDescription = "Close" },
@@ -365,7 +418,7 @@ private fun TopBar(onClose: () -> Unit, onQueue: () -> Unit, onMore: () -> Unit,
         )
         GlassButton(NpIcons.Queue, "Queue", onQueue)
         Spacer(Modifier.width(8.dp))
-        GlassButton(NpIcons.More, "Song details", onMore)
+        GlassButton(NpIcons.More, "Song details", onMore, enabled = moreEnabled)
     }
 }
 
