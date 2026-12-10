@@ -65,4 +65,59 @@ class TrackPagerTest {
         assertEquals(p, p.append(page(0, 100, 300)))
         assertEquals(p, p.append(page(200, 100, 300)))
     }
+
+    // ---- M3b: edits keep the next offset right, because Spotify's list shifts too ----
+
+    private fun loaded100of250() = TrackPager().append(page(0, 100, 250))
+
+    @Test
+    fun without_shiftsTheNextOffsetBack() {
+        val p = loaded100of250().without(5)
+        assertEquals(99, p.items.size)
+        assertEquals(99, p.nextOffset())
+        assertEquals(249, p.total)
+        assertEquals("spotify:track:t6", p.items[5].uri)
+    }
+
+    @Test
+    fun without_dropsEveryLoadedCopy() {
+        // Spotify removes a song by song: every copy goes
+        val pager = loaded100of250()
+        val twice = pager.copy(items = pager.items.toMutableList().also { it[50] = it[5] })
+        val p = twice.without(5)
+        assertEquals(98, p.items.size)
+        assertEquals(98, p.nextOffset())
+        assertEquals(248, p.total)
+        assertEquals(false, p.items.any { it.uri == "spotify:track:t5" })
+    }
+
+    @Test
+    fun inserted_putsTheRowBack() {
+        val before = loaded100of250()
+        val row = before.items[5]
+        val p = before.without(5).inserted(row.copy(uid = null), 5)
+        assertEquals("spotify:track:t5", p.items[5].uri)
+        assertEquals(100, p.nextOffset())
+        assertEquals(250, p.total)
+        assertEquals(100, before.without(5).inserted(row, 500).items.size) // clamped to the end
+    }
+
+    @Test
+    fun appended_whenAllLoaded_addsAtTheEnd() {
+        val all = TrackPager().append(page(0, 3, 3))
+        val song = TrackItem("spotify:track:new", null, "N", listOf("A"), "Al", null, 1_000, true)
+        val p = all.appended(song)
+        assertEquals("spotify:track:new", p.items.last().uri)
+        assertEquals(4, p.total)
+        assertNull(p.nextOffset())
+    }
+
+    @Test
+    fun appended_whenMoreToLoad_onlyCounts() {
+        val song = TrackItem("spotify:track:new", null, "N", listOf("A"), "Al", null, 1_000, true)
+        val p = loaded100of250().appended(song)
+        assertEquals(100, p.items.size)
+        assertEquals(251, p.total)
+        assertEquals(100, p.nextOffset())
+    }
 }
