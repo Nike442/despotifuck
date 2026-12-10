@@ -54,6 +54,11 @@ class PlaylistEdits(
     /** A change that Undo took back (the change itself, not its opposite). */
     val undone: SharedFlow<PlaylistEdit> = undoneFlow.asSharedFlow()
 
+    private val appliedFlow = MutableSharedFlow<PlaylistEdit>(extraBufferCapacity = 16)
+
+    /** Every change Spotify took, Undo's opposite changes included (Now Playing's ♡ follows Liked Songs from it). */
+    val applied: SharedFlow<PlaylistEdit> = appliedFlow.asSharedFlow()
+
     private val locks = HashMap<String, Mutex>()
     private var offer: Job? = null
 
@@ -66,6 +71,7 @@ class PlaylistEdits(
         scope.launch {
             val result = send(e)
             if (result is CallResult.Ok) {
+                appliedFlow.emit(e)
                 e.playlist?.let { p ->
                     used(p)
                     if (p != fromList) bump(p)
@@ -85,7 +91,9 @@ class PlaylistEdits(
     }
 
     private suspend fun undo(e: PlaylistEdit, fromList: String?) {
-        val result = send(e.undo())
+        val back = e.undo()
+        val result = send(back)
+        if (result is CallResult.Ok) appliedFlow.emit(back)
         e.playlist?.let { if (it != fromList) bump(it) }
         when (result) {
             is CallResult.Ok -> undoneFlow.emit(e)

@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -48,6 +49,13 @@ import io.github.nike442.despotifuck.spotify.PlaylistSummary
 import io.github.nike442.despotifuck.spotify.SearchResults
 import io.github.nike442.despotifuck.spotify.SpotifyLibrary
 import io.github.nike442.despotifuck.spotify.TopResult
+import io.github.nike442.despotifuck.spotify.TrackItem
+import io.github.nike442.despotifuck.ui.playlists.ListKind
+import io.github.nike442.despotifuck.ui.playlists.MenuItem
+import io.github.nike442.despotifuck.ui.playlists.SongActions
+import io.github.nike442.despotifuck.ui.playlists.SongMenuSheet
+import io.github.nike442.despotifuck.ui.playlists.menuItems
+import io.github.nike442.despotifuck.ui.playlists.ref
 import io.github.nike442.despotifuck.ui.theme.DsfColors
 import io.github.nike442.despotifuck.ui.theme.DsfShapes
 import io.github.nike442.despotifuck.ui.theme.DsfText
@@ -72,6 +80,7 @@ fun SearchScreen(
     onOpenArtist: (ArtistSummary) -> Unit,
     onOpenAlbum: (AlbumSummary) -> Unit,
     onOpenPlaylist: (PlaylistSummary) -> Unit,
+    songs: SongActions,
 ) {
     var attempt by remember { mutableIntStateOf(0) }
     val query = state.query
@@ -92,6 +101,18 @@ fun SearchScreen(
             keyboard?.hide()
             focus.clearFocus()
         }
+    }
+
+    var menuFor by remember { mutableStateOf<TrackItem?>(null) }
+    menuFor?.let { t ->
+        SongMenuSheet(
+            track = t,
+            items = menuItems(ListKind.Search, editable = false),
+            library = library,
+            onPick = { if (it == MenuItem.AddToPlaylist) songs.onAddToPlaylist(t.ref()) },
+            onOpen = songs.onOpen,
+            onDismiss = { menuFor = null },
+        )
     }
 
     fun playSong(uri: String) {
@@ -144,7 +165,7 @@ fun SearchScreen(
                 }
                 if (results.tracks.isNotEmpty()) {
                     item { SectionTitle("Songs") }
-                    items(results.tracks) { t -> TrackRow(t) { playSong(t.uri) } }
+                    items(results.tracks) { t -> TrackRow(t, onLongClick = { menuFor = t }) { playSong(t.uri) } }
                 }
                 if (results.artists.isNotEmpty()) item { ArtistShelf("Artists", results.artists, onOpenArtist) }
                 if (results.albums.isNotEmpty()) item { AlbumShelf("Albums", results.albums, onOpenAlbum) }

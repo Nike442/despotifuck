@@ -56,6 +56,9 @@ import io.github.nike442.despotifuck.ui.nowplaying.NowPlayingActions
 import io.github.nike442.despotifuck.ui.nowplaying.NowPlayingScreen
 import io.github.nike442.despotifuck.ui.nowplaying.NowPlayingState
 import io.github.nike442.despotifuck.ui.playlists.AddToPlaylistSheet
+import io.github.nike442.despotifuck.ui.playlists.ListKind
+import io.github.nike442.despotifuck.ui.playlists.PlaylistEdit
+import io.github.nike442.despotifuck.ui.playlists.SongActions
 import io.github.nike442.despotifuck.ui.playlists.PlaylistEdits
 import io.github.nike442.despotifuck.ui.playlists.SongRef
 import io.github.nike442.despotifuck.ui.playlists.UndoSnackbarHost
@@ -114,6 +117,12 @@ fun AppShell(
     }
     // the song the Add to playlist sheet is open for
     var sheetFor by remember { mutableStateOf<SongRef?>(null) }
+    // what a song row's long-press menu does
+    val songs = remember(edits) { edits?.let { SongActions(it, onAddToPlaylist = { s -> sheetFor = s }, onOpen = { r -> nav = nav.push(r) }) } }
+    // a song taken out of Liked Songs from its list (or liked again by Undo): Now Playing's ♡ follows
+    LaunchedEffect(edits) {
+        edits?.applied?.collect { e -> if (e is PlaylistEdit.Liked) nowPlaying = nowPlaying.withLiked(e.song, e.liked) }
+    }
 
     // One list for Home and Library, loaded once (again after logging in, or on Retry).
     LaunchedEffect(library, playlistsAttempt, loggedOut) {
@@ -143,7 +152,7 @@ fun AppShell(
                             onDebug = { nav = nav.push(Route.Debug) },
                             gridState = homeGrid,
                         )
-                        Route.Search -> if (library == null) Spinner() else SearchScreen(
+                        Route.Search -> if (library == null || songs == null) Spinner() else SearchScreen(
                             state = search,
                             onState = { change -> search = change(search) },
                             library = library,
@@ -151,6 +160,7 @@ fun AppShell(
                             onOpenArtist = { nav = nav.push(Route.Artist(it.uri, it.name)) },
                             onOpenAlbum = { nav = nav.push(Route.Album(it.uri, it.name)) },
                             onOpenPlaylist = { nav = nav.push(Route.Playlist(it.uri, it.name)) },
+                            songs = songs,
                         )
                         Route.Library -> LibraryScreen(
                             playlists = playlists,
@@ -159,16 +169,22 @@ fun AppShell(
                             onLiked = { nav = nav.push(Route.Liked) },
                             listState = libraryList,
                         )
-                        is Route.Playlist -> if (library == null) Spinner() else TrackListScreen(top, top.name, library) { offset, limit ->
+                        is Route.Playlist -> if (library == null || songs == null) Spinner() else TrackListScreen(
+                            top, top.name, library, ListKind.Playlist, playlistUri = top.uri, songs = songs,
+                        ) { offset, limit ->
                             library.playlistTracks(top.uri, offset, limit)
                         }
-                        Route.Liked -> if (library == null) Spinner() else TrackListScreen(top, "Liked Songs", library) { offset, limit ->
+                        Route.Liked -> if (library == null || songs == null) Spinner() else TrackListScreen(
+                            top, "Liked Songs", library, ListKind.Liked, playlistUri = null, songs = songs,
+                        ) { offset, limit ->
                             library.likedTracks(offset, limit)
                         }
-                        is Route.Artist -> if (library == null) Spinner() else ArtistScreen(top, library) {
+                        is Route.Artist -> if (library == null || songs == null) Spinner() else ArtistScreen(top, library, songs) {
                             nav = nav.push(Route.Album(it.uri, it.name))
                         }
-                        is Route.Album -> if (library == null) Spinner() else TrackListScreen(top, top.name, library) { offset, limit ->
+                        is Route.Album -> if (library == null || songs == null) Spinner() else TrackListScreen(
+                            top, top.name, library, ListKind.Album, playlistUri = null, songs = songs,
+                        ) { offset, limit ->
                             library.albumTracks(top.uri, offset, limit)
                         }
                         Route.Debug -> debug()

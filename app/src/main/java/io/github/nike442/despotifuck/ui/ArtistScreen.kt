@@ -20,12 +20,30 @@ import io.github.nike442.despotifuck.spotify.AlbumSummary
 import io.github.nike442.despotifuck.spotify.ArtistPage
 import io.github.nike442.despotifuck.spotify.CallResult
 import io.github.nike442.despotifuck.spotify.SpotifyLibrary
+import io.github.nike442.despotifuck.spotify.TrackItem
 import io.github.nike442.despotifuck.ui.nav.Route
+import io.github.nike442.despotifuck.ui.playlists.ListKind
+import io.github.nike442.despotifuck.ui.playlists.MenuItem
+import io.github.nike442.despotifuck.ui.playlists.SongActions
+import io.github.nike442.despotifuck.ui.playlists.SongMenuSheet
+import io.github.nike442.despotifuck.ui.playlists.menuItems
+import io.github.nike442.despotifuck.ui.playlists.ref
 import kotlinx.coroutines.launch
 
 /** An artist: picture, Play / Shuffle (the artist's own mix), popular songs, and their releases. */
 @Composable
-fun ArtistScreen(route: Route.Artist, library: SpotifyLibrary, onOpenAlbum: (AlbumSummary) -> Unit) {
+fun ArtistScreen(route: Route.Artist, library: SpotifyLibrary, songs: SongActions, onOpenAlbum: (AlbumSummary) -> Unit) {
+    var menuFor by remember(route) { mutableStateOf<TrackItem?>(null) }
+    menuFor?.let { t ->
+        SongMenuSheet(
+            track = t,
+            items = menuItems(ListKind.Artist, editable = false),
+            library = library,
+            onPick = { if (it == MenuItem.AddToPlaylist) songs.onAddToPlaylist(t.ref()) },
+            onOpen = songs.onOpen,
+            onDismiss = { menuFor = null },
+        )
+    }
     var state by remember(route) { mutableStateOf<LoadState<ArtistPage>>(LoadState.Loading) }
     var attempt by remember(route) { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
@@ -63,7 +81,7 @@ fun ArtistScreen(route: Route.Artist, library: SpotifyLibrary, onOpenAlbum: (Alb
                     item { SectionTitle("Popular") }
                     // popular songs play in the page's own list of them, from the tapped one (by position: no uids)
                     itemsIndexed(a.tracks) { i, t ->
-                        TrackRow(t) { play { library.play(a.tracksContextUri, t.uri, t.uid, if (t.uid == null) i else null) } }
+                        TrackRow(t, onLongClick = { menuFor = t }) { play { library.play(a.tracksContextUri, t.uri, t.uid, if (t.uid == null) i else null) } }
                     }
                 }
                 if (a.albums.isNotEmpty()) item { AlbumShelf("Albums", a.albums, onOpenAlbum) }
