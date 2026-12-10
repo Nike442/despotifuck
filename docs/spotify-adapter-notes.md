@@ -231,3 +231,34 @@ changed; with the page shown and ⏭ pressed in it, 1.3 s before. It was never s
 (`track-playback/v1/media/<uri>` is, for the next song, so it's no signal). The page asks for `canvas` because its
 Now Playing panel is open; Spotify remembers that panel, but if it were ever closed the signal would stop, so the
 app treats a signal older than Gecko's last song change (by more than 3 s) as stale.
+
+## "Spotify can't play this right now" and the engine's processes (2026-12-10)
+
+Niko (build ee4954a): after about ten songs and a few muted ads the music stopped; Show web player said "Spotify
+can't play this right now"; only closing and reopening the app helped. Found on the phone the next day:
+
+- **GeckoView runs the engine in several processes:** the page (`:sandboxed_tab_…`, isolated), **`:media`** (Gecko's
+  remote codecs *and* the Widevine bridge, `RemoteMediaDrmBridge`), `:utility`, `:gpu`, `:crashhelper`. Android's own
+  record of their ends: `adb shell dumpsys activity exit-info io.github.nike442.despotifuck` (keeps only the last ~16).
+- **Killing only `:media` while a song plays reproduces it:** `GeckoRemoteManager: remote codec is dead`, a decode
+  error, "Media resource blob:… could not be decoded", `MediaKeySession.close` rejected; Spotify skips on, the media
+  session says playing, but the audio player is released (`dumpsys audio`: no `state:started` for our uid) and the
+  page never recovers. Gecko starts a new `:media`, but the page's DRM session was in the dead one. Killing
+  `:utility` while playing changes nothing.
+- **Priorities (oom_score_adj):** while playing, main 50, page 200, `:media` 200 (it inherits from the page that
+  binds it), `:utility` 900, `:gpu` 920; paused 30 s, main/page/`:media` 700. The phone is often short of memory
+  (2026-12-10 15:33 Android closed the whole app twice, and `:media` at 15:35 and 16:06, the page several times).
+- **Not every `:media` end matters:** Gecko ends an idle one itself (a plain kill signal, e.g. 15:53:54 right after
+  start-up), and Android closed an unused one at 16:06:37 while the music played on. So the app suspects the sound
+  part only once the music failed: it stopped without a pause being asked (a `:media` end within 5 s before), or ▶
+  (⏭/⏮ while playing) didn't start it within 4 s (a `:media` end since the page started). Then it rebuilds the page.
+- **Resuming after any rebuild:** a fresh page makes no media session until it plays, so the old "play when the
+  session appears" never fired. Now the app reads Spotify's player state (the cluster; no device needed for reads)
+  and plays the same song from the same source, then `seek_to` back to the spot. The new page names its device a
+  few seconds after loading, and Spotify's servers answer **http-404** to commands for it for a further ~6 s:
+  the resume retries through both (13–17 s from the kill to music). `seek_to` works (first checked here).
+- Testing these on the phone (debug build only, our own processes): `adb shell run-as io.github.nike442.despotifuck
+  kill -9 <pid>` with `adb shell pidof io.github.nike442.despotifuck:media`. It stops the music: only with Niko's OK.
+- The app log now carries the time on each line, Spotify's failed requests (`diag: spotify request failed http-503
+  <host>/<service>`), play/pause changes, and `diag: Android closed :media (low memory) at …` at start-up, on a
+  rebuild and when the music stops.

@@ -34,6 +34,9 @@ Tests: Kotlin unit tests run in CI (`:app:testDebugUnitTest`); JS tests run loca
 - App log: every line the app shows in its debug screen also goes to logcat with tag `DSF`:
   `adb logcat -d -s DSF > logs/dsf.txt`. Gecko engine: `adb logcat -d | grep -iE "gecko|DSF" > logs/gecko.txt`.
 - Start the app: `adb shell am start -n io.github.nike442.despotifuck/.MainActivity`.
+- Which engine processes Android closed, when and why (the page, `:media` = sound + DRM, `:gpu`…):
+  `adb shell dumpsys activity exit-info io.github.nike442.despotifuck`. The app logs the same as `diag: Android closed …`.
+  See "Spotify can't play this right now" in `docs/spotify-adapter-notes.md`.
 - Media sessions and which controllers are attached: `adb shell dumpsys media_session > logs/media_session.txt`.
 - Notifications, including whether our status-bar chip got `FLAG_PROMOTED_ONGOING`:
   `adb shell dumpsys notification --noredact > logs/notification.txt`, then look at package `io.github.nike442.despotifuck`.
