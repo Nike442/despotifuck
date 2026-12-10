@@ -303,3 +303,80 @@ test("playerState_nothingPlaying_isEmpty", () => {
 test("playerState_withoutPlayerState_isRejected", () => {
   assert.throws(() => normalize.playerState({ timestamp: "1" }, LIKED, ARTIST_PREFIX, 50));
 });
+
+// ---- Song details (M3 Task 4) ----
+
+test("tracksInfo_readsArtistsAndAlbum", () => {
+  assert.deepEqual(normalize.tracksInfo(fixture("decorateContextTracks")), {
+    v: 1,
+    tracks: [
+      {
+        uri: "spotify:track:fixtureNow1", title: "Fixture Now Song",
+        artists: [{ uri: "spotify:artist:fixtureAr1", name: "Fixture Artist" }, { uri: "spotify:artist:fixtureAr2", name: "Fixture Artist Two" }],
+        album: { uri: "spotify:album:fixtureAl1", name: "Fixture Album" },
+        imageUrl: "https://i.scdn.co/image/fixtureAl1", durationMs: 215000,
+      },
+      {
+        uri: "spotify:track:fixtureQ2", title: "Fixture Next 2",
+        artists: [{ uri: "spotify:artist:fixtureAr1", name: "Fixture Artist" }],
+        album: { uri: "spotify:album:fixtureAl2", name: "Fixture Album Two" },
+        imageUrl: null, durationMs: 201000,
+      },
+    ],
+  });
+});
+
+test("tracksInfo_reportsWhatItSkips", () => {
+  const reported = [];
+  normalize.tracksInfo(fixture("decorateContextTracks"), (k) => reported.push(k));
+  assert.deepEqual(reported, ["NotFound"]);
+});
+
+test("saved_readsSaved", () => {
+  assert.deepEqual(normalize.saved(fixture("areEntitiesInLibrary")), { v: 1, liked: true });
+  const raw = fixture("areEntitiesInLibrary");
+  raw.data.lookup[0].data.saved = false;
+  assert.deepEqual(normalize.saved(raw), { v: 1, liked: false });
+  assert.throws(() => normalize.saved({ data: { lookup: [] } }));
+});
+
+test("canvas_readsTheVideo", () => {
+  assert.deepEqual(normalize.canvas(fixture("canvas")), { v: 1, videoUrl: "https://canvaz.scdn.co/upload/artist/fixtureAr1/video/fixture.cnvs.mp4" });
+});
+
+test("canvas_none_isNull", () => {
+  assert.deepEqual(normalize.canvas(fixture("canvas-none")), { v: 1, videoUrl: null });
+});
+
+test("canvas_notHttps_isNull", () => {
+  const raw = fixture("canvas");
+  raw.data.trackUnion.canvas.url = "http://canvaz.scdn.co/x.mp4";
+  assert.deepEqual(normalize.canvas(raw), { v: 1, videoUrl: null });
+});
+
+test("lyrics_synced_readsTimes", () => {
+  assert.deepEqual(normalize.lyrics(fixture("lyrics-synced")), {
+    v: 1, synced: true,
+    lines: [{ ms: 1000, text: "Fixture line one" }, { ms: 4500, text: "Fixture line two" }, { ms: 9000, text: "" }],
+  });
+});
+
+test("lyrics_unsynced_hasNoTimes", () => {
+  assert.deepEqual(normalize.lyrics(fixture("lyrics-unsynced")), {
+    v: 1, synced: false, lines: [{ ms: null, text: "Fixture plain one" }, { ms: null, text: "Fixture plain two" }],
+  });
+});
+
+test("lyrics_capped_isEmptyAndSaysSo", () => {
+  const raw = fixture("lyrics-synced");
+  raw.lyrics.capStatus = "CAPPED";
+  const said = [];
+  assert.deepEqual(normalize.lyrics(raw, (s) => said.push(s)), { v: 1, synced: false, lines: [] });
+  assert.deepEqual(said, ["CAPPED"]);
+});
+
+test("lyrics_badTime_isRejected", () => {
+  const raw = fixture("lyrics-synced");
+  raw.lyrics.lines[1].startTimeMs = "soon";
+  assert.throws(() => normalize.lyrics(raw));
+});

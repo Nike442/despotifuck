@@ -493,3 +493,115 @@ test("run_get_401_waitsForNewTokenThenRetries", async () => {
   assert.equal(r.seen[1].init.method, "GET");
   assert.equal(r.seen[1].init.headers.authorization, "Bearer renewed");
 });
+
+// ---- Song details (M3 Task 4) ----
+
+const DETAILS_BUNDLE = [
+  '"decorateContextTracks","query","' + "a".repeat(64) + '"',
+  '"areEntitiesInLibrary","query","' + "b".repeat(64) + '"',
+  '"canvas","query","' + "c".repeat(64) + '"',
+  '"addToLibrary","mutation","' + "e".repeat(64) + '"',
+  '"applyCurations","mutation","' + "f".repeat(64) + '"',
+].join(";");
+
+function detailsSetup(answer) {
+  const s = setup(answer, { bundle: DETAILS_BUNDLE });
+  s.session.observe("PUT", SPCLIENT + "/track-playback/v1/devices/" + DEVICE + "/state", []);
+  return s;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+test("run_like_sendsAddWithTheUri", async () => {
+  const { calls, seen } = detailsSetup(() => response(200, { data: {} }));
+  const answer = await calls.run(call("track.like", { uri: "spotify:track:fixtureNow1", liked: true }));
+  assert.deepEqual(answer.data, { v: 1 });
+  assert.match(seen[0].body.variables.interactionId, UUID);
+  const expected = fill(require("./fixtures/like-request.json"), { uri: "spotify:track:fixtureNow1", interactionId: seen[0].body.variables.interactionId, hash: "e".repeat(64) });
+  assert.deepEqual(seen[0].body, expected);
+});
+
+test("run_unlike_sendsRemove", async () => {
+  const { calls, seen } = detailsSetup(() => response(200, { data: {} }));
+  await calls.run(call("track.like", { uri: "spotify:track:fixtureNow1", liked: false }));
+  assert.deepEqual(seen[0].body, fill(require("./fixtures/unlike-request.json"), { uri: "spotify:track:fixtureNow1", hash: "f".repeat(64) }));
+});
+
+test("run_like_refusesNonTrackUris", async () => {
+  const { calls, seen } = detailsSetup(() => response(200, { data: {} }));
+  for (const uri of ["spotify:album:x", "spotify:playlist:x", "", undefined, "spotify:track:"]) {
+    assert.equal((await calls.run(call("track.like", { uri: uri, liked: true }))).error, "bad-args", String(uri));
+  }
+  assert.equal(seen.length, 0);
+});
+
+test("run_like_needsABoolean", async () => {
+  const { calls, seen } = detailsSetup(() => response(200, { data: {} }));
+  for (const liked of [undefined, "true", 1]) {
+    assert.equal((await calls.run(call("track.like", { uri: "spotify:track:fixtureNow1", liked: liked }))).error, "bad-args");
+  }
+  assert.equal(seen.length, 0);
+});
+
+test("run_tracksInfo_sendsTheUris", async () => {
+  const { calls, seen } = detailsSetup(() => response(200, require("./fixtures/decorateContextTracks.json")));
+  const answer = await calls.run(call("tracks.info", { uris: ["spotify:track:fixtureNow1", "spotify:track:fixtureQ2"] }));
+  assert.deepEqual(seen[0].body.variables, { uris: ["spotify:track:fixtureNow1", "spotify:track:fixtureQ2"] });
+  assert.equal(seen[0].body.operationName, "decorateContextTracks");
+  assert.equal(answer.data.tracks.length, 2);
+});
+
+test("run_tracksInfo_badUris_isBadArgs", async () => {
+  const { calls, seen } = detailsSetup(() => response(200, {}));
+  const many = Array.from({ length: 51 }, (_, i) => "spotify:track:t" + i);
+  for (const uris of [undefined, [], many, ["spotify:album:x"], "spotify:track:x"]) {
+    assert.equal((await calls.run(call("tracks.info", { uris: uris }))).error, "bad-args");
+  }
+  assert.equal(seen.length, 0);
+});
+
+test("run_liked_sendsOneUri", async () => {
+  const { calls, seen } = detailsSetup(() => response(200, require("./fixtures/areEntitiesInLibrary.json")));
+  const answer = await calls.run(call("track.liked", { uri: "spotify:track:fixtureNow1" }));
+  assert.deepEqual(seen[0].body.variables, { uris: ["spotify:track:fixtureNow1"] });
+  assert.deepEqual(answer.data, { v: 1, liked: true });
+});
+
+test("run_canvas_sendsTrackUri", async () => {
+  const { calls, seen } = detailsSetup(() => response(200, require("./fixtures/canvas.json")));
+  const answer = await calls.run(call("track.canvas", { uri: "spotify:track:fixtureNow1" }));
+  assert.deepEqual(seen[0].body.variables, { trackUri: "spotify:track:fixtureNow1" });
+  assert.match(answer.data.videoUrl, /^https:\/\/canvaz\.scdn\.co\//);
+});
+
+test("run_lyrics_fillsTheId", async () => {
+  const { calls, seen } = detailsSetup(() => response(200, require("./fixtures/lyrics-synced.json")));
+  const answer = await calls.run(call("track.lyrics", { uri: "spotify:track:fixtureNow1" }));
+  assert.equal(seen[0].url, SPCLIENT + "/color-lyrics/v2/track/fixtureNow1?format=json&vocalRemoval=false&market=from_token");
+  assert.equal(seen[0].init.method, "GET");
+  assert.equal(answer.data.synced, true);
+});
+
+test("run_lyrics_404_isEmpty", async () => {
+  const { calls } = detailsSetup(() => response(404, {}));
+  const answer = await calls.run(call("track.lyrics", { uri: "spotify:track:fixtureNow1" }));
+  assert.deepEqual(answer.data, { v: 1, synced: false, lines: [] });
+});
+
+test("run_lyrics_capped_logsTheStatusOnly", async () => {
+  const capped = structuredClone(require("./fixtures/lyrics-synced.json"));
+  capped.lyrics.capStatus = "CAPPED";
+  const { calls, logs } = detailsSetup(() => response(200, capped));
+  const answer = await calls.run(call("track.lyrics", { uri: "spotify:track:fixtureNow1" }));
+  assert.deepEqual(answer.data.lines, []);
+  assert.ok(logs.includes("diag: lyrics capStatus=CAPPED"), logs.join("\n"));
+  assert.ok(logs.every((l) => l.indexOf("Fixture") === -1 && l.indexOf("fixtureNow1") === -1));
+});
+
+test("run_songDetails_badUri_isBadArgs", async () => {
+  const { calls, seen } = detailsSetup(() => response(200, {}));
+  for (const fn of ["track.liked", "track.canvas", "track.lyrics"]) {
+    assert.equal((await calls.run(call(fn, { uri: "spotify:album:x" }))).error, "bad-args", fn);
+  }
+  assert.equal(seen.length, 0);
+});
