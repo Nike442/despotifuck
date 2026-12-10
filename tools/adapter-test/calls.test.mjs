@@ -641,9 +641,9 @@ test("run_playerState_afterARebuild_needsNoDevice", async () => {
 
 test("probePost_allowedAddress_postsWithTheSession", async () => {
   const { calls, seen } = playSetup(200);
-  const r = await calls.probePost("spclient:/extendp/", { playlistURI: "spotify:playlist:fixtureEd1", numResults: 10 });
+  const r = await calls.probePost("spclient:/playlistextender/extendp/", { playlistURI: "spotify:playlist:fixtureEd1", numResults: 10 });
   assert.equal(seen.length, 1);
-  assert.equal(seen[0].url, SPCLIENT + "/extendp/");
+  assert.equal(seen[0].url, SPCLIENT + "/playlistextender/extendp/");
   assert.equal(seen[0].init.method, "POST");
   assert.equal(seen[0].init.headers.authorization, "Bearer fixture-token");
   assert.deepEqual(seen[0].body, { playlistURI: "spotify:playlist:fixtureEd1", numResults: 10 });
@@ -653,7 +653,7 @@ test("probePost_allowedAddress_postsWithTheSession", async () => {
 
 test("probePost_otherAddresses_refusedWithoutFetching", async () => {
   const { calls, seen } = playSetup(200);
-  for (const address of ["spclient:/connect-state/v1/cluster", "https://api.spotify.com/v1/me", "spclient:/extendp/x"]) {
+  for (const address of ["spclient:/connect-state/v1/cluster", "https://api.spotify.com/v1/me", "spclient:/playlistextender/extendp/x"]) {
     assert.deepEqual(await calls.probePost(address, {}), { ok: false, error: "not-allowed" }, address);
   }
   assert.equal(seen.length, 0);
