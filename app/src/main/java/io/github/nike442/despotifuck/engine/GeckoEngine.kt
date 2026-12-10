@@ -32,7 +32,8 @@ class GeckoEngine(
     private val onMessage: (PageMessage) -> Unit,
     private val onMedia: (MediaState) -> Unit,
     private val onArtwork: (Bitmap?) -> Unit,
-    private val onSessionReplaced: () -> Unit,
+    /** The page was rebuilt; [resume]: it was playing (the service plays the song again: a fresh page can't). */
+    private val onSessionReplaced: (resume: Boolean) -> Unit,
 ) {
     private val runtime: GeckoRuntime = runtimeFor(context)
 
@@ -43,7 +44,6 @@ class GeckoEngine(
     private var media = MediaState()
     private var currentUrl: String = SpotifyConfig.HOME_URL
     private var desktop = true
-    private var resumeAfterRebuild = false
 
     init {
         installExtension()
@@ -54,6 +54,9 @@ class GeckoEngine(
     // ---- commands -------------------------------------------------------------------------------
 
     fun play() = withMedia("play") { it.play() }
+
+    /** False until the page plays something: a fresh page (after a rebuild) has no media session to resume. */
+    val hasMediaSession: Boolean get() = mediaSession != null
     fun pause() = withMedia("pause") { it.pause() }
     fun next() = withMedia("next") { it.nextTrack() }
     fun previous() = withMedia("previous") { it.previousTrack() }
@@ -141,11 +144,6 @@ class GeckoEngine(
             override fun onActivated(session: GeckoSession, mediaSession: MediaSession) {
                 this@GeckoEngine.mediaSession = mediaSession
                 onLog("diag: media session active")
-                if (resumeAfterRebuild) {
-                    resumeAfterRebuild = false
-                    onLog("diag: resuming playback after rebuild")
-                    mediaSession.play()
-                }
             }
 
             override fun onDeactivated(session: GeckoSession, mediaSession: MediaSession) {
@@ -190,7 +188,6 @@ class GeckoEngine(
     /** Gecko lost the page's process: open a fresh session on the same page and let the UI re-attach. */
     private fun replaceSession(reason: String, resume: Boolean = media.playing) {
         onLog("diag: $reason — rebuilding the player")
-        resumeAfterRebuild = resume
         val url = currentUrl
         mediaSession = null
         session.close()
@@ -199,7 +196,7 @@ class GeckoEngine(
         session.loadUri(url)
         // the old page's player device is gone: the extension waits for the new page to name its own
         postToExtension(org.json.JSONObject().put("cmd", "page-new"))
-        onSessionReplaced()
+        onSessionReplaced(resume)
     }
 
     // ---- built-in extension (ad blocking + login check) ------------------------------------------

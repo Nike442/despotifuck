@@ -135,7 +135,8 @@ class PlaybackService : Service() {
                 mediaSession.setArtwork(it)
                 _art.value = it
             },
-            onSessionReplaced = {
+            onSessionReplaced = { resume ->
+                if (resume) scope.launch { resumeSong(Resume.plan((library.playerState() as? CallResult.Ok)?.value, positionNow())) }
                 pageStartedAt = System.currentTimeMillis()
                 logProcessExits()
                 signalUri = null
@@ -158,6 +159,12 @@ class PlaybackService : Service() {
             pauseAskedAt = android.os.SystemClock.elapsedRealtime()
         } else if (recoverSoundPart(logProcessExits(), resume = true)) {
             return // the rebuilt player resumes the music
+        }
+        if (command == PlayerCommand.PLAY && !engine.hasMediaSession) {
+            // a fresh page (after a rebuild) has nothing to resume: play Spotify's last song again, at the last spot
+            val at = _stats.value.positionMs
+            scope.launch { resumeSong(Resume.plan((library.playerState() as? CallResult.Ok)?.value, at)) }
+            return
         }
         when (command) {
             PlayerCommand.PLAY -> engine.play()
