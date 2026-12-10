@@ -18,8 +18,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-val PlayedStart = Color(0xFFFF2D55)
-val PlayedEnd = Color(0xFFFF7EB6)
+val PlayedStart = Color(0xFFFF3B5C)
+val PlayedEnd = Color(0xFFFF7AA8)
 
 /**
  * The thin seek bar: red-to-pink played part, small round thumb. Drag or tap; [onDrag] follows a drag (null when it's

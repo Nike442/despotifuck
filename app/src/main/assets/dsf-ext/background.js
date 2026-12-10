@@ -298,7 +298,7 @@ browser.webRequest.onBeforeRequest.addListener(
 const nowTrack = DsfNowTrack.create(DsfConfig);
 browser.webRequest.onBeforeRequest.addListener(
   function (details) {
-    const uri = nowTrack.observe(details.url, bodyText(details));
+    const uri = nowTrack.observe(details.url, bodyText(details), details.originUrl);
     if (uri) send({ type: "track", uri: uri });
   },
   { urls: ["https://api-partner.spotify.com/pathfinder/*"] },

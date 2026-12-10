@@ -114,6 +114,11 @@
     }
 
     /** A GraphQL error's name when it is a bare name (e.g. PersistedQueryNotFound); "?" for anything else. */
+    /** A schema name (field or type) that's safe to log. */
+    function plainName(s) {
+      return typeof s === "string" && /^[A-Za-z_][A-Za-z0-9_]{0,60}$/.test(s);
+    }
+
     function errorName(errors) {
       const message = errors && errors[0] && errors[0].message;
       return typeof message === "string" && /^[A-Za-z][A-Za-z0-9_]{2,60}$/.test(message) ? message : "?";
@@ -287,11 +292,23 @@
         return op("track.liked", "saved", { uri: trackArg(args) }, normalize.saved);
       },
       /** The one call that changes the account: adds a song to Liked Songs, or takes it out. Songs only. */
-      "track.like": function (args) {
+      "track.like": async function (args) {
         const uri = trackArg(args);
         if (typeof args.liked !== "boolean") throw new Failure("bad-args");
-        const name = args.liked ? "like" : "unlike";
-        return op("track.like", name, { uri: uri, interactionId: uuid() }, function () { return { v: 1 }; });
+        const spec = config.ops[args.liked ? "like" : "unlike"];
+        const raw = await query(spec.op, fill(spec.variables, { uri: uri, interactionId: uuid() }));
+        // a refusal can come inside an OK answer: errors next to data, or an error type as the result
+        const errors = Array.isArray(raw.errors) ? raw.errors : [];
+        const data = raw.data && typeof raw.data === "object" ? raw.data : {};
+        let refused = errors.length > 0;
+        const shape = Object.keys(data).filter(plainName).map(function (k) {
+          const type = data[k] && typeof data[k].__typename === "string" ? data[k].__typename : null;
+          if (type && /Error$/.test(type)) refused = true;
+          return type && plainName(type) ? k + ":" + type : k;
+        });
+        log("diag: track.like answer data=" + (shape.join(",") || "-") + " errors=" + errors.length);
+        if (refused) throw new Failure("api-error");
+        return { v: 1 };
       },
       "track.canvas": function (args) {
         return op("track.canvas", "canvas", { uri: trackArg(args) }, normalize.canvas);

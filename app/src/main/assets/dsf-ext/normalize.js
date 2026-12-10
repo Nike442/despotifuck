@@ -341,9 +341,12 @@
       if (uri.indexOf("spotify:track:") === 0) next.push(uri);
       else if (report) report(uri.split(":")[1] || "?");
     }
+    const meta = (track && p.track.metadata) || {};
     return {
       v: 1,
       trackUri: track,
+      // the song's own title, so the app can check the answer is about the song it hears
+      trackTitle: track && typeof meta.title === "string" ? meta.title : null,
       shuffle: options.shuffling_context === true,
       repeat: options.repeating_track === true ? "track" : options.repeating_context === true ? "context" : "off",
       context: context,

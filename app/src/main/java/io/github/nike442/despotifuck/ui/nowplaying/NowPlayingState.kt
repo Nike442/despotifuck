@@ -19,14 +19,21 @@ data class NowPlayingState(
     val player: PlayerState? = null,
     val inAd: Boolean = false,
     val message: String? = null,
+    /** Gecko's title for the song it's playing. */
+    val title: String = "",
 ) {
-    /** ♡, lyrics, the video and the details are drawn only for a known song that isn't an ad. */
-    val showsSongDetails: Boolean get() = !inAd && uri != null
+    /**
+     * ♡, lyrics, the video and the details are drawn only for a song that isn't an ad and whose id is confirmed: the
+     * id's own details carry the title Gecko is playing. A mismatch means the id belongs to another song.
+     */
+    val showsSongDetails: Boolean get() = !inAd && uri != null && info != null && info.title == title
 
     fun song(uri: String?): NowPlayingState =
         if (uri == this.uri) this else copy(uri = uri, info = null, liked = null, likeBusy = false, videoUrl = null, lyrics = null)
 
     fun ad(on: Boolean): NowPlayingState = if (on == inAd) this else copy(inAd = on)
+
+    fun titled(title: String): NowPlayingState = if (title == this.title) this else copy(title = title)
 
     fun withInfo(uri: String, info: TrackInfo): NowPlayingState = if (uri != this.uri) this else copy(info = info)
 
@@ -40,7 +47,7 @@ data class NowPlayingState(
 
     fun likeTapped(): NowPlayingState {
         val current = liked ?: return this
-        if (likeBusy || inAd) return this
+        if (likeBusy || !showsSongDetails) return this
         return copy(liked = !current, likeBusy = true)
     }
 

@@ -78,6 +78,7 @@ import io.github.nike442.despotifuck.lyrics.LyricsLoader
 import io.github.nike442.despotifuck.lyrics.lineAt
 import io.github.nike442.despotifuck.spotify.CallResult
 import io.github.nike442.despotifuck.spotify.NamedUri
+import io.github.nike442.despotifuck.spotify.PlayerState
 import io.github.nike442.despotifuck.spotify.Repeat
 import io.github.nike442.despotifuck.spotify.SpotifyLibrary
 import io.github.nike442.despotifuck.ui.formatDuration
@@ -103,6 +104,10 @@ internal val Grey = Color(0xFFB4AFBA)
 internal val Dark = Color(0xFF141216)
 internal val SheetColor = Color(0xFF1E1C22)
 private const val TICK_MS = 250L
+
+/** Asking Spotify which song plays: up to 3 times, a second apart, until it reports Gecko's song. */
+private const val FALLBACK_TRIES = 3
+private const val FALLBACK_PAUSE_MS = 1_000L
 
 /** After our own shuffle/repeat change, Spotify's servers need a moment before they report it. */
 private const val SETTLE_MS = 1_500L
@@ -131,21 +136,34 @@ fun NowPlayingScreen(
     val context = LocalContext.current
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val visible = lifecycle.isAtLeast(Lifecycle.State.STARTED)
-    val current by rememberUpdatedState(state)
-
-    // ---- which song: the page's signal, else Spotify's player state asked for this very song ----
+    // ---- which song: the page's signal, else Spotify's player state once it reports the song Gecko plays ----
     val songKey = stats.title to stats.artist
-    var playerKey by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val signal by rememberUpdatedState(stats.trackUri)
+    val geckoTitle by rememberUpdatedState(stats.title)
+    // only this screen's own ask sets it (not the refresh after a tap, the queue or a rollback)
+    var fallback by remember { mutableStateOf<Pair<Pair<String, String>, PlayerState>?>(null) }
     LaunchedEffect(songKey, stats.inAd, visible) {
-        onState { it.ad(stats.inAd) }
+        onState { it.titled(stats.title).ad(stats.inAd) }
         if (!visible || stats.inAd || stats.title.isEmpty()) return@LaunchedEffect
-        val r = retryWhileStarting { library.playerState() }
-        if (r is CallResult.Ok) {
-            onState { it.withPlayer(r.value) }
-            playerKey = songKey
+        repeat(FALLBACK_TRIES) { attempt ->
+            if (attempt > 0) {
+                if (signal != null) return@LaunchedEffect // the page named the song; no need to ask again
+                delay(FALLBACK_PAUSE_MS)
+            }
+            val r = retryWhileStarting { library.playerState() }
+            if (r is CallResult.Ok) {
+                onState { it.withPlayer(r.value) }
+                if (SongPick.uri(null, r.value, stats.title) != null) {
+                    fallback = songKey to r.value
+                    return@LaunchedEffect
+                }
+            }
         }
     }
-    val uri = stats.trackUri ?: state.player?.trackUri?.takeIf { playerKey == songKey }
+    val uri = SongPick.uri(stats.trackUri, fallback?.takeIf { it.first == songKey }?.second, stats.title)
+    // what's drawn and tapped: worked out now, so the old song's details never show for a frame
+    val view = state.song(uri).titled(stats.title).ad(stats.inAd)
+    val current by rememberUpdatedState(view)
 
     // ---- the song's details, each asked once per song (again only if it failed) ----
     LaunchedEffect(uri, visible, stats.inAd) {
@@ -162,6 +180,7 @@ fun NowPlayingScreen(
             launch {
                 val info = s.info ?: (library.trackInfo(uri) as? CallResult.Ok)?.value ?: return@launch
                 onState { it.withInfo(uri, info) }
+                if (info.title != geckoTitle) return@launch // the id is another song's: its lyrics aren't wanted
                 if (s.lyrics == null) {
                     val found = lyrics.load(info)
                     onState { it.withLyrics(uri, found) }
@@ -244,7 +263,7 @@ fun NowPlayingScreen(
     var dragY by remember { mutableFloatStateOf(0f) }
     val closeAfterPx = with(LocalDensity.current) { 120.dp.toPx() }
     val swipe = rememberDraggableState { dy -> dragY = (dragY + dy).coerceAtLeast(0f) }
-    val details = state.showsSongDetails
+    val details = view.showsSongDetails
 
     Box(
         Modifier
@@ -266,7 +285,7 @@ fun NowPlayingScreen(
                         onDragStopped = { velocity -> if (dragY > closeAfterPx || velocity > 2_000f) a.onClose() else dragY = 0f },
                     ),
             ) {
-                val video = state.videoUrl?.takeIf { details && it != failedVideo }
+                val video = view.videoUrl?.takeIf { details && it != failedVideo }
                 WaveReveal(Shown(songKey, image, video), key = { it.song }, modifier = Modifier.fillMaxSize().fadeOutAtBottom()) { s ->
                     Box(Modifier.fillMaxSize()) {
                         Picture(s.image, Modifier.fillMaxSize())
@@ -318,7 +337,7 @@ fun NowPlayingScreen(
                     Text(hd.artist, fontSize = 17.sp, color = Grey, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 }
-                LyricPill(if (details) lyricLine(state.lyrics, shown) else null, onClick = { showLyrics = true })
+                LyricPill(if (details) lyricLine(view.lyrics, shown) else null, onClick = { showLyrics = true })
                 Column {
                     SeekBar(
                         positionMs = shown,
@@ -337,16 +356,17 @@ fun NowPlayingScreen(
                     }
                 }
                 Controls(stats.playing, a)
-                Pill(state, onShuffle, onRepeat, onLike)
+                Pill(view, onShuffle, onRepeat, onLike)
             }
         }
-        AnimatedVisibility(visible = showLyrics && details, enter = fadeIn() + slideInVertically { it / 6 }, exit = fadeOut()) {
-            LyricsView(stats.title, stats.artist, image, state.lyrics, shown, onClose = { showLyrics = false })
+        // gated on "not an ad" only, so it stays open (loading) across a song change instead of blinking
+        AnimatedVisibility(visible = showLyrics && !stats.inAd, enter = fadeIn() + slideInVertically { it / 6 }, exit = fadeOut()) {
+            LyricsView(stats.title, stats.artist, image, view.lyrics.takeIf { details }, shown, onClose = { showLyrics = false })
         }
     }
     if (showQueue) {
         QueueSheet(
-            state = state,
+            state = view,
             nowTitle = if (stats.inAd) "Ad (muted)" else stats.title,
             nowArtist = stats.artist,
             nowImage = image,
@@ -356,9 +376,9 @@ fun NowPlayingScreen(
             onDismiss = { showQueue = false },
         )
     }
-    if (showDetails && details) {
+    if (showDetails && !stats.inAd) {
         DetailsSheet(
-            info = state.info,
+            info = view.info.takeIf { details },
             title = stats.title,
             artist = stats.artist,
             image = image,

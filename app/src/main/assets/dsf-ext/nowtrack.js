@@ -27,8 +27,12 @@
     const signals = config.nowTrack || [];
     let last = null;
 
-    /** The uri of a new song when this request is a configured signal for it; null otherwise. */
-    function observe(url, body) {
+    /**
+     * The uri of a new song when this request is a configured signal for it; null otherwise. [origin]: who sent it;
+     * the extension's own calls (moz-extension://) never count, only the page's.
+     */
+    function observe(url, body, origin) {
+      if (typeof origin === "string" && origin.indexOf("moz-extension:") === 0) return null;
       const r = request(url, body);
       if (!r || !r.variables || typeof r.variables !== "object") return null;
       for (let i = 0; i < signals.length; i++) {

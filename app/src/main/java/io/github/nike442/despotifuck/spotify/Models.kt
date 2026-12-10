@@ -92,6 +92,8 @@ data class PlayerState(
     val repeat: Repeat,
     val context: PlayingContext?,
     val next: List<String>,
+    /** The reported song's title, to check it's the song Gecko is playing (see SongPick). */
+    val trackTitle: String? = null,
 )
 
 data class NamedUri(val uri: String, val name: String)
@@ -146,6 +148,7 @@ object Models {
                 PlayingContext(c.getString("uri"), c.getString("kind"), c.stringOrNull("name"))
             },
             next = it.getJSONArray("next").strings(),
+            trackTitle = it.stringOrNull("trackTitle"),
         )
     }
 
