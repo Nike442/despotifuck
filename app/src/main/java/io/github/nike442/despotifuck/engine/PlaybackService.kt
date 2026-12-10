@@ -155,23 +155,27 @@ class PlaybackService : Service() {
             appendLog("diag: skip ignored (too fast)")
             return
         }
-        if (command == PlayerCommand.PAUSE) {
-            pauseAskedAt = android.os.SystemClock.elapsedRealtime()
-        } else if (recoverSoundPart(logProcessExits(), resume = true)) {
-            return // the rebuilt player resumes the music
-        }
+        if (command == PlayerCommand.PAUSE) pauseAskedAt = android.os.SystemClock.elapsedRealtime()
         if (command == PlayerCommand.PLAY && !engine.hasMediaSession) {
             // a fresh page (after a rebuild) has nothing to resume: play Spotify's last song again, at the last spot
             val at = _stats.value.positionMs
             scope.launch { resumeSong(Resume.plan((library.playerState() as? CallResult.Ok)?.value, at)) }
             return
         }
+        val wasPlaying = _stats.value.playing
         when (command) {
             PlayerCommand.PLAY -> engine.play()
             PlayerCommand.PAUSE -> engine.pause()
             PlayerCommand.NEXT -> engine.next()
             PlayerCommand.PREV -> engine.previous()
             else -> appendLog("diag: unknown command $command")
+        }
+        if (command == PlayerCommand.PLAY || (wasPlaying && command != PlayerCommand.PAUSE)) {
+            // the music should be playing in a moment; if it isn't and the sound part broke under this page, rebuild
+            scope.launch {
+                kotlinx.coroutines.delay(PLAY_CHECK_MS)
+                if (!_stats.value.playing) recoverSoundPart(logProcessExits(), sinceMs = pageStartedAt)
+            }
         }
     }
 
@@ -230,7 +234,8 @@ class PlaybackService : Service() {
             if (!m.playing) {
                 // the music stopped: did Android close part of the engine? Resume unless someone asked to pause.
                 val asked = android.os.SystemClock.elapsedRealtime() - pauseAskedAt < PAUSE_ASKED_MS
-                recoverSoundPart(logProcessExits(), resume = !asked, musicBrokeAtMs = if (asked) null else System.currentTimeMillis())
+                val exits = logProcessExits()
+                if (!asked) recoverSoundPart(exits, sinceMs = System.currentTimeMillis() - BROKE_WITHIN_MS)
             }
         }
         val now = android.os.SystemClock.elapsedRealtime()
@@ -289,18 +294,14 @@ class PlaybackService : Service() {
     }
 
     /**
-     * Android closed the engine's sound part under the current page: the page can't play again by itself, so rebuild
-     * the player (playing again if [resume]). True if it did.
+     * The music failed and the engine's sound part broke down since [sinceMs] under the current page: the page can't
+     * play again by itself, so rebuild the player and play the song again at its spot. True if it did.
      */
-    private fun recoverSoundPart(exits: List<ProcessExits.Exit>, resume: Boolean, musicBrokeAtMs: Long? = null): Boolean {
+    private fun recoverSoundPart(exits: List<ProcessExits.Exit>, sinceMs: Long): Boolean {
         if (!::engine.isInitialized || pageStartedAt == 0L) return false
-        if (!ProcessExits.soundPartClosed(exits, packageName, pageStartedAt, musicBrokeAtMs)) return false
+        if (!ProcessExits.soundPartClosed(exits, packageName, maxOf(sinceMs, pageStartedAt))) return false
         pageStartedAt = System.currentTimeMillis() // once per close (onSessionReplaced sets it again)
         val reason = "the sound part was closed by Android"
-        if (!resume) {
-            engine.rebuildPlayer(reason, resume = false)
-            return true
-        }
         val at = positionNow()
         scope.launch {
             // Spotify still knows the song and its source; the new page can't create a media session to resume by itself
@@ -449,6 +450,12 @@ class PlaybackService : Service() {
         private const val MAX_LOG = 300
         private const val EXITS_PREFS = "dsf-exits"
         private const val PAUSE_ASKED_MS = 3_000L
+
+        /** A sound-part breakdown this close before the music stopped by itself is why it stopped. */
+        private const val BROKE_WITHIN_MS = 5_000L
+
+        /** After ▶ (or ⏭/⏮ while playing), how long the music gets to play before the sound part is suspected. */
+        private const val PLAY_CHECK_MS = 4_000L
 
         /** After a resume, how long the song gets to start before seeking back to the spot. */
         private const val RESUME_SEEK_AFTER_MS = 1_500L

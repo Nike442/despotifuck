@@ -18,25 +18,17 @@ object ProcessExits {
         15 to "package state change", 16 to "app update",
     )
 
-    /** Android taking a part away: low memory, a crash (Java or native), not responding, too much resource use. */
-    private val BREAKDOWNS = setOf(3, 4, 5, 6, 9)
-
-    /** Any other kill signal (Gecko also ends an idle sound part itself) counts only this close before the music broke. */
-    const val KILL_BEFORE_BREAK_MS = 5_000L
-    private const val SIGNALED = 2
+    /** Ends that aren't a breakdown: it ended by itself, the user stopped it, an app update. */
+    private val NORMAL_ENDS = setOf(1, 10, 11, 15, 16)
 
     /**
-     * Android closed the engine's sound part (":media", where Gecko decodes and decrypts the music) after [afterMs].
-     * The page survives that but can't play again ("Spotify can't play this right now") until it is rebuilt.
-     * [musicBrokeAtMs]: when the music stopped without anyone asking, if it did.
+     * The engine's sound part (":media", where Gecko decodes and decrypts the music) broke down after [sinceMs]. If
+     * the page was using it, the page can't play again ("Spotify can't play this right now") until it is rebuilt.
+     * An unused sound part can go too without harm, so the caller asks only once the music failed: [sinceMs] is a few
+     * seconds before the music stopped by itself, or when the page started for a ▶ that didn't start it.
      */
-    fun soundPartClosed(exits: List<Exit>, packageName: String, afterMs: Long, musicBrokeAtMs: Long? = null): Boolean =
-        exits.any {
-            it.processName == "$packageName:media" && it.timeMs > afterMs && (
-                it.reason in BREAKDOWNS ||
-                    (it.reason == SIGNALED && musicBrokeAtMs != null && it.timeMs in (musicBrokeAtMs - KILL_BEFORE_BREAK_MS)..musicBrokeAtMs)
-                )
-        }
+    fun soundPartClosed(exits: List<Exit>, packageName: String, sinceMs: Long): Boolean =
+        exits.any { it.processName == "$packageName:media" && it.timeMs > sinceMs && it.reason !in NORMAL_ENDS }
 
     /** One line per exit after [sinceMs], oldest first. */
     fun lines(exits: List<Exit>, packageName: String, sinceMs: Long, zone: ZoneId = ZoneId.systemDefault()): List<String> =

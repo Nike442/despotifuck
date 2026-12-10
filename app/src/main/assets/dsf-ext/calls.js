@@ -106,9 +106,12 @@
       if (typeof url !== "string") return null;
       if (url.indexOf("spclient:/") === 0) {
         const origin = session.spclient();
+        if (!origin) throw new Failure("no-device");
+        const path = url.slice("spclient:".length);
+        if (path.indexOf("$device") === -1) return origin + path; // reads need no device (e.g. while a rebuilt page registers)
         const device = session.deviceId();
-        if (!origin || !device) throw new Failure("no-device");
-        return origin + url.slice("spclient:".length).split("$device").join(device);
+        if (!device) throw new Failure("no-device");
+        return origin + path.split("$device").join(device);
       }
       return url.indexOf("https://api.spotify.com/") === 0 ? url : null;
     }
