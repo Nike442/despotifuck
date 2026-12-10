@@ -47,6 +47,10 @@
       canvas: "575138ab27cd5c1b3e54da54d0a7cc8d85485402de26340c2145f0f6bb5e7a9f",
       addToLibrary: "896ebcb47815681340860d121cb5d494e157e2a78d3950385cd54e0393c67148",
       applyCurations: "05b739a3a73091c213385233b9d3ed8a857c2ca29d2eebadb3d04ed12e288697",
+      // M3b, recorded 2026-12-10
+      editablePlaylists: "d5c4b8096437dcc2ac9528c91dfcd299e35b747cda2f8f75d28f41f49c5092ba",
+      playlistPermissions: "e43d1d35f231cf289c23c9d9c489f4a4f502e4eda09839c530608f107b6556b8",
+      addToPlaylist: "b907ad6b088d5bf7680fa81198996d58398c2d55dfcdf59fcc959e0be98a418a",
     },
     ops: {
       me: { op: "profileAttributes", variables: {} },
@@ -86,6 +90,10 @@
         variables: { input: { curations: [{ contextUri: "spotify:collection:tracks", curationType: "UNCURATE" }], itemUris: ["$uri"] } },
       },
       canvas: { op: "canvas", variables: { trackUri: "$uri" } },
+      // M3b (recorded 2026-12-10): the playlists Niko can change, with the tick for one song (Spotify refuses the list
+      // without a song); whether he can change a playlist (the page asks on every playlist open)
+      editable: { op: "editablePlaylists", variables: { offset: "$offset", limit: "$limit", textFilter: "", folderUri: "$folder", uris: ["$uri"] } },
+      canEdit: { op: "playlistPermissions", variables: { uri: "$playlist" } },
     },
     /** At most this many songs are named in one tracks.info call. */
     tracksInfoMax: 50,
@@ -100,7 +108,15 @@
       cluster: "spclient:/connect-state/v1/cluster",
       /** A song's lyrics ($id = the song's id); http-404 when it has none. */
       lyrics: "spclient:/color-lyrics/v2/track/$id?format=json&vocalRemoval=false&market=from_token",
+      /** M3b: Spotify's suggestions for a playlist (POST; the page asks when the playlist opens and on Refresh). */
+      suggestions: {
+        address: "spclient:/playlistextender/extendp/",
+        body: { playlistURI: "$playlist", trackSkipIDs: "$skip", numResults: "$count" },
+      },
     },
+    /** How many suggestions one ask brings (what the page asks for), and how many already-shown ids Refresh skips. */
+    suggestionsCount: 10,
+    suggestionsSkipMax: 200,
     /** Discovery only: the POST addresses probe-post may send to. Reads only (M3b: the playlist suggestions). */
     probePostAddresses: ["spclient:/playlistextender/extendp/"],
     /** At most this many upcoming songs are passed on (Spotify sends up to about 80). */

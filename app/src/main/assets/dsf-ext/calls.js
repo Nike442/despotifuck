@@ -199,10 +199,11 @@
     }
 
     /** A GET to a config.rest address, read as JSON; unknown item kinds are logged by name, as in op(). */
-    async function rest(fn, address, read) {
+    /** A GET (or a POST of [sendBody]) to a Spotify address, its JSON answer read by [read]. */
+    async function rest(fn, address, read, sendBody) {
       const url = spotifyUrl(address);
       if (!url) throw new Failure("bad-args");
-      const res = await get(fn, url);
+      const res = sendBody === undefined ? await get(fn, url) : await post(fn, url, sendBody);
       let body;
       try {
         body = await res.json();
@@ -227,6 +228,19 @@
     }
 
     const REPEAT = { off: [false, false], context: [true, false], track: [true, true] };
+
+    /** A playlist Niko could change: a plain playlist uri, never Liked Songs' stand-in. */
+    function editableUri(uri) {
+      return typeof uri === "string" && /^spotify:playlist:[A-Za-z0-9]+$/.test(uri) && uri !== config.likedSongsUri;
+    }
+
+    function playlistArg(args) {
+      if (!editableUri(args.playlist)) throw new Failure("bad-args");
+      return args.playlist;
+    }
+
+    const FOLDER = /^spotify:user:[^:]+:folder:[0-9A-Za-z]+$/;
+    const SPOTIFY_ID = /^[0-9A-Za-z]{1,40}$/;
 
     function isTrackUri(uri) {
       return typeof uri === "string" && /^spotify:track:[A-Za-z0-9]+$/.test(uri);
@@ -344,6 +358,26 @@
         const flags = Object.prototype.hasOwnProperty.call(REPEAT, args.mode) ? REPEAT[args.mode] : null;
         if (!flags) throw new Failure("bad-args");
         return playerCommand(config.play.repeatBody, { repeatContext: flags[0], repeatTrack: flags[1] });
+      },
+      /** M3b. The playlists Niko can change, with whether each holds the song [uri] (Spotify needs a song). */
+      "playlists.editable": function (args) {
+        const uri = trackArg(args);
+        if (args.folder !== undefined && !(typeof args.folder === "string" && FOLDER.test(args.folder))) throw new Failure("bad-args");
+        return op("playlists.editable", "editable", { uri: uri, offset: args.offset, limit: args.limit, folder: args.folder }, normalize.editable);
+      },
+      "playlist.canEdit": function (args) {
+        return op("playlist.canEdit", "canEdit", { playlist: playlistArg(args) }, normalize.canEdit);
+      },
+      /** Spotify's suggestions for one of Niko's playlists, without the ids in [skip] (Refresh). */
+      "playlist.suggestions": function (args) {
+        const playlist = playlistArg(args);
+        const skip = args.skip;
+        if (!Array.isArray(skip) || skip.length > config.suggestionsSkipMax || !skip.every(function (id) {
+          return typeof id === "string" && SPOTIFY_ID.test(id);
+        })) throw new Failure("bad-args");
+        const s = config.rest.suggestions;
+        return rest("playlist.suggestions", s.address, normalize.suggestions,
+          fill(s.body, { playlist: playlist, skip: skip, count: config.suggestionsCount }));
       },
       /** A song on its own (as the page plays a song tapped in search): it is its own context, autoplay follows. */
       "player.playSong": function (args) {

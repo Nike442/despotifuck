@@ -416,9 +416,64 @@
     return { v: 1, synced: synced && lines.length > 0, lines: lines };
   }
 
+  /** M3b. editablePlaylists → {offset,total,next, items:[{kind:"playlist",uri,name,imageUrl,holds} | {kind:"folder",uri,name}]}. */
+  function editable(raw, report) {
+    const list = need(need(need(need(raw, "answer").data, "data").me, "me").editablePlaylists, "editablePlaylists");
+    if (list.__typename === "GenericError") throw new Error("editablePlaylists refused");
+    const entries = need(list.items, "items");
+    const kinds = sorter(report);
+    const items = [];
+    let folders = 0;
+    entries.forEach(function (entry) {
+      const it = (entry && entry.item) || {};
+      const d = it.data;
+      if (it.__typename === "PlaylistResponseWrapper" && d && d.__typename === "Playlist") {
+        if (typeof entry.curates !== "boolean") throw new Error("curates is not a boolean");
+        items.push({ kind: "playlist", uri: need(d.uri, "uri"), name: d.name || "", imageUrl: firstImage(d.images), holds: entry.curates });
+      } else if (it.__typename === "LibraryFolderResponseWrapper" && d && d.__typename === "Folder") {
+        folders++;
+        items.push({ kind: "folder", uri: need(d.uri, "uri"), name: d.name || "" });
+      } else {
+        kinds.skip(it.__typename, d);
+      }
+    });
+    kinds.check(entries.length, items.length + folders);
+    return page(need(list.pagingInfo, "pagingInfo").offset, list.totalCount, entries.length, { items: items });
+  }
+
+  /** M3b. playlistPermissions → {canEdit}: whether Niko may add and remove songs. */
+  function canEdit(raw) {
+    const p = need(need(need(raw, "answer").data, "data").playlistV2, "playlistV2");
+    const can = need(p.currentUserCapabilities, "currentUserCapabilities").canEditItems;
+    if (typeof can !== "boolean") throw new Error("canEditItems is not a boolean");
+    return { v: 1, canEdit: can };
+  }
+
+  /** M3b. extendp → {tracks}: Spotify's suggestions for a playlist, as songs like a playlist's (no uid). */
+  function suggestions(raw) {
+    const list = need(need(raw, "answer").recommendedTracks, "recommendedTracks");
+    return {
+      v: 1,
+      tracks: list.map(function (t) {
+        const album = t.album || {};
+        return {
+          uri: "spotify:track:" + need(t.id, "id"),
+          uid: null,
+          title: t.name || "",
+          artists: (t.artists || []).map(function (a) { return (a && a.name) || ""; }),
+          album: album.name || "",
+          imageUrl: typeof album.imageUrl === "string" && album.imageUrl.indexOf("https://") === 0 ? album.imageUrl : null,
+          durationMs: typeof t.duration === "number" ? t.duration : 0,
+          playable: true,
+        };
+      }),
+    };
+  }
+
   const api = {
     me: me, playlists: playlists, playlist: playlist, liked: liked, search: search, artist: artist, album: album,
     playerState: playerState, tracksInfo: tracksInfo, saved: saved, canvas: canvas, lyrics: lyrics,
+    editable: editable, canEdit: canEdit, suggestions: suggestions,
   };
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;
