@@ -223,7 +223,7 @@ class PlaybackService : Service() {
             if (!m.playing) {
                 // the music stopped: did Android close part of the engine? Resume unless someone asked to pause.
                 val asked = android.os.SystemClock.elapsedRealtime() - pauseAskedAt < PAUSE_ASKED_MS
-                recoverSoundPart(logProcessExits(), resume = !asked)
+                recoverSoundPart(logProcessExits(), resume = !asked, musicBrokeAtMs = if (asked) null else System.currentTimeMillis())
             }
         }
         val now = android.os.SystemClock.elapsedRealtime()
@@ -285,9 +285,9 @@ class PlaybackService : Service() {
      * Android closed the engine's sound part under the current page: the page can't play again by itself, so rebuild
      * the player (playing again if [resume]). True if it did.
      */
-    private fun recoverSoundPart(exits: List<ProcessExits.Exit>, resume: Boolean): Boolean {
+    private fun recoverSoundPart(exits: List<ProcessExits.Exit>, resume: Boolean, musicBrokeAtMs: Long? = null): Boolean {
         if (!::engine.isInitialized || pageStartedAt == 0L) return false
-        if (!ProcessExits.soundPartClosed(exits, packageName, pageStartedAt)) return false
+        if (!ProcessExits.soundPartClosed(exits, packageName, pageStartedAt, musicBrokeAtMs)) return false
         pageStartedAt = System.currentTimeMillis() // once per close (onSessionReplaced sets it again)
         val reason = "the sound part was closed by Android"
         if (!resume) {
@@ -307,7 +307,8 @@ class PlaybackService : Service() {
     /** Plays the song again on the rebuilt player (once its page has registered), then seeks back to the spot. */
     private suspend fun resumeSong(plan: Resume.Plan?) {
         if (plan == null) return appendLog("diag: nothing to resume")
-        val r = retryWhileStarting(alsoWaitFor = setOf("no-device")) { library.play(plan.contextUri, trackUri = plan.trackUri) }
+        // the new page names its device before Spotify's servers know it: "no-device", then 404 for a few seconds
+        val r = retryWhileStarting(alsoWaitFor = setOf("no-device", "http-404")) { library.play(plan.contextUri, trackUri = plan.trackUri) }
         if (r is CallResult.Failed) return appendLog("diag: resume failed ${r.error}")
         appendLog("diag: resumed the song after the rebuild")
         if (plan.positionMs > 0) {

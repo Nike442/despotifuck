@@ -18,15 +18,25 @@ object ProcessExits {
         15 to "package state change", 16 to "app update",
     )
 
-    /** Ends that aren't Android taking a part away: it ended by itself, the user stopped it, an app update. */
-    private val NORMAL_ENDS = setOf(1, 10, 11, 15, 16)
+    /** Android taking a part away: low memory, a crash (Java or native), not responding, too much resource use. */
+    private val BREAKDOWNS = setOf(3, 4, 5, 6, 9)
+
+    /** Any other kill signal (Gecko also ends an idle sound part itself) counts only this close before the music broke. */
+    const val KILL_BEFORE_BREAK_MS = 5_000L
+    private const val SIGNALED = 2
 
     /**
      * Android closed the engine's sound part (":media", where Gecko decodes and decrypts the music) after [afterMs].
      * The page survives that but can't play again ("Spotify can't play this right now") until it is rebuilt.
+     * [musicBrokeAtMs]: when the music stopped without anyone asking, if it did.
      */
-    fun soundPartClosed(exits: List<Exit>, packageName: String, afterMs: Long): Boolean =
-        exits.any { it.processName == "$packageName:media" && it.timeMs > afterMs && it.reason !in NORMAL_ENDS }
+    fun soundPartClosed(exits: List<Exit>, packageName: String, afterMs: Long, musicBrokeAtMs: Long? = null): Boolean =
+        exits.any {
+            it.processName == "$packageName:media" && it.timeMs > afterMs && (
+                it.reason in BREAKDOWNS ||
+                    (it.reason == SIGNALED && musicBrokeAtMs != null && it.timeMs in (musicBrokeAtMs - KILL_BEFORE_BREAK_MS)..musicBrokeAtMs)
+                )
+        }
 
     /** One line per exit after [sinceMs], oldest first. */
     fun lines(exits: List<Exit>, packageName: String, sinceMs: Long, zone: ZoneId = ZoneId.systemDefault()): List<String> =
