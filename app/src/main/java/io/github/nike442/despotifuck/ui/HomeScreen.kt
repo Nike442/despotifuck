@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -36,13 +37,11 @@ fun HomeScreen(
     data: HomeData,
     onRetry: () -> Unit,
     onOpen: (Route) -> Unit,
-    onSettings: () -> Unit,
     gridState: LazyGridState,
 ) {
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(AppInfo.LABEL, style = DsfText.PageHeading, modifier = Modifier.weight(1f))
-            TextButton(onClick = onSettings) { Text("···", fontSize = 22.sp, color = DsfColors.Text) }
         }
         val playlists = data.playlists
         // The full-width items have no keys on purpose: the grid keeps its place by position, so the tiles or the

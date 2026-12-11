@@ -2,7 +2,7 @@ package io.github.nike442.despotifuck.ui
 
 /** A bridge error code (see SpotifyCalls / calls.js) in plain words. */
 object ErrorText {
-    private const val CHANGED = "Spotify changed something. Open ··· → Debug and copy the log."
+    private const val CHANGED = "Spotify changed something. Open Settings → Debug and copy the log."
 
     fun of(code: String): String = when {
         code == "no-session" || code == "no-bridge" -> "Spotify is still starting…"

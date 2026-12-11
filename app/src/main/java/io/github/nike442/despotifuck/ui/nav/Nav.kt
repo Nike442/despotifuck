@@ -1,6 +1,6 @@
 package io.github.nike442.despotifuck.ui.nav
 
-enum class Tab { HOME, SEARCH, LIBRARY }
+enum class Tab { HOME, SEARCH, LIBRARY, SETTINGS }
 
 sealed interface Route {
     data object Home : Route
@@ -26,6 +26,7 @@ data class Nav(val stack: List<Route>) {
         get() = when (stack.first()) {
             Route.Search -> Tab.SEARCH
             Route.Library -> Tab.LIBRARY
+            Route.Settings -> Tab.SETTINGS
             else -> Tab.HOME
         }
 
@@ -48,6 +49,7 @@ data class Nav(val stack: List<Route>) {
             Tab.HOME -> Route.Home
             Tab.SEARCH -> Route.Search
             Tab.LIBRARY -> Route.Library
+            Tab.SETTINGS -> Route.Settings
         }
     }
 }

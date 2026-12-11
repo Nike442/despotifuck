@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -96,7 +97,7 @@ class ShellActions(
     val onStartOver: () -> Unit,
 )
 
-/** The app: tabs (Home, Search, Library), the screen on top of the current tab, the mini-player, the login gate. */
+/** The app: tabs (Home, Search, Library, Settings), the screen on top of the current tab, the mini-player, the login gate. */
 @Composable
 fun AppShell(
     stats: SpikeStats,
@@ -235,7 +236,6 @@ fun AppShell(
                             data = home,
                             onRetry = retryHome,
                             onOpen = { nav = nav.push(it) },
-                            onSettings = { nav = nav.push(Route.Settings) },
                             gridState = homeGrid,
                         )
                         Route.Search -> if (library == null || songs == null) Spinner() else SearchScreen(
@@ -357,6 +357,7 @@ private fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
         TabItem(Icons.Filled.Home, "Home", selected == Tab.HOME) { onSelect(Tab.HOME) }
         TabItem(Icons.Filled.Search, "Search", selected == Tab.SEARCH) { onSelect(Tab.SEARCH) }
         TabItem(Icons.AutoMirrored.Filled.List, "Library", selected == Tab.LIBRARY) { onSelect(Tab.LIBRARY) }
+        TabItem(Icons.Filled.Settings, "Settings", selected == Tab.SETTINGS) { onSelect(Tab.SETTINGS) }
     }
 }
 
