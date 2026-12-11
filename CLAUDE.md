@@ -113,7 +113,7 @@ songs under Niko's own playlists (⊕, tap plays, Refresh). Queue editing was le
 Known limit: the status-bar chip shows only the DF icon. Android does promote it (`FLAG_PROMOTED_ONGOING` set,
 checked 2026-12-08), so the icon-only look is One UI's rendering, not ours. Not worth more time.
 
-**M4 done (2026-12-10; H1–H3, H6 run by Claude on the phone; H4, H5, H8 Log out and H9 left for Niko):** Home
+**M4 done (2026-12-10; H1–H9 passed, H1–H3 and H6 run by Claude, the rest by Niko):** Home
 starts with Spotify's own top six tiles (the extension's `home.tiles`, from the `home` op), then the playlists;
 it opens at once from the saved copy and refreshes when shown (at most once a minute); ··· opens Settings (account,
 Log out, Debug, About). History was dropped (Niko). The web player has no Autoplay setting, so there is no switch.

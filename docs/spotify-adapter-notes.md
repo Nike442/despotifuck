@@ -321,4 +321,13 @@ position). Spotify's tile order moves with what was played lately (DSF test, pla
 
 **Log out** clears `spotify.com`'s cookies, DOM storage and site data through GeckoView's
 `StorageController.clearDataFromBaseDomain`, then loads the player again; the `sp_dc` check then reports logged
-out. uBlock and the app's own extension keep their data (other domains). Not yet run on the phone (H8 is Niko's).
+out. uBlock and the app's own extension keep their data (other domains). The extension is told `{"cmd":"logout"}`
+and forgets its copied login (headers, spclient host, device), so calls wait (`no-session`) for the next login's page.
+
+**On the phone (Niko, 2026-12-10):** Log out worked (`logout: done`, then `accounts.spotify.com/login`). Logging back
+in with the password, Spotify sent the page to `challenge.spotify.com` with a reCAPTCHA "I'm not a robot" box; in
+the engine the box only took a blue focus outline and never ticked. The login screen then had no way back (Back
+left the app, and reopening showed the same page), so Niko cleared the app's data himself. **"Log in with email
+code" worked** (the login screen's tip already says so). Since then the login screen has **Start over** (reloads
+the login page) and Back steps back inside Spotify's pages (GeckoView's `onCanGoBack`). After the data clear the
+app set itself up again on its own (uBlock reinstalled from AMO, status-bar chip allowed).
