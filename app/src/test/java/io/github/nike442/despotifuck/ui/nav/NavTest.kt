@@ -84,4 +84,11 @@ class NavTest {
         assertEquals(Nav(listOf(Route.Search)), nav.select(Tab.SEARCH))
         assertEquals(Nav.start(), nav.select(Tab.HOME))
     }
+
+    @Test
+    fun customization_isPushedFromSettings_backReturnsToSettings() {
+        val nav = Nav.start().select(Tab.SETTINGS).push(Route.Customization)
+        assertEquals(Tab.SETTINGS, nav.tab)
+        assertEquals(Route.Settings, nav.back()!!.top)
+    }
 }

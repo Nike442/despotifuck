@@ -34,4 +34,13 @@ class PanelColorsTest {
             assertTrue(Integer.toHexString(it), SongWash.contrast(it, behind) >= SongWash.MIN_CONTRAST)
         }
     }
+
+    @Test
+    fun panelText_readsOverSolid() {
+        // M7: the Solid look is the same plum, not see-through
+        assertEquals(0xFF, (PanelColors.SOLID ushr 24) and 0xFF)
+        listOf(white, PanelColors.SECONDARY, PanelColors.SELECTED).forEach {
+            assertTrue(Integer.toHexString(it), SongWash.contrast(it, PanelColors.SOLID) >= SongWash.MIN_CONTRAST)
+        }
+    }
 }
