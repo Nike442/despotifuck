@@ -1,14 +1,20 @@
 package io.github.nike442.despotifuck.ui.theme
 
+import android.os.Build
+import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
@@ -40,6 +46,31 @@ fun Modifier.frosted(shape: Shape, edge: Boolean = true): Modifier {
     val clipped = this.clip(shape)
     val glass = if (haze != null) clipped.hazeBlur(input = HazeInput.Sources(haze), style = FrostStyle) else clipped.background(FrostTint)
     return if (edge) glass.border(1.dp, FrostEdge, shape) else glass
+}
+
+/**
+ * Sheets and dialogs open in a window of their own, where Haze can't see the screens (tried 2026-12-10: the song
+ * menu didn't show). So their window blurs everything behind it instead (Android 12+, when the phone allows window
+ * blur), under this deeper tint, which also keeps them readable where it can't.
+ */
+val FrostSheetTint = Color(0xD91E1622)
+
+/** Call inside a sheet's or dialog's content: its window blurs what's behind it. */
+@Composable
+fun FrostBehindWindow(radius: Dp = 28.dp) {
+    val view = LocalView.current
+    val px = with(LocalDensity.current) { radius.roundToPx() }
+    DisposableEffect(view) {
+        val root = view.rootView
+        val lp = root.layoutParams as? WindowManager.LayoutParams
+        val wm = view.context.getSystemService(WindowManager::class.java)
+        if (Build.VERSION.SDK_INT >= 31 && lp != null && wm != null && wm.isCrossWindowBlurEnabled) {
+            lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+            lp.blurBehindRadius = px
+            runCatching { wm.updateViewLayout(root, lp) }
+        }
+        onDispose { }
+    }
 }
 
 /** A card that sits only over the wash (nothing busy behind it to blur): a light see-through fill and the edge. */

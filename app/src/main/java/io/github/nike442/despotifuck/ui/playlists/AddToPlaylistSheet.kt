@@ -1,8 +1,10 @@
 package io.github.nike442.despotifuck.ui.playlists
 
 import androidx.compose.foundation.clickable
-import io.github.nike442.despotifuck.ui.theme.frosted
-import androidx.compose.material3.BottomSheetDefaults
+import io.github.nike442.despotifuck.ui.theme.FrostBehindWindow
+import io.github.nike442.despotifuck.ui.theme.LocalHaze
+import androidx.compose.runtime.CompositionLocalProvider
+import io.github.nike442.despotifuck.ui.theme.FrostSheetTint
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -103,10 +105,10 @@ fun AddToPlaylistSheet(song: SongRef, library: SpotifyLibrary, edits: PlaylistEd
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        modifier = Modifier.frosted(BottomSheetDefaults.ExpandedShape),
-        containerColor = Color.Transparent,
+        containerColor = FrostSheetTint,
         contentColor = Color.White,
     ) {
+        FrostBehindWindow()
         Box(Modifier.fillMaxWidth().navigationBarsPadding()) {
             Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -138,7 +140,9 @@ fun AddToPlaylistSheet(song: SongRef, library: SpotifyLibrary, edits: PlaylistEd
                     }
                 }
             }
-            UndoSnackbarHost(edits.snackbar, Modifier.align(Alignment.TopCenter).padding(top = 50.dp))
+            CompositionLocalProvider(LocalHaze provides null) {
+                UndoSnackbarHost(edits.snackbar, Modifier.align(Alignment.TopCenter).padding(top = 50.dp))
+            }
         }
     }
 }

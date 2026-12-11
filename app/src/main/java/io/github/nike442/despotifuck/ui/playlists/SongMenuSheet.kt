@@ -1,8 +1,8 @@
 package io.github.nike442.despotifuck.ui.playlists
 
 import androidx.compose.foundation.clickable
-import io.github.nike442.despotifuck.ui.theme.frosted
-import androidx.compose.material3.BottomSheetDefaults
+import io.github.nike442.despotifuck.ui.theme.FrostBehindWindow
+import io.github.nike442.despotifuck.ui.theme.FrostSheetTint
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -72,10 +72,10 @@ fun SongMenuSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        modifier = Modifier.frosted(BottomSheetDefaults.ExpandedShape),
-        containerColor = Color.Transparent,
+        containerColor = FrostSheetTint,
         contentColor = Color.White,
     ) {
+        FrostBehindWindow()
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Cover(track.imageUrl, Modifier.size(56.dp), RoundedCornerShape(8.dp))

@@ -1,8 +1,8 @@
 package io.github.nike442.despotifuck.ui.settings
 
 import androidx.compose.foundation.background
-import io.github.nike442.despotifuck.ui.theme.frosted
-import androidx.compose.material3.AlertDialogDefaults
+import io.github.nike442.despotifuck.ui.theme.FrostBehindWindow
+import io.github.nike442.despotifuck.ui.theme.FrostSheetTint
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,8 +28,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,7 +59,10 @@ fun SettingsScreen(me: LoadState<Me>, onLogOut: () -> Unit, onDebug: () -> Unit,
     if (confirm) {
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text("Log out of Spotify?") },
+            title = {
+                FrostBehindWindow()
+                Text("Log out of Spotify?")
+            },
             text = { Text("You'll need your password to log back in.") },
             confirmButton = {
                 TextButton(onClick = {
@@ -68,8 +71,7 @@ fun SettingsScreen(me: LoadState<Me>, onLogOut: () -> Unit, onDebug: () -> Unit,
                 }) { Text("Log out", color = DsfColors.Accent) }
             },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel", color = DsfColors.Text) } },
-            modifier = Modifier.frosted(AlertDialogDefaults.shape),
-            containerColor = Color.Transparent,
+            containerColor = FrostSheetTint,
             titleContentColor = DsfColors.Text,
             textContentColor = DsfColors.TextSecondary,
         )
