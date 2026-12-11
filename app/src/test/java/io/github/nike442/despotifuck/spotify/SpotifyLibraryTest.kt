@@ -247,6 +247,20 @@ class SpotifyLibraryTest {
     }
 
     @Test
+    fun searchTracks_asksTheBridge() = runTest {
+        // M6 "See all songs": the web player's searchTracks, 100 songs a page (recorded 2026-12-10)
+        val caller = FakeCaller { _, _, _ -> CallResult.Ok(trackPage) }
+        val r = library(caller).searchTracks("fixture words", 100)
+        val (fn, args) = caller.seen.single()
+        assertEquals("search.tracks", fn)
+        assertEquals("fixture words", args.getString("query"))
+        assertEquals(100, args.getInt("offset"))
+        assertEquals(SpotifyLibrary.SEARCH_SONGS_PAGE, args.getInt("limit"))
+        assertEquals(100, SpotifyLibrary.SEARCH_SONGS_PAGE)
+        assertEquals(CallResult.Ok(Models.trackPage(trackPage)), r)
+    }
+
+    @Test
     fun albumTracks_asksAtMost50() = runTest {
         // the web player asks getAlbum for 50 songs a page; the song list screen asks for 100
         val caller = FakeCaller { _, _, _ -> CallResult.Ok(trackPage) }
