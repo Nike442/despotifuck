@@ -49,6 +49,7 @@
       applyCurations: "05b739a3a73091c213385233b9d3ed8a857c2ca29d2eebadb3d04ed12e288697",
       // M3b, recorded 2026-12-10
       editablePlaylists: "d5c4b8096437dcc2ac9528c91dfcd299e35b747cda2f8f75d28f41f49c5092ba",
+      home: "b15801631eddd11480e2ffff75f2e7e68678c3f2fa4e9893829ee6b7dff1ff0b",
       playlistPermissions: "e43d1d35f231cf289c23c9d9c489f4a4f502e4eda09839c530608f107b6556b8",
       addToPlaylist: "b907ad6b088d5bf7680fa81198996d58398c2d55dfcdf59fcc959e0be98a418a",
     },
@@ -94,6 +95,14 @@
       // without a song); whether he can change a playlist (the page asks on every playlist open)
       editable: { op: "editablePlaylists", variables: { offset: "$offset", limit: "$limit", textFilter: "", folderUri: "$folder", uris: ["$uri"] } },
       canEdit: { op: "playlistPermissions", variables: { uri: "$playlist" } },
+      // M4: Spotify's Home; its first section (HomeShortsSectionData) holds the top tiles. sp_t isn't needed.
+      homeTiles: {
+        op: "home",
+        variables: {
+          includeHomeChapterVideoCards: false, homeEndUserIntegration: "INTEGRATION_WEB_PLAYER", timeZone: "$timeZone",
+          sp_t: "", facet: "", sectionItemsLimit: 10, includeEpisodeContentRatingsV2: true,
+        },
+      },
       // M3b changes (recorded 2026-12-10). A tick, an untick and the page's "Remove from this playlist" are all
       // curations by song; adding a suggestion is addToPlaylist with a position.
       curate: {

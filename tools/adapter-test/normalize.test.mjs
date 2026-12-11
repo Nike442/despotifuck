@@ -416,3 +416,56 @@ test("suggestions_readsTracks", () => {
   });
   assert.deepEqual(normalize.suggestions(fixture("extendp-empty")), { v: 1, tracks: [] });
 });
+
+// ---- M4: Spotify's Home tiles and the profile picture ----
+
+test("homeTiles_readsTheTiles", () => {
+  assert.deepEqual(normalize.homeTiles(fixture("home-tiles")), {
+    v: 1,
+    tiles: [
+      { kind: "playlist", uri: "spotify:playlist:pl1", name: "Gym", imageUrl: "https://i.scdn.co/image/pl1" },
+      { kind: "liked", uri: "spotify:user:someone:collection", name: "Liked Songs", imageUrl: null },
+      { kind: "album", uri: "spotify:album:al1", name: "An Album", imageUrl: "https://i.scdn.co/image/al1" },
+      { kind: "artist", uri: "spotify:artist:ar1", name: "An Artist", imageUrl: "https://i.scdn.co/image/ar1" },
+      { kind: "playlist", uri: "spotify:playlist:pl2", name: "Chill", imageUrl: null },
+      { kind: "playlist", uri: "spotify:playlist:pl3", name: "Run", imageUrl: null },
+    ],
+  });
+});
+
+test("homeTiles_skipsKindsTheAppCantOpen", () => {
+  const uris = normalize.homeTiles(fixture("home-tiles")).tiles.map((t) => t.uri);
+  assert.ok(!uris.includes("spotify:show:sh1"));
+  assert.ok(!uris.includes("spotify:episode:ep1"));
+  assert.equal(uris[2], "spotify:album:al1"); // the album follows Liked Songs: the podcast's place is filled
+});
+
+test("homeTiles_keepsAtMostSix", () => {
+  const raw = fixture("home-tiles");
+  const items = raw.data.home.sectionContainer.sections.items[0].sectionItems.items;
+  for (let i = 4; i <= 6; i++) {
+    items.push({ uri: "spotify:playlist:pl" + i, data: null, content: { __typename: "PlaylistResponseWrapper",
+      data: { __typename: "Playlist", uri: "spotify:playlist:pl" + i, name: "P" + i, images: { items: [] } } } });
+  }
+  const tiles = normalize.homeTiles(raw).tiles;
+  assert.equal(tiles.length, 6);
+  assert.equal(tiles[5].uri, "spotify:playlist:pl3");
+});
+
+test("homeTiles_withoutTheTilesSection_isEmpty", () => {
+  const raw = fixture("home-tiles");
+  raw.data.home.sectionContainer.sections.items.shift();
+  assert.deepEqual(normalize.homeTiles(raw), { v: 1, tiles: [] });
+});
+
+test("homeTiles_refusedAnswer_throws", () => {
+  assert.throws(() => normalize.homeTiles({ errors: [{ message: "nope" }] }));
+  assert.throws(() => normalize.homeTiles({ data: {} }));
+});
+
+test("me_readsThePicture", () => {
+  const raw = fixture("profileAttributes");
+  assert.equal(normalize.me(raw).imageUrl, null);
+  raw.data.me.profile.avatar = { sources: [{ url: "https://i.scdn.co/image/av", width: 300, height: 300 }] };
+  assert.equal(normalize.me(raw).imageUrl, "https://i.scdn.co/image/av");
+});

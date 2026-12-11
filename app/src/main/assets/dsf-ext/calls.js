@@ -184,6 +184,15 @@
     }
 
     /** Runs config.ops[name] and reads the answer; item types the reader doesn't know are logged by name. */
+    /** The phone's time zone, as Spotify's Home asks for it. */
+    function timeZone() {
+      try {
+        return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+      } catch (e) {
+        return "UTC";
+      }
+    }
+
     async function op(fn, name, args, read) {
       const spec = config.ops[name];
       const raw = await query(spec.op, fill(spec.variables, args));
@@ -392,6 +401,10 @@
         const uri = trackArg(args);
         if (args.folder !== undefined && !(typeof args.folder === "string" && FOLDER.test(args.folder))) throw new Failure("bad-args");
         return op("playlists.editable", "editable", { uri: uri, offset: args.offset, limit: args.limit, folder: args.folder }, normalize.editable);
+      },
+      /** M4: Spotify's own Home tiles (the top of its Home), for Home's small tiles. */
+      "home.tiles": function () {
+        return op("home.tiles", "homeTiles", { timeZone: timeZone() }, normalize.homeTiles);
       },
       "playlist.canEdit": function (args) {
         return op("playlist.canEdit", "canEdit", { playlist: playlistArg(args) }, normalize.canEdit);

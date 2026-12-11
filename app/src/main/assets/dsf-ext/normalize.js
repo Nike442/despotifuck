@@ -13,7 +13,10 @@
   function me(raw) {
     const profile = need(need(need(raw, "answer").data, "data").me, "me").profile;
     need(profile, "profile");
-    return { v: 1, userId: need(profile.username, "username"), name: profile.name || "" };
+    return {
+      v: 1, userId: need(profile.username, "username"), name: profile.name || "",
+      imageUrl: https(pickImage(profile.avatar && profile.avatar.sources)),
+    };
   }
 
   /** The image closest to 300 px wide (good for rows and grids); sources without a width count as fine. */
@@ -441,6 +444,50 @@
     return page(need(list.pagingInfo, "pagingInfo").offset, list.totalCount, entries.length, { items: items });
   }
 
+  function https(url) {
+    return typeof url === "string" && url.indexOf("https://") === 0 ? url : null;
+  }
+
+  /** M4: at most this many of Spotify's Home tiles are shown. */
+  const HOME_TILES = 6;
+  const LIKED_SONGS = /^spotify:user:[^:]+:collection$/;
+
+  /** One of Spotify's Home tiles, or null for a kind the app can't open (podcast, episode, DJ, …). */
+  function homeTile(item) {
+    const uri = (item && item.uri) || "";
+    if (LIKED_SONGS.test(uri)) return { kind: "liked", uri: uri, name: "Liked Songs", imageUrl: null };
+    const c = (item && item.content) || {};
+    const d = c.data || {};
+    if (typeof d.uri !== "string") return null;
+    switch (c.__typename) {
+      case "PlaylistResponseWrapper":
+        return { kind: "playlist", uri: d.uri, name: d.name || "", imageUrl: https(firstImage(d.images)) };
+      case "AlbumResponseWrapper":
+        return { kind: "album", uri: d.uri, name: d.name || "", imageUrl: https(pickImage(d.coverArt && d.coverArt.sources)) };
+      case "ArtistResponseWrapper": {
+        const avatar = d.visuals && d.visuals.avatarImage;
+        return { kind: "artist", uri: d.uri, name: (d.profile && d.profile.name) || "", imageUrl: https(pickImage(avatar && avatar.sources)) };
+      }
+      default:
+        return null;
+    }
+  }
+
+  /** M4. home → {tiles}: the top of Spotify's Home, in its order, only kinds the app can open, at most six. */
+  function homeTiles(raw) {
+    const home = need(need(need(raw, "answer").data, "data").home, "home");
+    const sections = need(need(need(home.sectionContainer, "sectionContainer").sections, "sections").items, "items");
+    const shorts = sections.find(function (s) { return s && s.data && s.data.__typename === "HomeShortsSectionData"; });
+    const tiles = [];
+    if (shorts) {
+      need(need(shorts.sectionItems, "sectionItems").items, "items").forEach(function (item) {
+        const t = tiles.length < HOME_TILES ? homeTile(item) : null;
+        if (t) tiles.push(t);
+      });
+    }
+    return { v: 1, tiles: tiles };
+  }
+
   /** M3b. playlistPermissions → {canEdit}: whether Niko may add and remove songs. */
   function canEdit(raw) {
     const p = need(need(need(raw, "answer").data, "data").playlistV2, "playlistV2");
@@ -473,7 +520,7 @@
   const api = {
     me: me, playlists: playlists, playlist: playlist, liked: liked, search: search, artist: artist, album: album,
     playerState: playerState, tracksInfo: tracksInfo, saved: saved, canvas: canvas, lyrics: lyrics,
-    editable: editable, canEdit: canEdit, suggestions: suggestions,
+    editable: editable, canEdit: canEdit, suggestions: suggestions, homeTiles: homeTiles,
   };
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;

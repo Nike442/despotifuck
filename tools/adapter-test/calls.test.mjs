@@ -154,7 +154,7 @@ test("run_me_returnsNormalizedUser", async () => {
   const fixture = require("./fixtures/profileAttributes.json");
   const { calls } = setup(() => response(200, fixture));
   assert.deepEqual(await calls.run(call("me")), {
-    v: 1, type: "result", id: 7, ok: true, data: { v: 1, userId: "fixtureuser", name: "Fixture Name" },
+    v: 1, type: "result", id: 7, ok: true, data: { v: 1, userId: "fixtureuser", name: "Fixture Name", imageUrl: null },
   });
 });
 
@@ -803,4 +803,23 @@ test("run_playlistChange_refusalInsideOk_isApiError", async () => {
     assert.equal((await calls.run(call("playlist.curate", { playlist: ED1, uri: NOW1, add: true }))).error, "api-error", JSON.stringify(body));
     assert.ok(logs.some((l) => l.indexOf("diag: playlist.curate answer") === 0), logs.join("\n"));
   }
+});
+
+// ---- M4: Spotify's Home tiles ----
+
+test("run_homeTiles_asksTheRecordedOp", async () => {
+  const bundle = '"home","query","' + "3".repeat(64) + '"';
+  const { calls, seen } = setup(() => response(200, require("./fixtures/home-tiles.json")), { bundle: bundle });
+  const answer = await calls.run(call("home.tiles"));
+  assert.equal(seen[0].body.operationName, "home");
+  const v = seen[0].body.variables;
+  assert.equal(v.homeEndUserIntegration, "INTEGRATION_WEB_PLAYER");
+  assert.equal(v.sectionItemsLimit, 10);
+  assert.equal(v.facet, "");
+  assert.equal(v.sp_t, "");
+  assert.equal(v.includeHomeChapterVideoCards, false);
+  assert.equal(v.includeEpisodeContentRatingsV2, true);
+  assert.equal(typeof v.timeZone, "string");
+  assert.ok(v.timeZone.length > 0);
+  assert.equal(answer.data.tiles.length, 6);
 });
