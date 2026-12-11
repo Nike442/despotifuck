@@ -91,6 +91,10 @@ import io.github.nike442.despotifuck.ui.theme.DsfColors
 import io.github.nike442.despotifuck.ui.theme.GradientHeight
 import io.github.nike442.despotifuck.ui.theme.PanelColors
 import io.github.nike442.despotifuck.ui.theme.SongWash
+import io.github.nike442.despotifuck.ui.theme.LocalPanelLook
+import io.github.nike442.despotifuck.ui.settings.Customization
+import io.github.nike442.despotifuck.ui.settings.CustomizationScreen
+import io.github.nike442.despotifuck.ui.settings.CustomizationStore
 import io.github.nike442.despotifuck.ui.theme.WashState
 import io.github.nike442.despotifuck.ui.theme.coverSwatches
 import androidx.compose.animation.animateColorAsState
@@ -154,6 +158,10 @@ fun AppShell(
     // M4: the last Home (tiles and playlists) shows at once, then Spotify's fresh answers replace it and are saved
     val homeStore = remember { HomeStore(toastContext.getSharedPreferences(HomeStore.FILE, Context.MODE_PRIVATE).asKeyValue()) }
     var home by remember { mutableStateOf(HomeData.start(homeStore.load())) }
+    // M7: Niko's customization (look, background, tab order, sound rules), saved as he changes it; Log out keeps it
+    val customStore = remember { CustomizationStore(toastContext.getSharedPreferences(CustomizationStore.FILE, Context.MODE_PRIVATE).asKeyValue()) }
+    var custom by remember { mutableStateOf(customStore.load()) }
+    val changeCustom: ((Customization) -> Customization) -> Unit = { change -> custom = change(custom).also(customStore::save) }
     // Spotify's tiles are asked when Home is shown, at most once a minute (Retry starts a fresh count)
     var tileRefresh by remember { mutableStateOf(TileRefresh()) }
     var tilesAsk by remember { mutableIntStateOf(0) }
@@ -265,7 +273,12 @@ fun AppShell(
     val haze = rememberHazeState()
     val density = LocalDensity.current
     var bottomPx by remember { mutableIntStateOf(0) }
-    CompositionLocalProvider(LocalHaze provides haze, LocalMessages provides messages, LocalStarting provides (stats.loggedIn == null)) {
+    CompositionLocalProvider(
+        LocalHaze provides haze,
+        LocalMessages provides messages,
+        LocalStarting provides (stats.loggedIn == null),
+        LocalPanelLook provides custom.look,
+    ) {
     Box(Modifier.fillMaxSize().background(DsfColors.Background)) {
         Box(Modifier.fillMaxSize().hazeSource(haze).background(DsfColors.Background)) {
         Box(Modifier.fillMaxWidth().height(GradientHeight).background(Brush.verticalGradient(listOf(washTop, washMid, DsfColors.Background))))
@@ -325,8 +338,10 @@ fun AppShell(
                             library.searchTracks(top.query, offset, limit)
                         }
                         Route.Debug -> debug()
+                        Route.Customization -> CustomizationScreen(custom, changeCustom, onCustomColours = {})
                         Route.Settings -> SettingsScreen(
                             me = me,
+                            onCustomize = { nav = nav.push(Route.Customization) },
                             onLogOut = logOut,
                             onDebug = { nav = nav.push(Route.Debug) },
                             version = version,

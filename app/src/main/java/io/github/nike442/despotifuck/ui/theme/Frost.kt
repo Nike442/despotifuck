@@ -25,6 +25,9 @@ import dev.chrisbanes.haze.blur.hazeBlur
 /** How the mini-player and the tab bar look (M7 Customization): frosted glass, or the same plum, solid. */
 enum class PanelLook { FROSTED, SOLID }
 
+/** The chosen [PanelLook] (set by AppShell from the saved customization). */
+val LocalPanelLook = staticCompositionLocalOf { PanelLook.FROSTED }
+
 /** The screens' shared blur source (set by AppShell); null where nothing is behind to blur. */
 val LocalHaze = staticCompositionLocalOf<HazeState?> { null }
 
@@ -33,6 +36,7 @@ val LocalBottomInset = compositionLocalOf { 0.dp }
 
 /** M6 "Frosted" (Niko's pick from the sketch): a dark, slightly see-through tint over a strong blur. */
 private val FrostTint = Color(PanelColors.TINT)
+private val SolidFill = Color(PanelColors.SOLID)
 private val FrostEdge = Color.White.copy(alpha = 0.12f)
 private val CardFill = Color.White.copy(alpha = 0.09f)
 
@@ -42,12 +46,19 @@ val FrostStyle: HazeBlurStyle = HazeBlurStyle {
     noiseFactor(0.08f)
 }
 
-/** A frosted panel: what's behind it blurred and tinted, with a faint light edge ([edge] false for the tab bar). */
+/**
+ * A frosted panel: what's behind it blurred and tinted, with a faint light edge ([edge] false for the tab bar).
+ * With the Solid look (M7) it is the same plum, not see-through, with the same edge.
+ */
 @Composable
 fun Modifier.frosted(shape: Shape, edge: Boolean = true): Modifier {
     val haze = LocalHaze.current
     val clipped = this.clip(shape)
-    val glass = if (haze != null) clipped.hazeBlur(input = HazeInput.Sources(haze), style = FrostStyle) else clipped.background(FrostTint)
+    val glass = when {
+        LocalPanelLook.current == PanelLook.SOLID -> clipped.background(SolidFill)
+        haze != null -> clipped.hazeBlur(input = HazeInput.Sources(haze), style = FrostStyle)
+        else -> clipped.background(FrostTint)
+    }
     return if (edge) glass.border(1.dp, FrostEdge, shape) else glass
 }
 

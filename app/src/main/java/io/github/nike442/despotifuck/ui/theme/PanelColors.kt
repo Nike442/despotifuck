@@ -8,6 +8,9 @@ object PanelColors {
     /** The tint over the blur: 80% of the app's dark plum. */
     const val TINT = 0xCC1E1622.toInt()
 
+    /** M7 "Solid": the same plum as the tint, not see-through. */
+    const val SOLID = 0xFF1E1622.toInt()
+
     /** Grey text and icons on a panel (lighter than the screens' grey, which sits on solid dark). */
     const val SECONDARY = 0xFFD0CAD6.toInt()
 

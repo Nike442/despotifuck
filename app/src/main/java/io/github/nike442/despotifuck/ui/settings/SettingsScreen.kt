@@ -42,15 +42,16 @@ import io.github.nike442.despotifuck.ui.theme.DsfColors
 import io.github.nike442.despotifuck.ui.theme.DsfText
 
 /**
- * Settings, the fourth tab: the account, Log out (after a confirm), Debug, About. Spotify's web player has
+ * Settings, the fourth tab: the account, Customization (M7), Log out (after a confirm), Debug, About. Spotify's web player has
  * no Autoplay setting (M4 recording), so there is no Autoplay row.
  */
 @Composable
-fun SettingsScreen(me: LoadState<Me>, onLogOut: () -> Unit, onDebug: () -> Unit, version: String) {
+fun SettingsScreen(me: LoadState<Me>, onCustomize: () -> Unit, onLogOut: () -> Unit, onDebug: () -> Unit, version: String) {
     var confirm by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text("Settings", style = DsfText.PageHeading, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp))
         AccountRow(me)
+        SettingRow(title = "Customization", subtitle = "Colours, tabs and sound", onClick = onCustomize)
         SettingRow(title = "Log out", subtitle = "Sign this app out of Spotify") { confirm = true }
         SettingRow(title = "Debug", subtitle = "The engine's log and tools", onClick = onDebug)
         SettingRow(title = AppInfo.LABEL, subtitle = "Version $version")

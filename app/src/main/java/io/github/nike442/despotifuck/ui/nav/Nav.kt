@@ -13,6 +13,7 @@ sealed interface Route {
     data class SearchSongs(val query: String) : Route
     data object Debug : Route
     data object Settings : Route
+    data object Customization : Route
 }
 
 /** Where the app is: a stack of screens whose first entry is the current tab's root. */
