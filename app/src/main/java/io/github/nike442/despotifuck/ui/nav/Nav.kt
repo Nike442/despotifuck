@@ -14,6 +14,7 @@ sealed interface Route {
     data object Debug : Route
     data object Settings : Route
     data object Customization : Route
+    data object CustomColours : Route
 }
 
 /** Where the app is: a stack of screens whose first entry is the current tab's root. */

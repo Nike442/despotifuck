@@ -2,8 +2,11 @@ package io.github.nike442.despotifuck.ui.settings
 
 import io.github.nike442.despotifuck.ui.home.KeyValue
 import io.github.nike442.despotifuck.ui.nav.Tab
+import io.github.nike442.despotifuck.ui.theme.Gradients
 import io.github.nike442.despotifuck.ui.theme.PanelLook
 import io.github.nike442.despotifuck.ui.theme.SongWash
+import io.github.nike442.despotifuck.ui.theme.Wash
+import io.github.nike442.despotifuck.ui.theme.WashState
 
 /**
  * Niko's customization (M7): the bars' look, the background, the tab order and the two sound rules. The defaults
@@ -19,6 +22,22 @@ data class Customization(
     val pauseAtZero: Boolean = true,
     val pauseOnDisconnect: Boolean = true,
 )
+
+/** [Customization.gradient] when Niko's own two colours are chosen. */
+const val CUSTOM_GRADIENT = "custom"
+
+/**
+ * The background's colours: the song's (M6) while that switch is on; otherwise the chosen ready-made gradient, or
+ * Niko's own colours darkened just as far as the grey text needs (an unknown gradient shows plum).
+ */
+fun backgroundWash(c: Customization, song: WashState): Wash = when {
+    c.songColours -> song.shown
+    c.gradient == CUSTOM_GRADIENT -> customWash(c)
+    else -> Gradients.byId(c.gradient)?.wash ?: SongWash.Default
+}
+
+/** Niko's own two colours, made readable. */
+fun customWash(c: Customization): Wash = SongWash.from(listOf(c.customTop, c.customMid)) ?: SongWash.Default
 
 /** [tab] moved one place up (by −1) or down (by +1); past either end, unchanged. */
 fun Customization.moveTab(tab: Tab, by: Int): Customization {

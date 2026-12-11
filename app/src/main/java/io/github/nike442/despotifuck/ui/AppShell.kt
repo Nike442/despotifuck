@@ -95,6 +95,8 @@ import io.github.nike442.despotifuck.ui.theme.LocalPanelLook
 import io.github.nike442.despotifuck.ui.settings.Customization
 import io.github.nike442.despotifuck.ui.settings.CustomizationScreen
 import io.github.nike442.despotifuck.ui.settings.CustomizationStore
+import io.github.nike442.despotifuck.ui.settings.CustomColoursScreen
+import io.github.nike442.despotifuck.ui.settings.backgroundWash
 import io.github.nike442.despotifuck.ui.theme.WashState
 import io.github.nike442.despotifuck.ui.theme.coverSwatches
 import androidx.compose.animation.animateColorAsState
@@ -267,8 +269,10 @@ fun AppShell(
         val colours = art?.let { runCatching { SongWash.from(coverSwatches(it)) }.getOrNull() }
         wash = wash.coverSeen(colours, stats.inAd)
     }
-    val washTop by animateColorAsState(Color(wash.shown.top), tween(500), label = "washTop")
-    val washMid by animateColorAsState(Color(wash.shown.mid), tween(500), label = "washMid")
+    // M7: the song's colours, or Niko's own gradient when he switched them off
+    val shownWash = backgroundWash(custom, wash)
+    val washTop by animateColorAsState(Color(shownWash.top), tween(500), label = "washTop")
+    val washMid by animateColorAsState(Color(shownWash.mid), tween(500), label = "washMid")
     // M6: the screens (with the wash) are what the frosted panels blur; the mini-player and tab bar float over them
     val haze = rememberHazeState()
     val density = LocalDensity.current
@@ -338,7 +342,8 @@ fun AppShell(
                             library.searchTracks(top.query, offset, limit)
                         }
                         Route.Debug -> debug()
-                        Route.Customization -> CustomizationScreen(custom, changeCustom, onCustomColours = {})
+                        Route.Customization -> CustomizationScreen(custom, changeCustom, onCustomColours = { nav = nav.push(Route.CustomColours) })
+                        Route.CustomColours -> CustomColoursScreen(custom, changeCustom)
                         Route.Settings -> SettingsScreen(
                             me = me,
                             onCustomize = { nav = nav.push(Route.Customization) },

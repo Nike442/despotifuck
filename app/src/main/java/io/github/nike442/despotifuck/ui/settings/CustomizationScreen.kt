@@ -1,6 +1,26 @@
 package io.github.nike442.despotifuck.ui.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import io.github.nike442.despotifuck.ui.theme.Gradients
+import io.github.nike442.despotifuck.ui.theme.Wash
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,6 +67,23 @@ fun CustomizationScreen(
         }
 
         SectionHeading("Background")
+        SwitchRow("Colours from the song", "The background follows the playing song's cover", custom.songColours) { on ->
+            onChange { it.copy(songColours = on) }
+        }
+        if (!custom.songColours) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Gradients.presets.forEach { p ->
+                    GradientTile(p.name, p.wash, selected = custom.gradient == p.id) { onChange { it.copy(gradient = p.id) } }
+                }
+                GradientTile("Custom", customWash(custom), selected = custom.gradient == CUSTOM_GRADIENT, edit = true) {
+                    onChange { it.copy(gradient = CUSTOM_GRADIENT) }
+                    onCustomColours()
+                }
+            }
+        }
 
         SectionHeading("Tabs")
 
@@ -66,6 +103,54 @@ private fun SectionHeading(text: String) {
         letterSpacing = 1.sp,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp),
     )
+}
+
+@Composable
+internal fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, style = DsfText.RowTitle)
+            Text(subtitle, style = DsfText.RowSubtitle)
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = DsfColors.Accent,
+                uncheckedThumbColor = DsfColors.TextSecondary,
+                uncheckedTrackColor = DsfColors.Card,
+                uncheckedBorderColor = DsfColors.TextSecondary,
+            ),
+        )
+    }
+}
+
+/** A gradient to pick: its two colours, its name under it, ringed when chosen ([edit]: the Custom tile). */
+@Composable
+private fun GradientTile(name: String, wash: Wash, selected: Boolean, edit: Boolean = false, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Column(Modifier.width(64.dp).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.size(56.dp).background(Brush.verticalGradient(listOf(Color(wash.top), Color(wash.mid))), shape)
+                .border(if (selected) 3.dp else 1.dp, if (selected) DsfColors.Accent else Color.White.copy(alpha = 0.2f), shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (edit) Icon(Icons.Filled.Edit, contentDescription = null, tint = Color.White.copy(alpha = 0.85f))
+        }
+        Text(
+            name,
+            fontSize = 12.sp,
+            color = if (selected) DsfColors.Text else DsfColors.TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
 }
 
 @Composable
