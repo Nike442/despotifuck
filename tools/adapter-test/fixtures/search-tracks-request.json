@@ -1,0 +1,18 @@
+{
+ "variables": {
+  "searchTerm": "fixture words",
+  "offset": 0,
+  "limit": 100,
+  "numberOfTopResults": 20,
+  "includeAudiobooks": true,
+  "includePreReleases": false,
+  "includeAlbumPreReleases": false
+ },
+ "operationName": "searchTracks",
+ "extensions": {
+  "persistedQuery": {
+   "version": 1,
+   "sha256Hash": "b02683192a98dde7966b5e6655a79eeb62713eab703eda9902c932818dd52751"
+  }
+ }
+}

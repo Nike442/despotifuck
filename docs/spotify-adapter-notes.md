@@ -338,3 +338,17 @@ check never comes, Home asks nothing until a restart; Settings shows "Couldn't l
 already had when a refresh fails; tile kinds the extension doesn't know aren't logged; `allowBackup="true"` lets the
 saved Home go to Android's Google backup (a manifest change: Niko's call); `forgetAccount` repeats PlaylistEdits'
 "recent" key; small tidying (a misplaced doc comment in `calls.js`, unused test imports).
+
+## Search: all songs (2026-12-10)
+
+The web player's **Songs** filter on a search asks Pathfinder op **`searchTracks`** (query, hash
+`b02683192a98dde7966b5e6655a79eeb62713eab703eda9902c932818dd52751`), defined in the search chunk
+`xpui-routes-search.*.js` next to `searchDesktop`, so `chunkHints` finds it there too. Read from that chunk in a
+logged-out browser (the phone was busy; nothing of Niko's account was involved).
+- Variables (the chunk's defaults plus the caller's): `searchTerm`, `offset`, `limit`, `numberOfTopResults: 20`,
+  `includePreReleases: false`, `includeAlbumPreReleases: false`; we also send `includeAudiobooks: true` as
+  `searchDesktop` does.
+- Answer: `data.searchV2.tracksV2` with `totalCount`, `pagingInfo.nextOffset` and `items`, each item
+  `{item: TrackResponseWrapper {data: Track}, matchedFields}`: the same song shape as `searchDesktop`'s `tracksV2`.
+- Page size and the answer itself confirmed on the phone with a probe once the extension knows the op (M6 Task 2).
+- Fixtures: `search-tracks.json`, `search-tracks-request.json` (fake values).

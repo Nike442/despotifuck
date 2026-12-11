@@ -1,0 +1,163 @@
+{
+ "data": {
+  "searchV2": {
+   "__typename": "SearchResponse",
+   "tracksV2": {
+    "totalCount": 250,
+    "pagingInfo": {
+     "nextOffset": 3
+    },
+    "items": [
+     {
+      "item": {
+       "__typename": "TrackResponseWrapper",
+       "data": {
+        "__typename": "Track",
+        "id": "fixtureT1",
+        "uri": "spotify:track:fixtureT1",
+        "name": "Fixture Found Song 1",
+        "trackMediaType": "AUDIO",
+        "albumOfTrack": {
+         "id": "fixtureAl1",
+         "uri": "spotify:album:fixtureAl1",
+         "name": "Fixture Album 1",
+         "coverArt": {
+          "sources": [
+           {
+            "url": "https://i.scdn.co/image/fixtureAl1",
+            "width": 300,
+            "height": 300
+           },
+           {
+            "url": "https://i.scdn.co/image/fixtureAl1small",
+            "width": 64,
+            "height": 64
+           }
+          ]
+         }
+        },
+        "artists": {
+         "items": [
+          {
+           "uri": "spotify:artist:fixtureAr1",
+           "profile": {
+            "name": "Fixture Artist 1"
+           }
+          }
+         ]
+        },
+        "duration": {
+         "totalMilliseconds": 185000
+        },
+        "playability": {
+         "playable": true,
+         "reason": "PLAYABLE"
+        }
+       }
+      },
+      "matchedFields": []
+     },
+     {
+      "item": {
+       "__typename": "TrackResponseWrapper",
+       "data": {
+        "__typename": "Track",
+        "id": "fixtureT2",
+        "uri": "spotify:track:fixtureT2",
+        "name": "Fixture Found Song 2",
+        "trackMediaType": "AUDIO",
+        "albumOfTrack": {
+         "id": "fixtureAl2",
+         "uri": "spotify:album:fixtureAl2",
+         "name": "Fixture Album 2",
+         "coverArt": {
+          "sources": [
+           {
+            "url": "https://i.scdn.co/image/fixtureAl2",
+            "width": 300,
+            "height": 300
+           },
+           {
+            "url": "https://i.scdn.co/image/fixtureAl2small",
+            "width": 64,
+            "height": 64
+           }
+          ]
+         }
+        },
+        "artists": {
+         "items": [
+          {
+           "uri": "spotify:artist:fixtureAr2",
+           "profile": {
+            "name": "Fixture Artist 2"
+           }
+          }
+         ]
+        },
+        "duration": {
+         "totalMilliseconds": 201000
+        },
+        "playability": {
+         "playable": true,
+         "reason": "PLAYABLE"
+        }
+       }
+      },
+      "matchedFields": []
+     },
+     {
+      "item": {
+       "__typename": "TrackResponseWrapper",
+       "data": {
+        "__typename": "Track",
+        "id": "fixtureT3",
+        "uri": "spotify:track:fixtureT3",
+        "name": "Fixture Found Song 3",
+        "trackMediaType": "AUDIO",
+        "albumOfTrack": {
+         "id": "fixtureAl3",
+         "uri": "spotify:album:fixtureAl3",
+         "name": "Fixture Album 3",
+         "coverArt": {
+          "sources": [
+           {
+            "url": "https://i.scdn.co/image/fixtureAl3",
+            "width": 300,
+            "height": 300
+           },
+           {
+            "url": "https://i.scdn.co/image/fixtureAl3small",
+            "width": 64,
+            "height": 64
+           }
+          ]
+         }
+        },
+        "artists": {
+         "items": [
+          {
+           "uri": "spotify:artist:fixtureAr3",
+           "profile": {
+            "name": "Fixture Artist 3"
+           }
+          }
+         ]
+        },
+        "duration": {
+         "totalMilliseconds": 174000
+        },
+        "playability": {
+         "playable": false,
+         "reason": "NOT_AVAILABLE"
+        }
+       }
+      },
+      "matchedFields": []
+     }
+    ]
+   }
+  }
+ },
+ "extensions": {}
+}
