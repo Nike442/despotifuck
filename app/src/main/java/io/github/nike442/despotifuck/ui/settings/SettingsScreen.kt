@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import io.github.nike442.despotifuck.ui.theme.LocalBottomInset
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,7 +40,7 @@ import io.github.nike442.despotifuck.ui.theme.DsfColors
 import io.github.nike442.despotifuck.ui.theme.DsfText
 
 /**
- * Settings, opened from Home's ···: the account, Log out (after a confirm), Debug, About. Spotify's web player has
+ * Settings, the fourth tab: the account, Log out (after a confirm), Debug, About. Spotify's web player has
  * no Autoplay setting (M4 recording), so there is no Autoplay row.
  */
 @Composable
@@ -49,6 +52,7 @@ fun SettingsScreen(me: LoadState<Me>, onLogOut: () -> Unit, onDebug: () -> Unit,
         SettingRow(title = "Log out", subtitle = "Sign this app out of Spotify") { confirm = true }
         SettingRow(title = "Debug", subtitle = "The engine's log and tools", onClick = onDebug)
         SettingRow(title = AppInfo.LABEL, subtitle = "Version $version")
+        Spacer(Modifier.height(LocalBottomInset.current))
     }
     if (confirm) {
         AlertDialog(

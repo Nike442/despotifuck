@@ -29,6 +29,7 @@ import io.github.nike442.despotifuck.ui.playlists.SongMenuSheet
 import io.github.nike442.despotifuck.ui.playlists.menuItems
 import io.github.nike442.despotifuck.ui.playlists.ref
 import kotlinx.coroutines.launch
+import io.github.nike442.despotifuck.ui.theme.LocalBottomInset
 
 /** An artist: picture, Play / Shuffle (the artist's own mix), popular songs, and their releases. */
 @Composable
@@ -66,7 +67,7 @@ fun ArtistScreen(route: Route.Artist, library: SpotifyLibrary, songs: SongAction
         is LoadState.Failed -> ErrorBox(s.error, onRetry = { attempt++ })
         is LoadState.Loaded -> {
             val a = s.value
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current)) {
                 item {
                     ListHeader(
                         title = a.name.ifEmpty { route.name },

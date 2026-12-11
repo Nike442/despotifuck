@@ -40,6 +40,7 @@ import io.github.nike442.despotifuck.ui.playlists.menuItems
 import io.github.nike442.despotifuck.ui.playlists.ref
 import io.github.nike442.despotifuck.ui.playlists.removalFor
 import io.github.nike442.despotifuck.ui.theme.DsfColors
+import io.github.nike442.despotifuck.ui.theme.LocalBottomInset
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -262,7 +263,7 @@ fun TrackListScreen(
         return
     }
 
-    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 16.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current)) {
         item {
             ListHeader(
                 title = listName,

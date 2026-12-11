@@ -36,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,6 +47,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.RectangleShape
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import io.github.nike442.despotifuck.ui.theme.LocalBottomInset
+import io.github.nike442.despotifuck.ui.theme.LocalHaze
+import io.github.nike442.despotifuck.ui.theme.frosted
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -222,15 +231,21 @@ fun AppShell(
     // declared after the one above, so Back closes Now Playing first
     BackHandler(enabled = nowPlayingOpen && !loggedOut) { onNowPlaying(false) }
 
+    // M6: the screens (with the wash) are what the frosted panels blur; the mini-player and tab bar float over them
+    val haze = rememberHazeState()
+    val density = LocalDensity.current
+    var bottomPx by remember { mutableIntStateOf(0) }
+    CompositionLocalProvider(LocalHaze provides haze) {
     Box(Modifier.fillMaxSize().background(DsfColors.Background)) {
+        Box(Modifier.fillMaxSize().hazeSource(haze).background(DsfColors.Background)) {
         Box(Modifier.fillMaxWidth().height(GradientHeight).background(TopGradient))
         if (loggedOut) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                 LoginScreen(session, stats.canGoBack, a.onWebShown, a.onWebHidden, a.onPageBack, a.onStartOver)
             }
         } else {
-            Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                Box(Modifier.fillMaxWidth().weight(1f)) {
+            CompositionLocalProvider(LocalBottomInset provides with(density) { bottomPx.toDp() }) {
+                Box(Modifier.fillMaxSize().statusBarsPadding()) {
                     when (val top = nav.top) {
                         Route.Home -> HomeScreen(
                             data = home,
@@ -282,6 +297,11 @@ fun AppShell(
                         )
                     }
                 }
+            }
+        }
+        }
+        if (!loggedOut) {
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { bottomPx = it.height }) {
                 if (stats.title.isNotEmpty()) {
                     MiniPlayer(
                         title = stats.title,
@@ -346,12 +366,13 @@ fun AppShell(
             AddToPlaylistSheet(sheetSong, library, edits, onDismiss = { sheetFor = null })
         }
     }
+    }
 }
 
 @Composable
 private fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(DsfColors.Background).navigationBarsPadding().height(64.dp),
+        Modifier.fillMaxWidth().frosted(RectangleShape, edge = false).navigationBarsPadding().height(64.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TabItem(Icons.Filled.Home, "Home", selected == Tab.HOME) { onSelect(Tab.HOME) }

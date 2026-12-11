@@ -23,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.nike442.despotifuck.AppInfo
 import io.github.nike442.despotifuck.spotify.PlaylistSummary
 import io.github.nike442.despotifuck.ui.home.HomeData
@@ -31,6 +30,7 @@ import io.github.nike442.despotifuck.ui.home.HomeTiles
 import io.github.nike442.despotifuck.ui.nav.Route
 import io.github.nike442.despotifuck.ui.theme.DsfColors
 import io.github.nike442.despotifuck.ui.theme.DsfText
+import io.github.nike442.despotifuck.ui.theme.LocalBottomInset
 
 @Composable
 fun HomeScreen(
@@ -49,7 +49,7 @@ fun HomeScreen(
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             state = gridState,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp + LocalBottomInset.current),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxSize(),

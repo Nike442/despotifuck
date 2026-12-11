@@ -57,6 +57,7 @@ import io.github.nike442.despotifuck.ui.playlists.SongMenuSheet
 import io.github.nike442.despotifuck.ui.playlists.menuItems
 import io.github.nike442.despotifuck.ui.playlists.ref
 import io.github.nike442.despotifuck.ui.theme.DsfColors
+import io.github.nike442.despotifuck.ui.theme.LocalBottomInset
 import io.github.nike442.despotifuck.ui.theme.DsfShapes
 import io.github.nike442.despotifuck.ui.theme.DsfText
 import kotlinx.coroutines.delay
@@ -148,7 +149,7 @@ fun SearchScreen(
             else -> LazyColumn(
                 Modifier.fillMaxSize().imePadding(),
                 state = listState,
-                contentPadding = PaddingValues(bottom = 16.dp),
+                contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current),
             ) {
                 results.top?.let { top ->
                     item { SectionTitle("Top result") }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import io.github.nike442.despotifuck.ui.theme.LocalBottomInset
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -51,7 +52,7 @@ fun SpikeScreen(stats: SpikeStats, showWeb: Boolean, fullWeb: Boolean, session: 
         return
     }
 
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().padding(16.dp).padding(bottom = LocalBottomInset.current), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Debug", fontSize = 22.sp, fontWeight = FontWeight.Bold)
 
         if (stats.loggedIn == false && !showWeb) {

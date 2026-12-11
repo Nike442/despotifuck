@@ -25,7 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nike442.despotifuck.ui.theme.DsfColors
-import io.github.nike442.despotifuck.ui.theme.DsfShapes
+import io.github.nike442.despotifuck.ui.theme.frosted
 import io.github.nike442.despotifuck.ui.theme.DsfText
 
 /** The pill above the tabs: what's playing, with previous / play-pause / next. */
@@ -42,7 +42,7 @@ fun MiniPlayer(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier.fillMaxWidth().clip(DsfShapes.Pill).clickable(onClickLabel = "Open Now Playing", onClick = onOpen).background(DsfColors.Card).padding(start = 8.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        modifier.fillMaxWidth().frosted(RoundedCornerShape(16.dp)).clickable(onClickLabel = "Open Now Playing", onClick = onOpen).padding(start = 8.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val artShape = RoundedCornerShape(22.dp)

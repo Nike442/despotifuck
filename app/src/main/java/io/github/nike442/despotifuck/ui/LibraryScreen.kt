@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.nike442.despotifuck.spotify.PlaylistSummary
 import io.github.nike442.despotifuck.ui.theme.DsfColors
+import io.github.nike442.despotifuck.ui.theme.LocalBottomInset
 import io.github.nike442.despotifuck.ui.theme.DsfShapes
 import io.github.nike442.despotifuck.ui.theme.DsfText
 
@@ -44,7 +45,7 @@ fun LibraryScreen(
         when (playlists) {
             LoadState.Loading -> Spinner()
             is LoadState.Failed -> ErrorBox(playlists.error, onRetry)
-            is LoadState.Loaded -> LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 16.dp)) {
+            is LoadState.Loaded -> LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current)) {
                 items(playlists.value) { p -> PlaylistRow(p) { onOpen(p) } }
             }
         }

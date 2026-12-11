@@ -63,6 +63,8 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     implementation(libs.geckoview)
+    implementation(libs.haze)
+    implementation(libs.haze.blur)
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)
