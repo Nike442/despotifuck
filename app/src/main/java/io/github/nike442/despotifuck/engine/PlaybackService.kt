@@ -307,6 +307,11 @@ class PlaybackService : Service() {
      */
     fun send(command: String, byRule: Boolean = false) {
         if (!byRule) forgetVolumePause("$command pressed")
+        // the player reports a press a moment later; until then the sound rules go by what was asked
+        when (command) {
+            PlayerCommand.PLAY -> volumeRule.asked(true, android.os.SystemClock.elapsedRealtime())
+            PlayerCommand.PAUSE -> volumeRule.asked(false, android.os.SystemClock.elapsedRealtime())
+        }
         if (!throttle.allow(command)) {
             appendLog("diag: skip ignored (too fast)")
             return
