@@ -84,4 +84,18 @@ class HomeDataTest {
         assertNull(d.tilesLoaded(listOf(tile2)).snapshot())
         assertEquals(HomeSnapshot(listOf(tile2), listOf(pl2)), d.tilesLoaded(listOf(tile2)).playlistsLoaded(listOf(pl2)).snapshot())
     }
+
+    @Test
+    fun tilesFailed_thenLoaded_clearsTheNote() {
+        // a weak connection at start, then a good refresh a minute later: the note goes by itself
+        val d = HomeData.start(saved).playlistsLoaded(listOf(pl2)).tilesFailed("network").tilesLoaded(listOf(tile2))
+        assertNull(d.note)
+    }
+
+    @Test
+    fun bothFailed_oneLoaded_keepsTheNote() {
+        val d = HomeData.start(saved).tilesFailed("network").playlistsFailed("network").tilesLoaded(listOf(tile2))
+        assertEquals(HomeData.NOTE, d.note)
+        assertNull(d.playlistsLoaded(listOf(pl2)).note)
+    }
 }

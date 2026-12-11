@@ -118,3 +118,18 @@ test("forgetDevice_noDeviceUntilTheNewPageNamesOne", () => {
   s.observe("PUT", "https://gue1-spclient.spotify.com/track-playback/v1/devices/" + "e".repeat(40) + "/state", []);
   assert.equal(s.deviceId(), "e".repeat(40));
 });
+
+test("forgetLogin_nothingOfTheOldLoginIsUsedUntilTheNewPageLogsIn", () => {
+  // Log out: the old account's copied headers must not answer calls for the next login
+  const s = create(config);
+  s.observe("POST", API, headers("old"));
+  s.observe("PUT", "https://gue1-spclient.spotify.com/track-playback/v1/devices/" + "d".repeat(40) + "/state", []);
+  s.forgetLogin();
+  assert.equal(s.ready(), false);
+  assert.equal(s.headers(), null);
+  assert.equal(s.deviceId(), null);
+  assert.equal(s.spclient(), null);
+  assert.equal(s.tokenAgeMinutes(), null);
+  s.observe("POST", API, headers("new"));
+  assert.equal(s.ready(), true);
+});
