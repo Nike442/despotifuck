@@ -237,7 +237,7 @@ fun AppShell(
     val haze = rememberHazeState()
     val density = LocalDensity.current
     var bottomPx by remember { mutableIntStateOf(0) }
-    CompositionLocalProvider(LocalHaze provides haze, LocalMessages provides messages) {
+    CompositionLocalProvider(LocalHaze provides haze, LocalMessages provides messages, LocalStarting provides (stats.loggedIn == null)) {
     Box(Modifier.fillMaxSize().background(DsfColors.Background)) {
         Box(Modifier.fillMaxSize().hazeSource(haze).background(DsfColors.Background)) {
         Box(Modifier.fillMaxWidth().height(GradientHeight).background(TopGradient))

@@ -71,8 +71,12 @@ fun AddToPlaylistSheet(song: SongRef, library: SpotifyLibrary, edits: PlaylistEd
     val open = remember { booleanArrayOf(true) }
     DisposableEffect(Unit) { onDispose { open[0] = false } }
 
+    var asking by remember(song) { mutableStateOf(false) }
     LaunchedEffect(song, attempt) {
-        when (val r = library.editablePlaylists(song.uri)) {
+        asking = true
+        val answer = library.editablePlaylists(song.uri)
+        asking = false
+        when (val r = answer) {
             is CallResult.Ok -> state = state.loaded(r.value, edits.recent.value)
             is CallResult.Failed -> {
                 if (state.rows != null) messages.show(ErrorText.of(r.error))
@@ -127,7 +131,7 @@ fun AddToPlaylistSheet(song: SongRef, library: SpotifyLibrary, edits: PlaylistEd
                 val rows = state.rows
                 val error = state.error
                 when {
-                    rows == null && error != null -> ErrorBox(error, onRetry = { attempt++ }, modifier = Modifier.height(220.dp))
+                    rows == null && error != null -> ErrorBox(error, onRetry = { attempt++ }, modifier = Modifier.height(220.dp), retrying = asking)
                     rows == null -> Box(Modifier.fillMaxWidth().height(220.dp)) { Spinner() }
                     rows.isEmpty() -> Text(
                         "No playlists to add to.",
