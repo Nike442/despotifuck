@@ -30,4 +30,13 @@ class HomeAskTest {
         assertEquals(g.account + 1, g.logOutDone().account)
         assertEquals(g.account + 1, g.logOutDone().loggedOutSeen().account)
     }
+
+    @Test
+    fun waitOver_afterLogOut_letsHomeAskAgain() {
+        // Log out worked but the logged-out check never came: after WAIT_MS Home asks again (as the new account)
+        val gate = AccountGate().logOutDone().waitOver()
+        assertTrue(gate.mayAsk(loggedOut = false))
+        assertEquals(1, gate.account)
+        assertEquals(15_000L, AccountGate.WAIT_MS)
+    }
 }

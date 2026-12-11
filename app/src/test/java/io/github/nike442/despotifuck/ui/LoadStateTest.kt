@@ -87,4 +87,22 @@ class LoadStateTest {
         assertEquals(LoadState.Loaded(1), CallResult.Ok(1).toLoadState())
         assertEquals(LoadState.Failed("timeout"), CallResult.Failed("timeout").toLoadState())
     }
+
+    @Test
+    fun refreshFailed_keepsWhatWasShown() {
+        val shown: LoadState<String> = LoadState.Loaded("fixture name")
+        assertEquals(shown, shown.refreshedWith(LoadState.Failed("timeout")))
+    }
+
+    @Test
+    fun refreshLoaded_replaces() {
+        val shown: LoadState<String> = LoadState.Loaded("old")
+        assertEquals(LoadState.Loaded("new"), shown.refreshedWith(LoadState.Loaded("new")))
+    }
+
+    @Test
+    fun firstLoadFailed_showsTheError() {
+        assertEquals(LoadState.Failed("timeout"), (LoadState.Loading as LoadState<String>).refreshedWith(LoadState.Failed("timeout")))
+        assertEquals(LoadState.Failed("network"), (LoadState.Failed("timeout") as LoadState<String>).refreshedWith(LoadState.Failed("network")))
+    }
 }

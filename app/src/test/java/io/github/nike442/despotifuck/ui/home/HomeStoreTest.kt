@@ -3,9 +3,7 @@ package io.github.nike442.despotifuck.ui.home
 import io.github.nike442.despotifuck.spotify.HomeTile
 import io.github.nike442.despotifuck.spotify.PlaylistSummary
 import io.github.nike442.despotifuck.spotify.TileKind
-import io.github.nike442.despotifuck.ui.LoadState
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
