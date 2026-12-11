@@ -46,7 +46,7 @@ class GeckoEngine(
         private set
 
     private var mediaSession: MediaSession? = null
-    private var media = MediaState()
+    private val media = PageMedia()
     private var currentUrl: String = SpotifyConfig.HOME_URL
     private var desktop = true
 
@@ -80,7 +80,7 @@ class GeckoEngine(
     }
 
     /**
-     * Log out of Spotify: stop the music, clear spotify.com's cookies and site storage in the engine, then load the
+     * Log out of Spotify (the service has paused the music): clear spotify.com's cookies and site storage in the engine, then load the
      * player again; the login check then reports logged out and the login screen shows. [onDone] gets whether the
      * clearing worked. Nothing about the account is logged.
      */
@@ -91,6 +91,9 @@ class GeckoEngine(
         runtime.storageController.clearDataFromBaseDomain("spotify.com", flags).accept(
             {
                 onLog("logout: done")
+                // the old page's late callbacks (its pause, its media session going away) carry no song any more
+                media.forget()
+                mediaSession = null
                 session.loadUri(SpotifyConfig.HOME_URL)
                 onDone(true)
             },
@@ -181,11 +184,11 @@ class GeckoEngine(
 
             override fun onDeactivated(session: GeckoSession, mediaSession: MediaSession) {
                 this@GeckoEngine.mediaSession = null
-                publish(media.copy(playing = false))
+                publish { it.copy(playing = false) }
             }
 
             override fun onMetadata(session: GeckoSession, mediaSession: MediaSession, meta: MediaSession.Metadata) {
-                publish(media.copy(title = meta.title.orEmpty(), artist = meta.artist.orEmpty(), album = meta.album.orEmpty()))
+                publish { it.copy(title = meta.title.orEmpty(), artist = meta.artist.orEmpty(), album = meta.album.orEmpty()) }
                 val art = meta.artwork
                 if (art == null) {
                     onArtwork(null)
@@ -194,12 +197,12 @@ class GeckoEngine(
                 }
             }
 
-            override fun onPlay(session: GeckoSession, mediaSession: MediaSession) = publish(media.copy(playing = true))
-            override fun onPause(session: GeckoSession, mediaSession: MediaSession) = publish(media.copy(playing = false))
-            override fun onStop(session: GeckoSession, mediaSession: MediaSession) = publish(media.copy(playing = false))
+            override fun onPlay(session: GeckoSession, mediaSession: MediaSession) = publish { it.copy(playing = true) }
+            override fun onPause(session: GeckoSession, mediaSession: MediaSession) = publish { it.copy(playing = false) }
+            override fun onStop(session: GeckoSession, mediaSession: MediaSession) = publish { it.copy(playing = false) }
 
             override fun onPositionState(session: GeckoSession, mediaSession: MediaSession, state: MediaSession.PositionState) {
-                publish(media.copy(positionMs = (state.position * 1000).toLong(), durationMs = (state.duration * 1000).toLong()))
+                publish { it.copy(positionMs = (state.position * 1000).toLong(), durationMs = (state.duration * 1000).toLong()) }
             }
         }
         s.open(runtime)
@@ -210,16 +213,15 @@ class GeckoEngine(
         return s
     }
 
-    private fun publish(state: MediaState) {
-        media = state
-        onMedia(state)
+    private fun publish(change: (MediaState) -> MediaState) {
+        onMedia(media.update(change))
     }
 
     /** Part of the engine under the page died (the sound part): the page can't play again, so rebuild it. */
     fun rebuildPlayer(reason: String, resume: Boolean) = replaceSession(reason, resume)
 
     /** Gecko lost the page's process: open a fresh session on the same page and let the UI re-attach. */
-    private fun replaceSession(reason: String, resume: Boolean = media.playing) {
+    private fun replaceSession(reason: String, resume: Boolean = media.state.playing) {
         onLog("diag: $reason — rebuilding the player")
         val url = currentUrl
         mediaSession = null

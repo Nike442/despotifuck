@@ -89,6 +89,7 @@ import io.github.nike442.despotifuck.ui.playlists.SongRef
 import io.github.nike442.despotifuck.ui.playlists.UndoSnackbarHost
 import io.github.nike442.despotifuck.ui.theme.DsfColors
 import io.github.nike442.despotifuck.ui.theme.GradientHeight
+import io.github.nike442.despotifuck.ui.theme.PanelColors
 import io.github.nike442.despotifuck.ui.theme.SongWash
 import io.github.nike442.despotifuck.ui.theme.WashState
 import io.github.nike442.despotifuck.ui.theme.coverSwatches
@@ -419,7 +420,7 @@ private fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
 
 @Composable
 private fun RowScope.TabItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
-    val color = if (selected) DsfColors.Accent else DsfColors.TextSecondary
+    val color = Color(if (selected) PanelColors.SELECTED else PanelColors.SECONDARY)
     Column(
         Modifier.weight(1f).fillMaxHeight().clickable(onClick = onClick),
         verticalArrangement = Arrangement.Center,

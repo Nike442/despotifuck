@@ -60,8 +60,17 @@ object SongWash {
     }
 }
 
-/** The wash being shown: a new song's cover changes it; ads and covers without colours leave it as it was. */
-data class WashState(val wash: Wash? = null) {
-    fun coverSeen(colors: Wash?, inAd: Boolean): WashState = if (inAd || colors == null) this else copy(wash = colors)
+/**
+ * The wash being shown: a new song's cover changes it; ads and covers without colours leave it as it was. The ad's
+ * picture is remembered, because the ad ends before the next song's cover arrives and it is seen once more then.
+ */
+data class WashState(val wash: Wash? = null, val adColours: Wash? = null) {
+    fun coverSeen(colors: Wash?, inAd: Boolean): WashState = when {
+        colors == null -> this
+        inAd -> copy(adColours = colors)
+        colors == adColours -> this
+        else -> copy(wash = colors, adColours = null)
+    }
+
     val shown: Wash get() = wash ?: SongWash.Default
 }

@@ -29,7 +29,7 @@ val LocalHaze = staticCompositionLocalOf<HazeState?> { null }
 val LocalBottomInset = compositionLocalOf { 0.dp }
 
 /** M6 "Frosted" (Niko's pick from the sketch): a dark, slightly see-through tint over a strong blur. */
-private val FrostTint = Color(0x8C1E1622)
+private val FrostTint = Color(PanelColors.TINT)
 private val FrostEdge = Color.White.copy(alpha = 0.12f)
 private val CardFill = Color.White.copy(alpha = 0.09f)
 

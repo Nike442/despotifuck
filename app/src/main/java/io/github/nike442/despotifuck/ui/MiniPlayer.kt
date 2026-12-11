@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -25,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nike442.despotifuck.ui.theme.DsfColors
+import io.github.nike442.despotifuck.ui.theme.PanelColors
 import io.github.nike442.despotifuck.ui.theme.frosted
 import io.github.nike442.despotifuck.ui.theme.DsfText
 
@@ -60,7 +62,7 @@ fun MiniPlayer(
         }
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
             Text(title, style = DsfText.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(artist, style = DsfText.RowSubtitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(artist, style = DsfText.RowSubtitle.copy(color = Color(PanelColors.SECONDARY)), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Control("⏮", "Previous", onPrev)
         Control(if (playing) "⏸" else "▶", if (playing) "Pause" else "Play", onPlayPause)
