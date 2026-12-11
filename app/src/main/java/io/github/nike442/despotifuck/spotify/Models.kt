@@ -6,7 +6,13 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-data class Me(val userId: String, val name: String)
+data class Me(val userId: String, val name: String, val imageUrl: String? = null)
+
+/** M4: the kinds of Spotify's Home tiles the app can open. */
+enum class TileKind { Playlist, Album, Artist, Liked }
+
+/** One of Spotify's Home tiles (the top of its Home). */
+data class HomeTile(val kind: TileKind, val uri: String, val name: String, val imageUrl: String?)
 
 data class PlaylistSummary(val uri: String, val name: String, val owner: String, val imageUrl: String?)
 
@@ -118,7 +124,22 @@ data class EditableEntry(val uri: String, val name: String, val imageUrl: String
 object Models {
     private const val VERSION = 1
 
-    fun me(o: JSONObject): Me = read(o) { Me(it.getString("userId"), it.getString("name")) }
+    fun me(o: JSONObject): Me = read(o) { Me(it.getString("userId"), it.getString("name"), it.stringOrNull("imageUrl")) }
+
+    /** Spotify's Home tiles; a kind this app doesn't know is left out. */
+    fun homeTiles(o: JSONObject): List<HomeTile> = read(o) { r ->
+        r.getJSONArray("tiles").objects { t ->
+            tileKind(t.getString("kind"))?.let { HomeTile(it, t.getString("uri"), t.optString("name"), t.stringOrNull("imageUrl")) }
+        }.filterNotNull()
+    }
+
+    private fun tileKind(wire: String): TileKind? = when (wire) {
+        "playlist" -> TileKind.Playlist
+        "album" -> TileKind.Album
+        "artist" -> TileKind.Artist
+        "liked" -> TileKind.Liked
+        else -> null
+    }
 
     fun playlistPage(o: JSONObject): Page<PlaylistSummary> = read(o) { page(it, ::playlistSummary) }
 

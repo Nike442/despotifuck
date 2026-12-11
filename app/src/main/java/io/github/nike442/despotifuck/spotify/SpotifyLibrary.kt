@@ -19,6 +19,9 @@ class SpotifyLibrary(
 ) {
     suspend fun me(): CallResult<Me> = get("me", JSONObject(), Models::me)
 
+    /** M4: the tiles at the top of Spotify's own Home. */
+    suspend fun homeTiles(): CallResult<List<HomeTile>> = get("home.tiles", JSONObject(), Models::homeTiles)
+
     /** Every playlist in the library (folders flattened), asked for [PLAYLIST_PAGE] at a time. */
     suspend fun playlists(): CallResult<List<PlaylistSummary>> {
         val all = mutableListOf<PlaylistSummary>()
