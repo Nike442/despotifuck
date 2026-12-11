@@ -1,15 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- M0 placeholder icon: white "DF" on #3B1F3A (final icon is an M6 task). -->
+<!-- M6 icon C: a black middle finger outlined in white, over the green/red split (a nod to Spotifuck's red and black). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- D -->
-    <path android:fillColor="#FFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M34,38h8c9,0 14,6 14,16s-5,16 -14,16h-8z M39,43v22h3c6,0 9,-4 9,-11s-3,-11 -9,-11z" />
-    <!-- F -->
-    <path android:fillColor="#FFFFFF"
-        android:pathData="M60,38h16v5h-11v8h10v5h-10v14h-5z" />
+    <group android:pivotX="54" android:pivotY="52" android:scaleX="0.82" android:scaleY="0.82" android:translateY="3">
+        <!-- middle finger -->
+        <path android:fillColor="#111111" android:strokeColor="#FFFFFF" android:strokeWidth="2.6" android:strokeLineJoin="round" android:pathData="M54,18h0a7,7 0,0 1,7,7v28a7,7 0,0 1,-7,7h0a7,7 0,0 1,-7,-7v-28a7,7 0,0 1,7,-7z" />
+        <!-- palm -->
+        <path android:fillColor="#111111" android:strokeColor="#FFFFFF" android:strokeWidth="2.6" android:strokeLineJoin="round" android:pathData="M44,56h29a11,11 0,0 1,11,11v8a11,11 0,0 1,-11,11h-29a11,11 0,0 1,-11,-11v-8a11,11 0,0 1,11,-11z" />
+        <!-- index finger -->
+        <path android:fillColor="#111111" android:strokeColor="#FFFFFF" android:strokeWidth="2.6" android:strokeLineJoin="round" android:pathData="M40,46h0a7,7 0,0 1,7,7v4a7,7 0,0 1,-7,7h0a7,7 0,0 1,-7,-7v-4a7,7 0,0 1,7,-7z" />
+        <!-- ring finger -->
+        <path android:fillColor="#111111" android:strokeColor="#FFFFFF" android:strokeWidth="2.6" android:strokeLineJoin="round" android:pathData="M67.5,46h0a6.5,6.5 0,0 1,6.5,6.5v5a6.5,6.5 0,0 1,-6.5,6.5h0a6.5,6.5 0,0 1,-6.5,-6.5v-5a6.5,6.5 0,0 1,6.5,-6.5z" />
+        <!-- little finger -->
+        <path android:fillColor="#111111" android:strokeColor="#FFFFFF" android:strokeWidth="2.6" android:strokeLineJoin="round" android:pathData="M79,50h0a5,5 0,0 1,5,5v5a5,5 0,0 1,-5,5h0a5,5 0,0 1,-5,-5v-5a5,5 0,0 1,5,-5z" />
+        <group android:rotation="-25" android:pivotX="38" android:pivotY="68">
+            <!-- thumb -->
+            <path android:fillColor="#111111" android:strokeColor="#FFFFFF" android:strokeWidth="2.6" android:strokeLineJoin="round" android:pathData="M30,62h16a6,6 0,0 1,6,6v0a6,6 0,0 1,-6,6h-16a6,6 0,0 1,-6,-6v0a6,6 0,0 1,6,-6z" />
+        </group>
+    </group>
 </vector>

@@ -60,7 +60,7 @@ class LiveChip(private val context: Context, private val onLog: (String) -> Unit
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val notification = Notification.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_dsf)
             .setContentTitle(title)
             .setContentText(artist)
             .setShortCriticalText(title)

@@ -175,7 +175,7 @@ class SystemMediaSession(
             button(android.R.drawable.ic_media_play, "Play", SystemMediaState.BUTTON_PLAY)
         }
         return Notification.Builder(service, CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_dsf)
             .setContentTitle(m.title)
             .setContentText(m.artist)
             .setLargeIcon(art)
