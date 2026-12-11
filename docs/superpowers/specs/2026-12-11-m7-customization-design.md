@@ -1,6 +1,6 @@
 # M7: Customization (design)
 
-Date: 2026-12-11. Status: draft for Niko's approval. Follows M6 (polish, `2026-12-10-m6-polish-design.md`).
+Date: 2026-12-11. Status: approved by Niko (2026-12-11). Follows M6 (polish, `2026-12-10-m6-polish-design.md`).
 
 ## Intent
 
