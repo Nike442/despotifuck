@@ -13,6 +13,12 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.IconButton
+import io.github.nike442.despotifuck.ui.nav.Tab
+import io.github.nike442.despotifuck.ui.nav.icon
+import io.github.nike442.despotifuck.ui.nav.label
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -86,6 +92,11 @@ fun CustomizationScreen(
         }
 
         SectionHeading("Tabs")
+        Text("The first tab is where the app opens.", style = DsfText.RowSubtitle, modifier = Modifier.padding(horizontal = 16.dp))
+        custom.tabs.forEachIndexed { i, tab ->
+            TabOrderRow(i + 1, tab, canUp = i > 0, canDown = i < custom.tabs.lastIndex,
+                onUp = { onChange { it.moveTab(tab, -1) } }, onDown = { onChange { it.moveTab(tab, +1) } })
+        }
 
         SectionHeading("Sound")
 
@@ -127,6 +138,22 @@ internal fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChan
                 uncheckedBorderColor = DsfColors.TextSecondary,
             ),
         )
+    }
+}
+
+/** One tab in the order, with its place number and up / down arrows. */
+@Composable
+private fun TabOrderRow(place: Int, tab: Tab, canUp: Boolean, canDown: Boolean, onUp: () -> Unit, onDown: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("$place", style = DsfText.RowSubtitle, modifier = Modifier.width(20.dp))
+        Icon(tab.icon, contentDescription = null, tint = DsfColors.TextSecondary)
+        Text(tab.label, style = DsfText.RowTitle, modifier = Modifier.weight(1f).padding(start = 12.dp))
+        IconButton(onClick = onUp, enabled = canUp) {
+            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Move ${tab.label} up", tint = DsfColors.Text.copy(alpha = if (canUp) 1f else 0.25f))
+        }
+        IconButton(onClick = onDown, enabled = canDown) {
+            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Move ${tab.label} down", tint = DsfColors.Text.copy(alpha = if (canDown) 1f else 0.25f))
+        }
     }
 }
 

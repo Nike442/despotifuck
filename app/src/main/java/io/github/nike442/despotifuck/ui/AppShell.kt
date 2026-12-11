@@ -26,11 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -97,6 +92,8 @@ import io.github.nike442.despotifuck.ui.settings.CustomizationScreen
 import io.github.nike442.despotifuck.ui.settings.CustomizationStore
 import io.github.nike442.despotifuck.ui.settings.CustomColoursScreen
 import io.github.nike442.despotifuck.ui.settings.backgroundWash
+import io.github.nike442.despotifuck.ui.nav.icon
+import io.github.nike442.despotifuck.ui.nav.label
 import io.github.nike442.despotifuck.ui.theme.WashState
 import io.github.nike442.despotifuck.ui.theme.coverSwatches
 import androidx.compose.animation.animateColorAsState
@@ -132,7 +129,17 @@ fun AppShell(
     a: ShellActions,
     debug: @Composable () -> Unit,
 ) {
-    var nav by remember { mutableStateOf(Nav.start()) }
+    val toastContext = LocalContext.current
+    // M7: Niko's customization (look, background, tab order, sound rules), saved as he changes it; Log out keeps it
+    val customStore = remember { CustomizationStore(toastContext.getSharedPreferences(CustomizationStore.FILE, Context.MODE_PRIVATE).asKeyValue()) }
+    var custom by remember { mutableStateOf(customStore.load()) }
+    // the app opens on the first tab in Niko's order
+    var nav by remember { mutableStateOf(Nav.start(custom.tabs.first())) }
+    val changeCustom: ((Customization) -> Customization) -> Unit = { change ->
+        custom = change(custom).also(customStore::save)
+        // the first tab is where Back from another tab lands
+        nav = nav.withFirst(custom.tabs.first())
+    }
     var playlistsAttempt by remember { mutableIntStateOf(0) }
     val loggedOut = stats.loggedIn == false
     // kept here, not in the screens, so Back from a playlist returns to the same spot
@@ -145,7 +152,6 @@ fun AppShell(
     var nowPlaying by remember { mutableStateOf(NowPlayingState()) }
     // M6: the colour wash behind the screens (the playing song's cover colours)
     var wash by remember { mutableStateOf(WashState()) }
-    val toastContext = LocalContext.current
     val shellScope = rememberCoroutineScope()
     // M3b: playlist changes and their Undo messages, shared by Now Playing, the sheet and the lists. M6: the app's
     // other short messages show the same way (launched here, so a closing screen or sheet doesn't cut them short).
@@ -160,10 +166,6 @@ fun AppShell(
     // M4: the last Home (tiles and playlists) shows at once, then Spotify's fresh answers replace it and are saved
     val homeStore = remember { HomeStore(toastContext.getSharedPreferences(HomeStore.FILE, Context.MODE_PRIVATE).asKeyValue()) }
     var home by remember { mutableStateOf(HomeData.start(homeStore.load())) }
-    // M7: Niko's customization (look, background, tab order, sound rules), saved as he changes it; Log out keeps it
-    val customStore = remember { CustomizationStore(toastContext.getSharedPreferences(CustomizationStore.FILE, Context.MODE_PRIVATE).asKeyValue()) }
-    var custom by remember { mutableStateOf(customStore.load()) }
-    val changeCustom: ((Customization) -> Customization) -> Unit = { change -> custom = change(custom).also(customStore::save) }
     // Spotify's tiles are asked when Home is shown, at most once a minute (Retry starts a fresh count)
     var tileRefresh by remember { mutableStateOf(TileRefresh()) }
     var tilesAsk by remember { mutableIntStateOf(0) }
@@ -196,7 +198,7 @@ fun AppShell(
                 forgetAccount(homeStore, toastContext.getSharedPreferences(PLAYLISTS_PREFS, Context.MODE_PRIVATE).asKeyValue())
                 gate = gate.logOutDone()
                 tilesAsk = 0
-                nav = Nav.start()
+                nav = Nav.start(custom.tabs.first())
                 // the old account's search, song screen and colours go too
                 search = SearchState()
                 nowPlaying = NowPlayingState()
@@ -371,7 +373,7 @@ fun AppShell(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                     )
                 }
-                BottomBar(nav.tab) { nav = nav.select(it) }
+                BottomBar(custom.tabs, nav.tab) { nav = nav.select(it) }
             }
         }
         if (library != null && lyricsLoader != null) {
@@ -426,15 +428,13 @@ fun AppShell(
 }
 
 @Composable
-private fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
+private fun BottomBar(tabs: List<Tab>, selected: Tab, onSelect: (Tab) -> Unit) {
     Row(
         Modifier.fillMaxWidth().frosted(RectangleShape, edge = false).navigationBarsPadding().height(64.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TabItem(Icons.Filled.Home, "Home", selected == Tab.HOME) { onSelect(Tab.HOME) }
-        TabItem(Icons.Filled.Search, "Search", selected == Tab.SEARCH) { onSelect(Tab.SEARCH) }
-        TabItem(Icons.AutoMirrored.Filled.List, "Library", selected == Tab.LIBRARY) { onSelect(Tab.LIBRARY) }
-        TabItem(Icons.Filled.Settings, "Settings", selected == Tab.SETTINGS) { onSelect(Tab.SETTINGS) }
+        // M7: in Niko's order
+        tabs.forEach { tab -> TabItem(tab.icon, tab.label, selected == tab) { onSelect(tab) } }
     }
 }
 

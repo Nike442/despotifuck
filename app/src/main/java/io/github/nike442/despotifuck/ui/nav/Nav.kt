@@ -17,8 +17,11 @@ sealed interface Route {
     data object CustomColours : Route
 }
 
-/** Where the app is: a stack of screens whose first entry is the current tab's root. */
-data class Nav(val stack: List<Route>) {
+/**
+ * Where the app is: a stack of screens whose first entry is the current tab's root. [first] is the first tab in
+ * Niko's order (M7): where the app opens and where Back from another tab's root lands.
+ */
+data class Nav(val stack: List<Route>, val first: Tab = Tab.HOME) {
     init {
         require(stack.isNotEmpty()) { "empty navigation stack" }
     }
@@ -34,19 +37,22 @@ data class Nav(val stack: List<Route>) {
         }
 
     /** That tab's root alone (also when it is already the current tab). */
-    fun select(tab: Tab): Nav = Nav(listOf(root(tab)))
+    fun select(tab: Tab): Nav = Nav(listOf(root(tab)), first)
 
-    fun push(r: Route): Nav = Nav(stack + r)
+    fun push(r: Route): Nav = copy(stack = stack + r)
 
-    /** One screen back; from another tab's root to Home; null at Home's root (the app closes). */
+    /** The same place, with Back now landing on [tab] (the tab order changed). */
+    fun withFirst(tab: Tab): Nav = copy(first = tab)
+
+    /** One screen back; from another tab's root to the first tab; null at the first tab's root (the app closes). */
     fun back(): Nav? = when {
-        stack.size > 1 -> Nav(stack.dropLast(1))
-        top != Route.Home -> start()
+        stack.size > 1 -> copy(stack = stack.dropLast(1))
+        top != root(first) -> select(first)
         else -> null
     }
 
     companion object {
-        fun start() = Nav(listOf(Route.Home))
+        fun start(first: Tab = Tab.HOME) = Nav(listOf(root(first)), first)
 
         private fun root(tab: Tab): Route = when (tab) {
             Tab.HOME -> Route.Home
