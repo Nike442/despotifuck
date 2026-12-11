@@ -3,6 +3,9 @@ package io.github.nike442.despotifuck.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.SystemClock
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -52,10 +55,12 @@ import io.github.nike442.despotifuck.spotify.SpotifyLibrary
 import io.github.nike442.despotifuck.ui.nav.Nav
 import io.github.nike442.despotifuck.spotify.CallResult
 import io.github.nike442.despotifuck.spotify.Me
+import io.github.nike442.despotifuck.ui.home.AccountGate
 import io.github.nike442.despotifuck.ui.home.HomeData
 import io.github.nike442.despotifuck.ui.home.HomeStore
 import io.github.nike442.despotifuck.ui.home.TileRefresh
 import io.github.nike442.despotifuck.ui.home.asKeyValue
+import io.github.nike442.despotifuck.ui.home.homeShown
 import io.github.nike442.despotifuck.ui.nav.Route
 import io.github.nike442.despotifuck.ui.settings.PLAYLISTS_PREFS
 import io.github.nike442.despotifuck.ui.settings.SettingsScreen
@@ -86,6 +91,9 @@ class ShellActions(
     val onWebHidden: () -> Unit,
     /** Log out of Spotify in the engine; the callback gets whether it worked. */
     val onLogOut: ((Boolean) -> Unit) -> Unit,
+    /** The login screen: Back one page inside Spotify's pages, and load the login page again. */
+    val onPageBack: () -> Unit,
+    val onStartOver: () -> Unit,
 )
 
 /** The app: tabs (Home, Search, Library), the screen on top of the current tab, the mini-player, the login gate. */
@@ -133,9 +141,10 @@ fun AppShell(
     val shellScope = rememberCoroutineScope()
     // M3b: playlist changes and their Undo messages, shared by Now Playing, the sheet and the lists
     val snackbar = remember { SnackbarHostState() }
-    // counted up at Log out, so the playlist edits start again from the cleared "recently used" order
-    var account by remember { mutableIntStateOf(0) }
-    val edits = remember(library, account) {
+    // whose answers count: Log out starts a new account (the playlist edits then start again from the cleared
+    // "recently used" order) and nothing is asked until the login check has seen the logout
+    var gate by remember { mutableStateOf(AccountGate()) }
+    val edits = remember(library, gate.account) {
         library?.let { PlaylistEdits(it, shellScope, snackbar, toastContext.getSharedPreferences(PLAYLISTS_PREFS, Context.MODE_PRIVATE)) }
     }
     // Settings: the account (name, picture), loaded each time Settings opens
@@ -153,10 +162,8 @@ fun AppShell(
         a.onLogOut { ok ->
             if (ok) {
                 forgetAccount(homeStore, toastContext.getSharedPreferences(PLAYLISTS_PREFS, Context.MODE_PRIVATE).asKeyValue())
-                home = HomeData.start(null)
-                me = LoadState.Loading
-                tileRefresh = TileRefresh()
-                account++
+                gate = gate.logOutDone()
+                tilesAsk = 0
                 nav = Nav.start()
             } else {
                 Toast.makeText(toastContext, "Couldn't log out. Try again.", Toast.LENGTH_SHORT).show()
@@ -172,9 +179,18 @@ fun AppShell(
         edits?.applied?.collect { e -> if (e is PlaylistEdit.Liked) nowPlaying = nowPlaying.withLiked(e.song, e.liked) }
     }
 
+    // Logged out (by Log out, or by Spotify): forget what Home showed, so the next login starts afresh.
+    LaunchedEffect(loggedOut) {
+        if (!loggedOut) return@LaunchedEffect
+        if (gate.loggingOut) gate = gate.loggedOutSeen()
+        home = HomeData.start(null)
+        me = LoadState.Loading
+        tileRefresh = TileRefresh()
+    }
+
     // One list for Home and Library, loaded once (again after logging in, or on Retry).
-    LaunchedEffect(library, playlistsAttempt, loggedOut) {
-        if (library == null || loggedOut) return@LaunchedEffect
+    LaunchedEffect(library, playlistsAttempt, loggedOut, gate) {
+        if (library == null || !gate.mayAsk(loggedOut)) return@LaunchedEffect
         home = when (val r = retryWhileStarting { library.playlists() }) {
             is CallResult.Ok -> home.playlistsLoaded(r.value)
             is CallResult.Failed -> home.playlistsFailed(r.error)
@@ -184,13 +200,16 @@ fun AppShell(
 
     // Home shown (at start, or back from another page): ask for Spotify's tiles if a minute has passed. The asking
     // itself runs in its own effect, so leaving Home doesn't cancel an answer on its way.
-    val onHome = nav.top == Route.Home
-    LaunchedEffect(onHome, library, loggedOut, tileRefresh) {
-        if (onHome && library != null && !loggedOut && tileRefresh.shouldAsk(SystemClock.elapsedRealtime())) tilesAsk++
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val shown = homeShown(nav.top, nowPlayingOpen, lifecycleState.isAtLeast(Lifecycle.State.RESUMED))
+    val mayAsk = gate.mayAsk(loggedOut)
+    LaunchedEffect(shown, library, mayAsk, tileRefresh) {
+        if (shown && library != null && mayAsk && tileRefresh.shouldAsk(SystemClock.elapsedRealtime())) tilesAsk++
     }
-    LaunchedEffect(tilesAsk) {
+    // keyed on the account too: an answer asked before Log out is dropped
+    LaunchedEffect(tilesAsk, gate.account) {
         val lib = library
-        if (tilesAsk == 0 || lib == null) return@LaunchedEffect
+        if (tilesAsk == 0 || lib == null || !mayAsk) return@LaunchedEffect
         home = when (val r = retryWhileStarting { lib.homeTiles() }) {
             is CallResult.Ok -> home.tilesLoaded(r.value)
             is CallResult.Failed -> home.tilesFailed(r.error)
@@ -206,7 +225,7 @@ fun AppShell(
         Box(Modifier.fillMaxWidth().height(GradientHeight).background(TopGradient))
         if (loggedOut) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                LoginScreen(session, a.onWebShown, a.onWebHidden)
+                LoginScreen(session, stats.canGoBack, a.onWebShown, a.onWebHidden, a.onPageBack, a.onStartOver)
             }
         } else {
             Column(Modifier.fillMaxSize().statusBarsPadding()) {

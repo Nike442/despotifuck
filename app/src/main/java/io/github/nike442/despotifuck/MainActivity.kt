@@ -97,6 +97,8 @@ class MainActivity : ComponentActivity() {
                         onWebShown = onWebShown,
                         onWebHidden = onWebHidden,
                         onLogOut = { done -> svc?.engine?.logOut(done) ?: done(false) },
+                        onPageBack = { svc?.engine?.goBack() },
+                        onStartOver = { svc?.engine?.reload() },
                     ),
                     debug = {
                         SpikeScreen(

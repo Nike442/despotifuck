@@ -15,18 +15,28 @@ data class HomeData(
     private val fromSaved: Boolean,
     private val freshTiles: Boolean = false,
     private val freshPlaylists: Boolean = false,
+    // the part whose refresh failed while an older copy of it is on screen; the note shows while either is set
+    private val tilesStale: Boolean = false,
+    private val playlistsStale: Boolean = false,
 ) {
-    fun tilesLoaded(t: List<HomeTile>): HomeData = copy(tiles = t, freshTiles = true)
+    fun tilesLoaded(t: List<HomeTile>): HomeData = copy(tiles = t, freshTiles = true, tilesStale = false).noted()
 
     fun tilesFailed(error: String): HomeData =
-        if (fromSaved && tiles != null) copy(note = NOTE) else copy(tiles = tiles ?: emptyList())
+        if (fromSaved && tiles != null) copy(tilesStale = true).noted() else copy(tiles = tiles ?: emptyList())
 
-    fun playlistsLoaded(p: List<PlaylistSummary>): HomeData = copy(playlists = LoadState.Loaded(p), freshPlaylists = true)
+    fun playlistsLoaded(p: List<PlaylistSummary>): HomeData =
+        copy(playlists = LoadState.Loaded(p), freshPlaylists = true, playlistsStale = false).noted()
 
     fun playlistsFailed(error: String): HomeData =
-        if (fromSaved && playlists is LoadState.Loaded) copy(note = NOTE) else copy(playlists = LoadState.Failed(error))
+        if (fromSaved && playlists is LoadState.Loaded) copy(playlistsStale = true).noted()
+        else copy(playlists = LoadState.Failed(error))
 
-    fun retrying(): HomeData = copy(note = null, playlists = if (playlists is LoadState.Failed) LoadState.Loading else playlists)
+    fun retrying(): HomeData = copy(
+        note = null, tilesStale = false, playlistsStale = false,
+        playlists = if (playlists is LoadState.Failed) LoadState.Loading else playlists,
+    )
+
+    private fun noted(): HomeData = copy(note = if (tilesStale || playlistsStale) NOTE else null)
 
     /** What to save: only a Home that came fresh from Spotify in full. */
     fun snapshot(): HomeSnapshot? {

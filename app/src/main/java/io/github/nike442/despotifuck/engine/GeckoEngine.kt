@@ -35,6 +35,8 @@ class GeckoEngine(
     private val onArtwork: (Bitmap?) -> Unit,
     /** The page was rebuilt; [resume]: it was playing (the service plays the song again: a fresh page can't). */
     private val onSessionReplaced: (resume: Boolean) -> Unit,
+    /** Whether the page has a page to go back to (Spotify's login steps, e.g. its "are you a human" check). */
+    private val onCanGoBack: (Boolean) -> Unit = {},
 ) {
     private val runtime: GeckoRuntime = runtimeFor(context)
 
@@ -82,6 +84,7 @@ class GeckoEngine(
      */
     fun logOut(onDone: (Boolean) -> Unit) {
         pause()
+        postToExtension(org.json.JSONObject().put("cmd", "logout"))
         val flags = StorageController.ClearFlags.COOKIES or StorageController.ClearFlags.DOM_STORAGES or
             StorageController.ClearFlags.SITE_DATA
         runtime.storageController.clearDataFromBaseDomain("spotify.com", flags).accept(
@@ -96,6 +99,9 @@ class GeckoEngine(
             },
         )
     }
+
+    /** Back one page inside the web page (the login screen's Back). */
+    fun goBack() = session.goBack()
 
     fun loadTestPage() {
         onLog("diag: loading test page")
@@ -146,6 +152,9 @@ class GeckoEngine(
             override fun onPageStop(session: GeckoSession, success: Boolean) {
                 onLog("diag: page finished (success=$success)")
             }
+        }
+        s.navigationDelegate = object : GeckoSession.NavigationDelegate {
+            override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) = this@GeckoEngine.onCanGoBack(canGoBack)
         }
         s.contentDelegate = object : GeckoSession.ContentDelegate {
             override fun onCrash(session: GeckoSession) = replaceSession("page process crashed")

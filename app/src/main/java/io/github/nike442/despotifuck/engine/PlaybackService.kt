@@ -26,6 +26,8 @@ data class SpikeStats(
     val artist: String = "",
     val playing: Boolean = false,
     val loggedIn: Boolean? = null,
+    /** The page has a page to go back to (the login screen's Back). */
+    val canGoBack: Boolean = false,
     val trackChanges: Int = 0,
     val trackChangesScreenOff: Int = 0,
     val adsMuted: Int = 0,
@@ -135,6 +137,7 @@ class PlaybackService : Service() {
                 mediaSession.setArtwork(it)
                 _art.value = it
             },
+            onCanGoBack = { can -> _stats.update { it.copy(canGoBack = can) } },
             onSessionReplaced = { resume ->
                 if (resume) scope.launch { resumeSong(Resume.plan((library.playerState() as? CallResult.Ok)?.value, positionNow())) }
                 pageStartedAt = System.currentTimeMillis()
