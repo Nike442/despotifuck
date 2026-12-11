@@ -1,8 +1,23 @@
 package io.github.nike442.despotifuck.engine
 
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.database.ContentObserver
+import android.media.AudioAttributes
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.media.AudioPlaybackConfiguration
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import androidx.core.content.ContextCompat
+import io.github.nike442.despotifuck.ui.home.asKeyValue
+import io.github.nike442.despotifuck.ui.settings.Customization
+import io.github.nike442.despotifuck.ui.settings.CustomizationStore
 import android.graphics.Bitmap
 import android.os.Binder
 import android.os.IBinder
@@ -119,6 +134,34 @@ class PlaybackService : Service() {
         liveChip.update(if (inAd) "Ad (muted)" else m.title, m.artist, m.playing, progress)
     }
 
+    // M7: the sound rules (pause at zero volume, and play again when it's turned up within 5 minutes; pause when
+    // headphones disconnect). They press pause and play through send(), like any other press.
+    private val volumeRule = VolumeRule()
+    private lateinit var audio: AudioManager
+    private var lastVolume: Pair<Int, String>? = null
+    private val volumeObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) = checkVolume()
+    }
+    private val soundReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                AudioManager.ACTION_AUDIO_BECOMING_NOISY -> onHeadphonesGone()
+                VOLUME_CHANGED -> checkVolume()
+            }
+        }
+    }
+    private val deviceCallback = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = forgetVolumePause("sound output changed")
+        override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = forgetVolumePause("sound output changed")
+    }
+    private val playbackCallback = object : AudioManager.AudioPlaybackCallback() {
+        override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>) {
+            val was = volumeRule.pending
+            volumeRule.playersChanged(mediaPlayers(configs))
+            if (was && !volumeRule.pending) appendLog("diag: volume pause forgotten (other sound playing)")
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -162,9 +205,80 @@ class PlaybackService : Service() {
         pageStartedAt = System.currentTimeMillis()
         calls = SpotifyCalls(send = engine::postToExtension)
         library = SpotifyLibrary(calls, log = ::appendLog)
+        startSoundRules()
     }
 
-    /** Commands from the app UI and the system media controls (see PlayerCommand). */
+    private fun startSoundRules() {
+        audio = getSystemService(AudioManager::class.java)
+        lastVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC) to mediaOutput()
+        contentResolver.registerContentObserver(android.provider.Settings.System.CONTENT_URI, true, volumeObserver)
+        val filter = IntentFilter().apply {
+            addAction(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+            addAction(VOLUME_CHANGED)
+        }
+        ContextCompat.registerReceiver(this, soundReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        val main = Handler(mainLooper)
+        audio.registerAudioDeviceCallback(deviceCallback, main)
+        audio.registerAudioPlaybackCallback(playbackCallback, main)
+    }
+
+    private fun stopSoundRules() {
+        runCatching { contentResolver.unregisterContentObserver(volumeObserver) }
+        runCatching { unregisterReceiver(soundReceiver) }
+        runCatching { audio.unregisterAudioDeviceCallback(deviceCallback) }
+        runCatching { audio.unregisterAudioPlaybackCallback(playbackCallback) }
+    }
+
+    private fun customization(): Customization =
+        CustomizationStore(getSharedPreferences(CustomizationStore.FILE, Context.MODE_PRIVATE).asKeyValue()).load()
+
+    /** Where media sound goes now (Android 13+; each output keeps its own volume). */
+    private fun mediaOutput(): String =
+        if (Build.VERSION.SDK_INT >= 33) {
+            audio.getAudioDevicesForAttributes(MEDIA_SOUND).firstOrNull()?.let { "${it.type}:${it.address}" } ?: "none"
+        } else {
+            "default"
+        }
+
+    private fun mediaPlayers(configs: List<AudioPlaybackConfiguration>): Int = configs.count {
+        it.audioAttributes.usage == AudioAttributes.USAGE_MEDIA || it.audioAttributes.usage == AudioAttributes.USAGE_GAME
+    }
+
+    /** The media volume or its output may have changed (Android tells both ways; only a real change counts). */
+    private fun checkVolume() {
+        val now = audio.getStreamVolume(AudioManager.STREAM_MUSIC) to mediaOutput()
+        if (now == lastVolume) return
+        lastVolume = now
+        val was = volumeRule.pending
+        val at = android.os.SystemClock.elapsedRealtime()
+        when (volumeRule.volumeChanged(now.first, _stats.value.playing, now.second, at, customization().pauseAtZero)) {
+            SoundAction.PAUSE -> {
+                appendLog("diag: volume at zero → paused")
+                send(PlayerCommand.PAUSE, byRule = true)
+                volumeRule.playersChanged(mediaPlayers(audio.activePlaybackConfigurations))
+            }
+            SoundAction.PLAY -> {
+                appendLog("diag: volume up → playing again")
+                send(PlayerCommand.PLAY, byRule = true)
+            }
+            SoundAction.NONE -> if (was && !volumeRule.pending) appendLog("diag: volume pause forgotten (too late, other output or switched off)")
+        }
+    }
+
+    private fun onHeadphonesGone() {
+        forgetVolumePause("headphones gone")
+        if (pauseOnNoisy(customization().pauseOnDisconnect, _stats.value.playing)) {
+            appendLog("diag: headphones gone → paused")
+            send(PlayerCommand.PAUSE, byRule = true)
+        }
+    }
+
+    private fun forgetVolumePause(why: String) {
+        if (!volumeRule.pending) return
+        volumeRule.cancel()
+        appendLog("diag: volume pause forgotten ($why)")
+    }
+
     /**
      * Log out: pause through the normal command path, then clear Spotify's login from the engine; when that worked,
      * forget the song and take down the media card (notification, Now Bar, watch).
@@ -187,7 +301,12 @@ class PlaybackService : Service() {
         if (shown) rebuildGate.appShown()?.let { engine.rebuildPlayer(it.reason, it.resume) }
     }
 
-    fun send(command: String) {
+    /**
+     * Commands from the app UI and the system media controls (see PlayerCommand), and with [byRule] from the sound
+     * rules (M7). Any other press forgets a volume pause, so turning the volume up afterwards won't undo it.
+     */
+    fun send(command: String, byRule: Boolean = false) {
+        if (!byRule) forgetVolumePause("$command pressed")
         if (!throttle.allow(command)) {
             appendLog("diag: skip ignored (too fast)")
             return
@@ -272,6 +391,7 @@ class PlaybackService : Service() {
         mediaSession.update(m)
         if (m.playing != lastMedia.playing && lastMediaAt != 0L) {
             appendLog(if (m.playing) "diag: player playing" else "diag: player paused")
+            if (m.playing) forgetVolumePause("playing again")
             if (!m.playing) {
                 // the music stopped: did Android close part of the engine? Resume unless someone asked to pause.
                 val asked = android.os.SystemClock.elapsedRealtime() - pauseAskedAt < PAUSE_ASKED_MS
@@ -483,6 +603,7 @@ class PlaybackService : Service() {
         if (intent?.action == ACTION_LOCAL_BIND) binder else null
 
     override fun onDestroy() {
+        stopSoundRules()
         scope.cancel()
         if (wakeLock.isHeld) wakeLock.release()
         liveChip.clear()
@@ -497,6 +618,9 @@ class PlaybackService : Service() {
         const val EXTRA_DEBUG = "dsf_debug"
         private const val MAX_LOG = 300
         private const val EXITS_PREFS = "dsf-exits"
+        /** Android's own notice that a volume changed (not in the public API, but sent to apps that listen). */
+        private const val VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION"
+        private val MEDIA_SOUND = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
         private const val PAUSE_ASKED_MS = 3_000L
 
         /** A sound-part breakdown this close before the music stopped by itself is why it stopped. */

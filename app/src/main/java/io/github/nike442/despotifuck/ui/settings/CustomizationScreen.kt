@@ -99,6 +99,12 @@ fun CustomizationScreen(
         }
 
         SectionHeading("Sound")
+        SwitchRow("Pause at zero volume", "Turning it up within 5 minutes plays again", custom.pauseAtZero) { on ->
+            onChange { it.copy(pauseAtZero = on) }
+        }
+        SwitchRow("Pause when headphones disconnect", "Stays paused when they reconnect", custom.pauseOnDisconnect) { on ->
+            onChange { it.copy(pauseOnDisconnect = on) }
+        }
 
         Spacer(Modifier.height(16.dp + LocalBottomInset.current))
     }
