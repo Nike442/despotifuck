@@ -77,6 +77,13 @@
       deviceId: function () { return deviceId; },
       /** The player was rebuilt: the old page's device is gone, so wait for the new page to name its own. */
       forgetDevice: function () { deviceId = null; },
+      /** Log out: forget the copied login (headers, host, device), so calls wait for the next login's own page. */
+      forgetLogin: function () {
+        headers = null;
+        spclient = null;
+        deviceId = null;
+        tokenSince = 0;
+      },
       awaitNewToken: awaitNewToken,
       /** Whole minutes since the current token first appeared (null before any). */
       tokenAgeMinutes: function () { return headers ? Math.floor((Date.now() - tokenSince) / 60000) : null; },
