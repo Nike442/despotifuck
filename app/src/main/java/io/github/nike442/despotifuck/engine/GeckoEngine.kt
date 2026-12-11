@@ -9,6 +9,7 @@ import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission
 import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.MediaSession
+import org.mozilla.geckoview.StorageController
 import org.mozilla.geckoview.WebExtension
 import org.mozilla.geckoview.WebExtensionController
 
@@ -72,6 +73,28 @@ class GeckoEngine(
     fun reload() {
         onLog("diag: reload requested")
         session.loadUri(SpotifyConfig.HOME_URL)
+    }
+
+    /**
+     * Log out of Spotify: stop the music, clear spotify.com's cookies and site storage in the engine, then load the
+     * player again; the login check then reports logged out and the login screen shows. [onDone] gets whether the
+     * clearing worked. Nothing about the account is logged.
+     */
+    fun logOut(onDone: (Boolean) -> Unit) {
+        pause()
+        val flags = StorageController.ClearFlags.COOKIES or StorageController.ClearFlags.DOM_STORAGES or
+            StorageController.ClearFlags.SITE_DATA
+        runtime.storageController.clearDataFromBaseDomain("spotify.com", flags).accept(
+            {
+                onLog("logout: done")
+                session.loadUri(SpotifyConfig.HOME_URL)
+                onDone(true)
+            },
+            { e ->
+                onLog("logout: failed ${e?.javaClass?.simpleName}")
+                onDone(false)
+            },
+        )
     }
 
     fun loadTestPage() {

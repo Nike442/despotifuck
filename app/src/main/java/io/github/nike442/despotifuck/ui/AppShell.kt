@@ -51,11 +51,15 @@ import io.github.nike442.despotifuck.lyrics.LyricsLoader
 import io.github.nike442.despotifuck.spotify.SpotifyLibrary
 import io.github.nike442.despotifuck.ui.nav.Nav
 import io.github.nike442.despotifuck.spotify.CallResult
+import io.github.nike442.despotifuck.spotify.Me
 import io.github.nike442.despotifuck.ui.home.HomeData
 import io.github.nike442.despotifuck.ui.home.HomeStore
 import io.github.nike442.despotifuck.ui.home.TileRefresh
 import io.github.nike442.despotifuck.ui.home.asKeyValue
 import io.github.nike442.despotifuck.ui.nav.Route
+import io.github.nike442.despotifuck.ui.settings.PLAYLISTS_PREFS
+import io.github.nike442.despotifuck.ui.settings.SettingsScreen
+import io.github.nike442.despotifuck.ui.settings.forgetAccount
 import io.github.nike442.despotifuck.ui.nav.Tab
 import io.github.nike442.despotifuck.ui.nowplaying.NowPlayingActions
 import io.github.nike442.despotifuck.ui.nowplaying.NowPlayingScreen
@@ -80,6 +84,8 @@ class ShellActions(
     val onSeek: (Long) -> Unit,
     val onWebShown: (GeckoView) -> Unit,
     val onWebHidden: () -> Unit,
+    /** Log out of Spotify in the engine; the callback gets whether it worked. */
+    val onLogOut: ((Boolean) -> Unit) -> Unit,
 )
 
 /** The app: tabs (Home, Search, Library), the screen on top of the current tab, the mini-player, the login gate. */
@@ -127,8 +133,35 @@ fun AppShell(
     val shellScope = rememberCoroutineScope()
     // M3b: playlist changes and their Undo messages, shared by Now Playing, the sheet and the lists
     val snackbar = remember { SnackbarHostState() }
-    val edits = remember(library) {
-        library?.let { PlaylistEdits(it, shellScope, snackbar, toastContext.getSharedPreferences("dsf-playlists", Context.MODE_PRIVATE)) }
+    // counted up at Log out, so the playlist edits start again from the cleared "recently used" order
+    var account by remember { mutableIntStateOf(0) }
+    val edits = remember(library, account) {
+        library?.let { PlaylistEdits(it, shellScope, snackbar, toastContext.getSharedPreferences(PLAYLISTS_PREFS, Context.MODE_PRIVATE)) }
+    }
+    // Settings: the account (name, picture), loaded each time Settings opens
+    var me by remember { mutableStateOf<LoadState<Me>>(LoadState.Loading) }
+    LaunchedEffect(nav.top == Route.Settings, library) {
+        val lib = library
+        if (nav.top != Route.Settings || lib == null) return@LaunchedEffect
+        if (me !is LoadState.Loaded) me = LoadState.Loading
+        me = retryWhileStarting { lib.me() }.toLoadState()
+    }
+    val version = remember {
+        runCatching { toastContext.packageManager.getPackageInfo(toastContext.packageName, 0).versionName }.getOrNull() ?: "?"
+    }
+    val logOut = {
+        a.onLogOut { ok ->
+            if (ok) {
+                forgetAccount(homeStore, toastContext.getSharedPreferences(PLAYLISTS_PREFS, Context.MODE_PRIVATE).asKeyValue())
+                home = HomeData.start(null)
+                me = LoadState.Loading
+                tileRefresh = TileRefresh()
+                account++
+                nav = Nav.start()
+            } else {
+                Toast.makeText(toastContext, "Couldn't log out. Try again.", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
     // the song the Add to playlist sheet is open for
     var sheetFor by remember { mutableStateOf<SongRef?>(null) }
@@ -222,8 +255,12 @@ fun AppShell(
                             library.albumTracks(top.uri, offset, limit)
                         }
                         Route.Debug -> debug()
-                        // Task 6 puts the Settings screen here; until then ··· still reaches Debug
-                        Route.Settings -> debug()
+                        Route.Settings -> SettingsScreen(
+                            me = me,
+                            onLogOut = logOut,
+                            onDebug = { nav = nav.push(Route.Debug) },
+                            version = version,
+                        )
                     }
                 }
                 if (stats.title.isNotEmpty()) {

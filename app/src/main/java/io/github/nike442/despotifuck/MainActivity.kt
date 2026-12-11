@@ -96,6 +96,7 @@ class MainActivity : ComponentActivity() {
                         onSeek = { svc?.seek(it) },
                         onWebShown = onWebShown,
                         onWebHidden = onWebHidden,
+                        onLogOut = { done -> svc?.engine?.logOut(done) ?: done(false) },
                     ),
                     debug = {
                         SpikeScreen(
