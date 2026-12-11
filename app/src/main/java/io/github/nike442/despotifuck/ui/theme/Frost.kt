@@ -51,9 +51,10 @@ fun Modifier.frosted(shape: Shape, edge: Boolean = true): Modifier {
 /**
  * Sheets and dialogs open in a window of their own, where Haze can't see the screens (tried 2026-12-10: the song
  * menu didn't show). So their window blurs everything behind it instead (Android 12+, when the phone allows window
- * blur), under this deeper tint, which also keeps them readable where it can't.
+ * blur), under this deep tint, which keeps them readable where it can't: Niko's phone has window blur off
+ * (`dumpsys window`: mBlurEnabled=false, 2026-12-10), so there the sheets are this tint with the light edge.
  */
-val FrostSheetTint = Color(0xD91E1622)
+val FrostSheetTint = Color(0xF21E1622)
 
 /** Call inside a sheet's or dialog's content: its window blurs what's behind it. */
 @Composable
