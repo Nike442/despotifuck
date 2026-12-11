@@ -79,6 +79,9 @@ class PlaybackService : Service() {
     private var lastTrack: Pair<String, String>? = null
     private var inAd = false
     private val throttle = CommandThrottle(minGapMs = 500)
+    // M6: a page closed while paused in the background is rebuilt only when the app opens or play is pressed
+    private val rebuildGate = RebuildGate()
+    private var appShown = false
     private lateinit var liveChip: LiveChip
     private var lastMedia = MediaState()
     private var lastMediaAt = 0L
@@ -138,6 +141,10 @@ class PlaybackService : Service() {
                 _art.value = it
             },
             onCanGoBack = { can -> _stats.update { it.copy(canGoBack = can) } },
+            onPageLost = { reason ->
+                rebuildGate.pageLost(reason, _stats.value.playing, appShown)?.let { engine.rebuildPlayer(it.reason, it.resume) }
+                    ?: appendLog("diag: page closed while paused in the background — rebuild put off")
+            },
             onSessionReplaced = { resume ->
                 if (resume) scope.launch { resumeSong(Resume.plan((library.playerState() as? CallResult.Ok)?.value, positionNow())) }
                 pageStartedAt = System.currentTimeMillis()
@@ -153,9 +160,19 @@ class PlaybackService : Service() {
     }
 
     /** Commands from the app UI and the system media controls (see PlayerCommand). */
+    /** The app's screen is shown (onStart) or hidden (onStop); opening it runs a put-off rebuild. */
+    fun setAppShown(shown: Boolean) {
+        appShown = shown
+        if (shown) rebuildGate.appShown()?.let { engine.rebuildPlayer(it.reason, it.resume) }
+    }
+
     fun send(command: String) {
         if (!throttle.allow(command)) {
             appendLog("diag: skip ignored (too fast)")
+            return
+        }
+        rebuildGate.command(command)?.let {
+            engine.rebuildPlayer(it.reason, it.resume)
             return
         }
         if (command == PlayerCommand.PAUSE) pauseAskedAt = android.os.SystemClock.elapsedRealtime()

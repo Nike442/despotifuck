@@ -1,6 +1,7 @@
 package io.github.nike442.despotifuck
 
 import android.Manifest
+import androidx.lifecycle.Lifecycle
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
@@ -42,6 +43,7 @@ class MainActivity : ComponentActivity() {
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             service = (binder as PlaybackService.LocalBinder).service
+            service?.setAppShown(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -168,6 +170,16 @@ class MainActivity : ComponentActivity() {
 
     private fun requestUnrestrictedBattery() {
         startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+    }
+
+    override fun onStart() {
+        super.onStart()
+        service?.setAppShown(true)
+    }
+
+    override fun onStop() {
+        service?.setAppShown(false)
+        super.onStop()
     }
 
     override fun onDestroy() {

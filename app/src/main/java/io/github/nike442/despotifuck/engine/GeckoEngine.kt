@@ -37,6 +37,8 @@ class GeckoEngine(
     private val onSessionReplaced: (resume: Boolean) -> Unit,
     /** Whether the page has a page to go back to (Spotify's login steps, e.g. its "are you a human" check). */
     private val onCanGoBack: (Boolean) -> Unit = {},
+    /** M6: Android closed the page or it crashed; the service decides when to rebuild ([RebuildGate]). */
+    private val onPageLost: (reason: String) -> Unit,
 ) {
     private val runtime: GeckoRuntime = runtimeFor(context)
 
@@ -157,8 +159,8 @@ class GeckoEngine(
             override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) = this@GeckoEngine.onCanGoBack(canGoBack)
         }
         s.contentDelegate = object : GeckoSession.ContentDelegate {
-            override fun onCrash(session: GeckoSession) = replaceSession("page process crashed")
-            override fun onKill(session: GeckoSession) = replaceSession("page process killed by Android")
+            override fun onCrash(session: GeckoSession) = onPageLost("page process crashed")
+            override fun onKill(session: GeckoSession) = onPageLost("page process killed by Android")
         }
         s.permissionDelegate = object : GeckoSession.PermissionDelegate {
             override fun onContentPermissionRequest(
