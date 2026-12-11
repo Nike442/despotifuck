@@ -22,6 +22,9 @@ import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
 
+/** How the mini-player and the tab bar look (M7 Customization): frosted glass, or the same plum, solid. */
+enum class PanelLook { FROSTED, SOLID }
+
 /** The screens' shared blur source (set by AppShell); null where nothing is behind to blur. */
 val LocalHaze = staticCompositionLocalOf<HazeState?> { null }
 
