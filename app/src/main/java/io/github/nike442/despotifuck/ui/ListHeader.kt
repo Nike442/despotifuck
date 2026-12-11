@@ -31,15 +31,16 @@ fun ListHeader(
     subtitle: String,
     imageUrl: String?,
     round: Boolean = false,
-    onPlay: () -> Unit,
-    onShuffle: () -> Unit,
+    showCover: Boolean = true,
+    onPlay: (() -> Unit)?,
+    onShuffle: (() -> Unit)?,
 ) {
     Column(
         Modifier.fillMaxWidth().padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Cover(imageUrl, Modifier.size(220.dp), if (round) CircleShape else DsfShapes.Card)
+        if (showCover) Cover(imageUrl, Modifier.size(220.dp), if (round) CircleShape else DsfShapes.Card)
         Text(
             title,
             fontSize = 26.sp,
@@ -50,7 +51,7 @@ fun ListHeader(
             overflow = TextOverflow.Ellipsis,
         )
         if (subtitle.isNotEmpty()) Text(subtitle, style = DsfText.RowSubtitle, textAlign = TextAlign.Center)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (onPlay != null && onShuffle != null) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(
                 onClick = onPlay,
                 shape = DsfShapes.Pill,

@@ -278,6 +278,7 @@ fun AppShell(
                             onOpenAlbum = { nav = nav.push(Route.Album(it.uri, it.name)) },
                             onOpenPlaylist = { nav = nav.push(Route.Playlist(it.uri, it.name)) },
                             songs = songs,
+                            onSeeAllSongs = { nav = nav.push(Route.SearchSongs(it)) },
                         )
                         Route.Library -> LibraryScreen(
                             playlists = home.playlists,
@@ -303,6 +304,11 @@ fun AppShell(
                             top, top.name, library, ListKind.Album, playlistUri = null, songs = songs,
                         ) { offset, limit ->
                             library.albumTracks(top.uri, offset, limit)
+                        }
+                        is Route.SearchSongs -> if (library == null || songs == null) Spinner() else TrackListScreen(
+                            top, top.query, library, ListKind.Search, playlistUri = null, songs = songs,
+                        ) { offset, limit ->
+                            library.searchTracks(top.query, offset, limit)
                         }
                         Route.Debug -> debug()
                         Route.Settings -> SettingsScreen(

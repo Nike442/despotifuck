@@ -10,6 +10,7 @@ sealed interface Route {
     data object Liked : Route
     data class Artist(val uri: String, val name: String) : Route
     data class Album(val uri: String, val name: String) : Route
+    data class SearchSongs(val query: String) : Route
     data object Debug : Route
     data object Settings : Route
 }

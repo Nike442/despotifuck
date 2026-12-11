@@ -48,6 +48,10 @@ class SpotifyLibrary(
     suspend fun search(query: String, limit: Int = SEARCH_LIMIT): CallResult<SearchResults> =
         get("search", JSONObject().put("query", query).put("limit", limit), Models::search)
 
+    /** One page of every song for [query] (M6 "See all songs"; Spotify counts at most 1000). */
+    suspend fun searchTracks(query: String, offset: Int, limit: Int = SEARCH_SONGS_PAGE): CallResult<TrackPage> =
+        get("search.tracks", JSONObject().put("query", query).put("offset", offset).put("limit", limit), Models::trackPage)
+
     suspend fun artist(uri: String): CallResult<ArtistPage> = get("artist.overview", JSONObject().put("uri", uri), Models::artist)
 
     /** One page of an album's songs: at most [ALBUM_PAGE] (what the web player asks; the list screen asks for more). */
@@ -189,6 +193,7 @@ class SpotifyLibrary(
     companion object {
         const val PLAYLIST_PAGE = 50
         const val SEARCH_LIMIT = 10
+        const val SEARCH_SONGS_PAGE = 100
         const val ALBUM_PAGE = 50
         const val EDITABLE_PAGE = 50
         const val FOLDER_DEPTH = 3

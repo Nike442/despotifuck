@@ -80,6 +80,7 @@ fun SearchScreen(
     onOpenAlbum: (AlbumSummary) -> Unit,
     onOpenPlaylist: (PlaylistSummary) -> Unit,
     songs: SongActions,
+    onSeeAllSongs: (String) -> Unit,
 ) {
     var attempt by remember { mutableIntStateOf(0) }
     val query = state.query
@@ -165,6 +166,16 @@ fun SearchScreen(
                 if (results.tracks.isNotEmpty()) {
                     item { SectionTitle("Songs") }
                     items(results.tracks) { t -> TrackRow(t, onLongClick = { menuFor = t }) { playSong(t.uri) } }
+                    item {
+                        // the words these results are for (the field may already hold newer ones)
+                        Text(
+                            "See all songs",
+                            style = DsfText.RowTitle,
+                            color = DsfColors.Accent,
+                            modifier = Modifier.fillMaxWidth().clickable { onSeeAllSongs(results.query) }
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                        )
+                    }
                 }
                 if (results.artists.isNotEmpty()) item { ArtistShelf("Artists", results.artists, onOpenArtist) }
                 if (results.albums.isNotEmpty()) item { AlbumShelf("Albums", results.albums, onOpenAlbum) }

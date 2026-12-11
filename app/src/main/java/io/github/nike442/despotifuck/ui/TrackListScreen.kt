@@ -256,6 +256,7 @@ fun TrackListScreen(
     }
 
     val failed = error
+    val search = kind == ListKind.Search
     if (pager.total == null) {
         if (failed != null) ErrorBox(failed, onRetry = { attempt++ }) else Spinner()
         return
@@ -265,15 +266,18 @@ fun TrackListScreen(
         item {
             ListHeader(
                 title = listName,
-                subtitle = listOfNotNull(pager.header?.owner?.takeIf { it.isNotEmpty() }, songCount(pager.total ?: 0)).joinToString(" · "),
+                subtitle = if (search) "Songs"
+                else listOfNotNull(pager.header?.owner?.takeIf { it.isNotEmpty() }, songCount(pager.total ?: 0)).joinToString(" · "),
                 imageUrl = pager.header?.imageUrl,
-                onPlay = { play(null, null, shuffle = false) },
-                onShuffle = { play(null, null, shuffle = true) },
+                showCover = !search,
+                onPlay = if (search) null else ({ play(null, null, shuffle = false) }),
+                onShuffle = if (search) null else ({ play(null, null, shuffle = true) }),
             )
         }
         // Liked Songs have no uid: the list position is the song's place in the list
         itemsIndexed(pager.items) { i, t ->
-            TrackRow(t, onLongClick = { menuFor = MenuFor(i, t) }) { play(t, if (t.uid == null) i else null, null) }
+            // a song found by search plays on its own, as in Search
+            TrackRow(t, onLongClick = { menuFor = MenuFor(i, t) }) { if (search) playSong(t) else play(t, if (t.uid == null) i else null, null) }
         }
         item {
             when {
