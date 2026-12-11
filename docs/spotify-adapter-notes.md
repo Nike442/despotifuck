@@ -338,6 +338,10 @@ check never comes, Home asks nothing until a restart; Settings shows "Couldn't l
 already had when a refresh fails; tile kinds the extension doesn't know aren't logged; `allowBackup="true"` lets the
 saved Home go to Android's Google backup (a manifest change: Niko's call); `forgetAccount` repeats PlaylistEdits'
 "recent" key; small tidying (a misplaced doc comment in `calls.js`, unused test imports).
+**Done in M6 (2026-12-11):** Log out pauses through the service and forgets the song, search, Now Playing and the
+media card; Home asks again 15 s after Log out even without the logged-out check; Settings keeps the name when a
+refresh fails; Google backup is off; `forgetAccount` uses `PlaylistEdits.KEY`; the unused test imports are gone. Still
+open: unknown tile kinds aren't logged; the doc comment in `calls.js`.
 
 ## Search: all songs (2026-12-10)
 
@@ -350,5 +354,35 @@ logged-out browser (the phone was busy; nothing of Niko's account was involved).
   `searchDesktop` does.
 - Answer: `data.searchV2.tracksV2` with `totalCount`, `pagingInfo.nextOffset` and `items`, each item
   `{item: TrackResponseWrapper {data: Track}, matchedFields}`: the same song shape as `searchDesktop`'s `tracksV2`.
-- Page size and the answer itself confirmed on the phone with a probe once the extension knows the op (M6 Task 2).
+- On the phone (M6): pages of 100 songs; `totalCount` stops at 1000, so a common word ends after 1000 songs.
 - Fixtures: `search-tracks.json`, `search-tracks-request.json` (fake values).
+
+## M6 on the phone (2026-12-11)
+
+- **Niko's phone has Android's window blur off** (`dumpsys window`: `mBlurEnabled=false`). Haze can't blur across
+  windows (a sheet showed nothing), so sheets and dialogs are a deep tint (`FrostSheetTint`, 95%) with
+  `FLAG_BLUR_BEHIND` where a phone allows it. Panels (tab bar, mini-player) blur the screens with Haze, under an 80%
+  tint so their text reads over a white cover (`PanelColors`, tested).
+- **Song colours:** Palette's swatches, darkened until the grey text has 4.5:1 (`SongWash`); a near-white cover gives a
+  dark grey. The ad's picture is ignored, also right after the ad.
+- **Put-off rebuild** (`RebuildGate`): when Android closes the page while paused and in the background, the log says
+  `page closed while paused in the background — rebuild put off`; the next play (watch, earbuds, app) logs `rebuilt on
+  play` and resumes the song from its spot. Testing it: every engine process runs under the app's own user, so
+  `adb shell run-as io.github.nike442.despotifuck kill -9 <pid>` works on the page (`:sandboxed_tab_…`, the one with
+  the most memory) as well as `:media`.
+- Checklist: `docs/spike/M6-checklist.md`. Decisions and deferred small findings: `docs/spike/M6-M7-decisions.md`.
+
+## M7: Customization (2026-12-11)
+
+- Settings live in prefs `dsf-settings`, one key per setting (`look`, `songColours`, `gradient`, `customTop`,
+  `customMid`, `tabs`, `pauseAtZero`, `pauseOnDisconnect`); a broken value falls back alone; Log out keeps them.
+- **The sound rules** live in `PlaybackService` and press pause and play through `send(…, byRule = true)`; any other
+  press forgets a volume pause. The volume is watched two ways (the `Settings.System` observer and Android's
+  `android.media.VOLUME_CHANGED_ACTION`), acting only when (volume, output) really changes; the output is
+  `getAudioDevicesForAttributes(USAGE_MEDIA)` (Android 13+), since each output keeps its own volume. The resume is
+  forgotten on: another press, the song playing, a different output, a device added or removed, headphones going
+  ("becoming noisy"), more media players than the fewest seen since the pause (another app's sound; Android doesn't say
+  whose a player is), the switch off, or 5 minutes. For 3 s after a press, what was asked counts over the player's
+  report (it lags). Log lines: `diag: volume at zero → paused`, `diag: volume up → playing again`, `diag: headphones
+  gone → paused`, `diag: volume pause forgotten (<why>)`.
+- Checklist: `docs/spike/M7-checklist.md` (C1–C4 by Claude passed; C5–C13 are Niko's: volume and earbuds).

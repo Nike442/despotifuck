@@ -91,7 +91,7 @@ Tests: Kotlin unit tests run in CI (`:app:testDebugUnitTest`); JS tests run loca
   `GeckoEngine.logOut`.
   `SpikeScreen` is the Debug screen (Home → ··· → Debug).
 
-## Status (2026-12-10)
+## Status (2026-12-11)
 Working on the phone: login, picking specific songs, long screen-off playback, ads (uBlock + mute/skipAd, "almost
 seamless"), notification card, lock-screen Now Bar, earbuds, page-process crash recovery, skip throttle,
 **Galaxy Watch buttons** (fixed 2026-12-08 by dropping Media3 for the platform `MediaSession`; the log line
@@ -118,9 +118,21 @@ starts with Spotify's own top six tiles (the extension's `home.tiles`, from the 
 it opens at once from the saved copy and refreshes when shown (at most once a minute); ··· opens Settings (account,
 Log out, Debug, About). History was dropped (Niko). The web player has no Autoplay setting, so there is no switch.
 
+**M6 built (2026-12-11):** frosted mini-player and tab bar, the background in the song's colours, tap a lyric line,
+Settings as the fourth tab (Debug inside), plain-word errors with Retry, "See all songs" for a search, the new icon,
+the put-off rebuild while paused in the background, Log out forgets the song. Claude's checks Q1, Q2, Q5, Q6, Q8–Q10
+passed (`docs/spike/M6-checklist.md`).
+**M7 built (2026-12-11):** Settings → Customization: Frosted/Solid bars, the background from the song or a gradient
+(11 ready-made or two picked colours), the tab order (the first tab is where the app opens and Back lands), pause at
+zero volume (turning it up within 5 minutes plays again) and when headphones disconnect. Autoplay stays always on
+(Niko). Claude's checks C1–C4 passed (`docs/spike/M7-checklist.md`). Every decision Claude made for M6 and M7 and the
+small findings left for later: `docs/spike/M6-M7-decisions.md`.
+Files added: `ui/theme/` `Frost.kt` (panels, `PanelLook`), `SongWash.kt`, `PanelColors.kt`, `Gradients.kt`, `Hsv.kt`;
+`ui/Messages.kt`; `ui/nav/TabLook.kt`; `ui/settings/` `Customization.kt` (settings + store + `backgroundWash`),
+`CustomizationScreen.kt`, `CustomColoursScreen.kt`; `engine/` `RebuildGate.kt`, `PageMedia.kt`, `SoundRules.kt`.
+
 Open, in order:
-1. M6 (polish), with its own plan (outlined at the end of the M1 plan; add M4's deferred minors, listed in the notes'
-   "Home and Settings" section). **M5 (local music files, "On this device") is skipped** (Niko, 2026-12-10: no local
-   player until he decides it's really needed; Spotify playlists' local files stay greyed out). Still wished for:
-   "see all songs" for a search; more customization in Settings (incl. Autoplay, if a way is found). Small M3b
-   leftovers: end of the notes' "Playlists" section.
+1. Niko's checklist items: M6 Q3, Q4, Q7 (icon), Q9 (the Log out question and Undo), Q11, Q12; M7 C5–C13 (volume,
+   earbuds). Then any of the deferred small findings Niko wants. **M5 (local music files, "On this device") is skipped** (Niko, 2026-12-10: no local
+   player until he decides it's really needed; Spotify playlists' local files stay greyed out). Small M3b leftovers:
+   end of the notes' "Playlists" section.
