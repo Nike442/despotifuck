@@ -381,7 +381,16 @@ fun NowPlayingScreen(
         }
         // gated on "not an ad" only, so it stays open (loading) across a song change instead of blinking
         AnimatedVisibility(visible = showLyrics && !stats.inAd, enter = fadeIn() + slideInVertically { it / 6 }, exit = fadeOut()) {
-            LyricsView(stats.title, stats.artist, image, view.lyrics.takeIf { details }, shown, onClose = { showLyrics = false })
+            LyricsView(
+                stats.title, stats.artist, image, view.lyrics.takeIf { details }, shown,
+                onClose = { showLyrics = false },
+                onLine = { ms ->
+                    // what the seek bar's release does, and a paused song starts playing from there
+                    held = SeekMath.Held(ms, SystemClock.elapsedRealtime())
+                    a.onSeek(ms)
+                    if (!stats.playing) a.onPlayPause()
+                },
+            )
         }
     }
     if (showQueue) {

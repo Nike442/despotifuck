@@ -1,5 +1,6 @@
 package io.github.nike442.despotifuck.ui.nowplaying
 
+import io.github.nike442.despotifuck.lyrics.LyricsText
 import io.github.nike442.despotifuck.spotify.PlayingContext
 
 /** The small words on the Now Playing screens. */
@@ -27,6 +28,10 @@ object NowPlayingText {
                 else -> "Spotify"
             }
     }
+
+    /** Where tapping lyric line [index] jumps to: its start, for timed lyrics only (plain lyrics have no times). */
+    fun tapTarget(text: LyricsText, index: Int): Long? =
+        if (!text.synced) null else text.lines.getOrNull(index)?.startMs
 
     fun follow(lastHandScrollMs: Long?, nowMs: Long): Boolean =
         lastHandScrollMs == null || nowMs - lastHandScrollMs >= FOLLOW_PAUSE_MS

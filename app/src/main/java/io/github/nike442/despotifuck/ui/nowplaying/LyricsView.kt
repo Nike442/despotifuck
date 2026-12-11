@@ -50,7 +50,15 @@ import io.github.nike442.despotifuck.ui.Spinner
 
 /** Full lyrics over Now Playing: the line being sung in white, the list following the song. ⌄ or Back closes. */
 @Composable
-fun LyricsView(title: String, artist: String, image: ImageBitmap?, lyrics: Lyrics?, positionMs: Long, onClose: () -> Unit) {
+fun LyricsView(
+    title: String,
+    artist: String,
+    image: ImageBitmap?,
+    lyrics: Lyrics?,
+    positionMs: Long,
+    onClose: () -> Unit,
+    onLine: (Long) -> Unit,
+) {
     BackHandler(onBack = onClose)
     Box(
         Modifier
@@ -77,14 +85,14 @@ fun LyricsView(title: String, artist: String, image: ImageBitmap?, lyrics: Lyric
                 Lyrics.None -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     Text("No lyrics for this song", fontSize = 16.sp, color = Grey)
                 }
-                is Lyrics.Found -> LyricsList(lyrics, positionMs, Modifier.fillMaxWidth().weight(1f))
+                is Lyrics.Found -> LyricsList(lyrics, positionMs, onLine, Modifier.fillMaxWidth().weight(1f))
             }
         }
     }
 }
 
 @Composable
-private fun LyricsList(found: Lyrics.Found, positionMs: Long, modifier: Modifier) {
+private fun LyricsList(found: Lyrics.Found, positionMs: Long, onLine: (Long) -> Unit, modifier: Modifier) {
     val text = found.text
     val current = text.lineAt(positionMs)
     val listState = rememberLazyListState()
@@ -113,12 +121,15 @@ private fun LyricsList(found: Lyrics.Found, positionMs: Long, modifier: Modifier
         ) {
             itemsIndexed(text.lines) { i, line ->
                 val now = text.synced && i == current
+                // M6: a timed line is a place to jump to, like Spotify's; plain lyrics can't be tapped
+                val target = NowPlayingText.tapTarget(text, i)
+                val tap = if (target != null) Modifier.fillMaxWidth().clickable { onLine(target) } else Modifier
                 Text(
                     line.text.ifBlank { if (text.synced) "♪" else "" },
                     fontSize = 24.sp,
                     fontWeight = if (now) FontWeight.Bold else FontWeight.SemiBold,
                     color = if (!text.synced || now) Color.White else Color.White.copy(alpha = 0.45f),
-                    modifier = Modifier.padding(vertical = 8.dp),
+                    modifier = tap.padding(vertical = 8.dp),
                 )
             }
             if (found.source == LyricsSource.LRCLIB) {
