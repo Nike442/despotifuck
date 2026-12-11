@@ -65,6 +65,7 @@ dependencies {
     implementation(libs.geckoview)
     implementation(libs.haze)
     implementation(libs.haze.blur)
+    implementation(libs.palette.ktx)
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)

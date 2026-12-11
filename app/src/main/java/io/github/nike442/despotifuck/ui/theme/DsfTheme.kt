@@ -4,7 +4,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -33,9 +32,8 @@ object DsfShapes {
     val Pill = RoundedCornerShape(28.dp)
 }
 
-/** The colour wash behind the top of every screen: plum → violet → background over [GradientHeight]. */
+/** How far down the colour wash behind the top of every screen reaches (its colours: [SongWash], M6). */
 val GradientHeight = 320.dp
-val TopGradient = Brush.verticalGradient(listOf(DsfColors.GradientTop, DsfColors.GradientMid, DsfColors.Background))
 
 @Composable
 fun DsfTheme(content: @Composable () -> Unit) {

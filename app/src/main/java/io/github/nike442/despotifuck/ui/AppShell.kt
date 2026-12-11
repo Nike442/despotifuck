@@ -88,7 +88,13 @@ import io.github.nike442.despotifuck.ui.playlists.SongRef
 import io.github.nike442.despotifuck.ui.playlists.UndoSnackbarHost
 import io.github.nike442.despotifuck.ui.theme.DsfColors
 import io.github.nike442.despotifuck.ui.theme.GradientHeight
-import io.github.nike442.despotifuck.ui.theme.TopGradient
+import io.github.nike442.despotifuck.ui.theme.SongWash
+import io.github.nike442.despotifuck.ui.theme.WashState
+import io.github.nike442.despotifuck.ui.theme.coverSwatches
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
 
@@ -233,6 +239,14 @@ fun AppShell(
     // declared after the one above, so Back closes Now Playing first
     BackHandler(enabled = nowPlayingOpen && !loggedOut) { onNowPlaying(false) }
 
+    // M6: the wash takes the playing song's cover colours (kept readable); it holds during ads
+    var wash by remember { mutableStateOf(WashState()) }
+    LaunchedEffect(art, stats.inAd) {
+        val colours = art?.let { runCatching { SongWash.from(coverSwatches(it)) }.getOrNull() }
+        wash = wash.coverSeen(colours, stats.inAd)
+    }
+    val washTop by animateColorAsState(Color(wash.shown.top), tween(500), label = "washTop")
+    val washMid by animateColorAsState(Color(wash.shown.mid), tween(500), label = "washMid")
     // M6: the screens (with the wash) are what the frosted panels blur; the mini-player and tab bar float over them
     val haze = rememberHazeState()
     val density = LocalDensity.current
@@ -240,7 +254,7 @@ fun AppShell(
     CompositionLocalProvider(LocalHaze provides haze, LocalMessages provides messages, LocalStarting provides (stats.loggedIn == null)) {
     Box(Modifier.fillMaxSize().background(DsfColors.Background)) {
         Box(Modifier.fillMaxSize().hazeSource(haze).background(DsfColors.Background)) {
-        Box(Modifier.fillMaxWidth().height(GradientHeight).background(TopGradient))
+        Box(Modifier.fillMaxWidth().height(GradientHeight).background(Brush.verticalGradient(listOf(washTop, washMid, DsfColors.Background))))
         if (loggedOut) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                 LoginScreen(session, stats.canGoBack, a.onWebShown, a.onWebHidden, a.onPageBack, a.onStartOver)
