@@ -136,4 +136,28 @@ class SoundRulesTest {
         assertFalse(pauseOnNoisy(enabled = false, playing = true))
         assertFalse(pauseOnNoisy(enabled = false, playing = false))
     }
+
+    // M7 review: right after a press, the player's report lags; what was asked counts for a moment
+
+    @Test
+    fun pauseAsked_thenZeroBeforeThePlayerSaysSo_doesNothing() {
+        val r = VolumeRule()
+        r.asked(playing = false, nowMs = 0)
+        assertEquals(SoundAction.NONE, r.volumeChanged(0, playing = true, output = speaker, nowMs = 200, enabled = true))
+        assertFalse(r.pending)
+    }
+
+    @Test
+    fun rulePause_upBeforeItLands_resumes() {
+        val r = paused()
+        r.asked(playing = false, nowMs = 0)
+        assertEquals(SoundAction.PLAY, r.volumeChanged(1, playing = true, output = speaker, nowMs = 300, enabled = true))
+    }
+
+    @Test
+    fun askedLongAgo_thePlayersReportCounts() {
+        val r = VolumeRule()
+        r.asked(playing = false, nowMs = 0)
+        assertEquals(SoundAction.PAUSE, r.volumeChanged(0, playing = true, output = speaker, nowMs = 5_000, enabled = true))
+    }
 }
