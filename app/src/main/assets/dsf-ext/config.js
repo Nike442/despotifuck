@@ -28,7 +28,7 @@
       hashesGroup: 3,
     },
     /** Which chunks to read first when looking for an operation (part of the chunk file name). */
-    chunkHints: { searchDesktop: "search" },
+    chunkHints: { searchDesktop: "search", searchTracks: "search" },
     /** How the web player's scripts define GraphQL operations: new X.l("name","query","<sha256>",null). */
     hashPattern: '"([A-Za-z0-9_]+)","(query|mutation)","([0-9a-f]{64})"',
     /** Used only until the page's own bundle has been read (web-player.5bfda8b0.js, 2026-12-08). */
@@ -39,6 +39,8 @@
       fetchLibraryTracks: "087278b20b743578a6262c2b0b4bcd20d879c503cc359a2285baf083ef944240",
       // web-player.5dbe8338.js, 2026-12-09 (searchDesktop from its chunk xpui-routes-search)
       searchDesktop: "dd4baf2c2759133c5422531bda654eadd8363589991778e0496abb8b9d9a40bc",
+      // M6: the search's Songs list, from xpui-routes-search.a73ddb3c.js (2026-12-10)
+      searchTracks: "b02683192a98dde7966b5e6655a79eeb62713eab703eda9902c932818dd52751",
       queryArtistOverview: "eafb1620d783ece118e72fbfede2b0064483e029d3c1aafafa1c2de0e25a89e7",
       getAlbum: "0b6ce3511e1b02e4a40fa95440f992acbe85080eb308af9194322d708fc1914f",
       // M3, the main bundle of 2026-12-09
@@ -78,6 +80,14 @@
         variables: {
           searchTerm: "$query", offset: 0, limit: "$limit", numberOfTopResults: 5, includeAudiobooks: true,
           includeArtistHasConcertsField: false, includePreReleases: true, includeLocalConcertsField: false, includeAuthors: true,
+        },
+      },
+      // M6 (2026-12-10): every song for a search, page by page (the web player's Songs filter)
+      searchTracks: {
+        op: "searchTracks",
+        variables: {
+          searchTerm: "$query", offset: "$offset", limit: "$limit", numberOfTopResults: 20, includeAudiobooks: true,
+          includePreReleases: false, includeAlbumPreReleases: false,
         },
       },
       artist: { op: "queryArtistOverview", variables: { uri: "$uri", locale: "", preReleaseV2: true, includeMusicVideoPreviews: false } },

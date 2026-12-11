@@ -469,3 +469,61 @@ test("me_readsThePicture", () => {
   raw.data.me.profile.avatar = { sources: [{ url: "https://i.scdn.co/image/av", width: 300, height: 300 }] };
   assert.equal(normalize.me(raw).imageUrl, "https://i.scdn.co/image/av");
 });
+
+// ---- M6: all songs for a search ----
+
+test("searchTracks_readsTheSongs", () => {
+  const page = normalize.searchTracks(fixture("search-tracks"), 0);
+  assert.equal(page.v, 1);
+  assert.equal(page.offset, 0);
+  assert.equal(page.total, 250);
+  assert.equal(page.next, 3);
+  assert.equal(page.contextUri, "");
+  assert.equal(page.header, null);
+  assert.deepEqual(page.items.map((t) => t.uri), ["spotify:track:fixtureT1", "spotify:track:fixtureT2", "spotify:track:fixtureT3"]);
+  assert.equal(page.items[0].title, "Fixture Found Song 1");
+  assert.equal(page.items[2].playable, false);
+});
+
+test("searchTracks_lastPage_endsTheList", () => {
+  const raw = fixture("search-tracks");
+  raw.data.searchV2.tracksV2.totalCount = 103;
+  raw.data.searchV2.tracksV2.pagingInfo = { nextOffset: null };
+  const page = normalize.searchTracks(raw, 100);
+  assert.equal(page.offset, 100);
+  assert.equal(page.next, 103);
+  assert.ok(page.next >= page.total);
+});
+
+test("searchTracks_none_isEmpty", () => {
+  const raw = fixture("search-tracks");
+  raw.data.searchV2.tracksV2 = { totalCount: 0, pagingInfo: { nextOffset: null }, items: [] };
+  const page = normalize.searchTracks(raw, 0);
+  assert.deepEqual(page.items, []);
+  assert.equal(page.total, 0);
+  assert.equal(page.next, 0);
+});
+
+test("searchTracks_refusedAnswer_throws", () => {
+  assert.equal(typeof normalize.searchTracks, "function");
+  assert.throws(() => normalize.searchTracks({ errors: [{ message: "nope" }] }, 0));
+  assert.throws(() => normalize.searchTracks({ data: { searchV2: {} } }, 0));
+});
+
+test("homeTiles_unknownKind_isReported", () => {
+  const raw = fixture("home-tiles");
+  const items = raw.data.home.sectionContainer.sections.items[0].sectionItems.items;
+  items.unshift({ uri: "spotify:fancy:fx1", data: null, content: { __typename: "FancyNewResponseWrapper",
+    data: { __typename: "FancyNew", uri: "spotify:fancy:fx1", name: "Secret name" } } });
+  const reported = [];
+  normalize.homeTiles(raw, (kind) => reported.push(kind));
+  assert.equal(reported.length, 1, reported.join(","));
+  assert.ok(reported[0].includes("FancyNew"));
+  assert.ok(!reported[0].includes("fx1") && !reported[0].includes("Secret"));
+});
+
+test("homeTiles_kindsTheAppCantOpen_areNotReported", () => {
+  const reported = [];
+  normalize.homeTiles(fixture("home-tiles"), (kind) => reported.push(kind));
+  assert.deepEqual(reported, []);
+});

@@ -473,16 +473,40 @@
     }
   }
 
+  /** Home tile kinds we leave out on purpose (the app can't open them); others it doesn't know are reported. */
+  const HOME_SKIPPED = ["PodcastOrAudiobookResponseWrapper", "PodcastResponseWrapper", "AudiobookResponseWrapper"];
+
+  /**
+   * M6. searchTracks → one page of every song for a search (the same page format as a playlist's). A search has no
+   * list to play, so [contextUri] is "" and each song plays on its own.
+   */
+  function searchTracks(raw, offset, report) {
+    const t = need(need(need(need(raw, "answer").data, "data").searchV2, "searchV2").tracksV2, "tracksV2");
+    const entries = need(t.items, "items");
+    const kinds = sorter(report);
+    const items = [];
+    entries.forEach(function (entry) {
+      const w = (entry && entry.item) || {};
+      if (w.__typename === "TrackResponseWrapper" && w.data && w.data.__typename === "Track") items.push(track(w.data, w.data.uri, null));
+      else kinds.skip(w.__typename, w.data);
+    });
+    kinds.check(entries.length, items.length);
+    return page(offset, t.totalCount, entries.length, { contextUri: "", header: null, items: items });
+  }
+
   /** M4. home → {tiles}: the top of Spotify's Home, in its order, only kinds the app can open, at most six. */
-  function homeTiles(raw) {
+  function homeTiles(raw, report) {
     const home = need(need(need(raw, "answer").data, "data").home, "home");
     const sections = need(need(need(home.sectionContainer, "sectionContainer").sections, "sections").items, "items");
     const shorts = sections.find(function (s) { return s && s.data && s.data.__typename === "HomeShortsSectionData"; });
     const tiles = [];
+    const kinds = sorter(report, HOME_SKIPPED);
     if (shorts) {
       need(need(shorts.sectionItems, "sectionItems").items, "items").forEach(function (item) {
-        const t = tiles.length < HOME_TILES ? homeTile(item) : null;
+        if (tiles.length >= HOME_TILES) return;
+        const t = homeTile(item);
         if (t) tiles.push(t);
+        else if (item && item.content) kinds.skip(item.content.__typename, item.content.data);
       });
     }
     return { v: 1, tiles: tiles };
@@ -520,7 +544,7 @@
   const api = {
     me: me, playlists: playlists, playlist: playlist, liked: liked, search: search, artist: artist, album: album,
     playerState: playerState, tracksInfo: tracksInfo, saved: saved, canvas: canvas, lyrics: lyrics,
-    editable: editable, canEdit: canEdit, suggestions: suggestions, homeTiles: homeTiles,
+    editable: editable, canEdit: canEdit, suggestions: suggestions, homeTiles: homeTiles, searchTracks: searchTracks,
   };
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;

@@ -183,7 +183,6 @@
       }
     }
 
-    /** Runs config.ops[name] and reads the answer; item types the reader doesn't know are logged by name. */
     /** The phone's time zone, as Spotify's Home asks for it. */
     function timeZone() {
       try {
@@ -193,6 +192,7 @@
       }
     }
 
+    /** Runs config.ops[name] and reads the answer; item types the reader doesn't know are logged by name. */
     async function op(fn, name, args, read) {
       const spec = config.ops[name];
       const raw = await query(spec.op, fill(spec.variables, args));
@@ -319,6 +319,13 @@
         if (typeof args.query !== "string" || args.query.length === 0) throw new Failure("bad-args");
         return op("search", "search", { query: args.query, limit: args.limit }, function (raw, report) {
           return normalize.search(raw, args.query, report); // the query itself is never logged
+        });
+      },
+      /** M6: one page of every song for [args.query]; each song plays on its own, as in search. */
+      "search.tracks": function (args) {
+        if (typeof args.query !== "string" || args.query.length === 0) throw new Failure("bad-args");
+        return op("search.tracks", "searchTracks", { query: args.query, offset: args.offset, limit: args.limit }, function (raw, report) {
+          return normalize.searchTracks(raw, args.offset, report); // the query itself is never logged
         });
       },
       "artist.overview": function (args) {

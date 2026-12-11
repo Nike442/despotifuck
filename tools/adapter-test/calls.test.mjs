@@ -823,3 +823,28 @@ test("run_homeTiles_asksTheRecordedOp", async () => {
   assert.ok(v.timeZone.length > 0);
   assert.equal(answer.data.tiles.length, 6);
 });
+
+test("run_searchTracks_asksTheRecordedOp", async () => {
+  const bundle = '"searchTracks","query","' + "4".repeat(64) + '"';
+  const { calls, seen, logs } = setup(() => response(200, require("./fixtures/search-tracks.json")), { bundle: bundle });
+  const answer = await calls.run(call("search.tracks", { query: "fixture words", offset: 100, limit: 100 }));
+  assert.equal(seen[0].body.operationName, "searchTracks");
+  const v = seen[0].body.variables;
+  assert.equal(v.searchTerm, "fixture words");
+  assert.equal(v.offset, 100);
+  assert.equal(v.limit, 100);
+  assert.equal(v.numberOfTopResults, 20);
+  assert.equal(v.includePreReleases, false);
+  assert.equal(v.includeAlbumPreReleases, false);
+  assert.equal(v.includeAudiobooks, true);
+  assert.equal(answer.data.items.length, 3);
+  assert.equal(answer.data.offset, 100);
+  assert.ok(logs.every((l) => l.indexOf("fixture words") === -1), logs.join("\n"));
+});
+
+test("run_searchTracks_withoutWords_isRefused", async () => {
+  const { calls } = setup(() => response(200, require("./fixtures/search-tracks.json")));
+  const answer = await calls.run(call("search.tracks", { query: "", offset: 0, limit: 100 }));
+  assert.equal(answer.ok, false);
+  assert.equal(answer.error, "bad-args");
+});
