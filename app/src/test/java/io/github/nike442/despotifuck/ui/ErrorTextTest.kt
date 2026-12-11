@@ -22,7 +22,7 @@ class ErrorTextTest {
 
     @Test
     fun of_spotifyChanged() {
-        val changed = "Spotify changed something. Open ··· → Debug and copy the log."
+        val changed = "Spotify changed something. Open Settings → Debug and copy the log."
         listOf("no-hash:fetchPlaylist", "api-error", "bad-response", "http-400").forEach {
             assertEquals(it, changed, ErrorText.of(it))
         }

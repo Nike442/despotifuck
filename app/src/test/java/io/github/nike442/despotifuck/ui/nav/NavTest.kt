@@ -60,6 +60,25 @@ class NavTest {
     }
 
     @Test
+    fun selectSettings_isItsOwnTab() {
+        val nav = Nav.start().select(Tab.SETTINGS)
+        assertEquals(Nav(listOf(Route.Settings)), nav)
+        assertEquals(Tab.SETTINGS, nav.tab)
+    }
+
+    @Test
+    fun settingsRoot_backGoesHome() {
+        assertEquals(Nav.start(), Nav.start().select(Tab.SETTINGS).back())
+    }
+
+    @Test
+    fun debugFromSettings_backReturnsToSettings() {
+        val nav = Nav.start().select(Tab.SETTINGS).push(Route.Debug)
+        assertEquals(Tab.SETTINGS, nav.tab)
+        assertEquals(Nav(listOf(Route.Settings)), nav.back())
+    }
+
+    @Test
     fun select_tab_dropsArtistAndAlbum() {
         val nav = Nav(listOf(Route.Search, Route.Artist("spotify:artist:a", "A"), Route.Album("spotify:album:b", "B")))
         assertEquals(Nav(listOf(Route.Search)), nav.select(Tab.SEARCH))

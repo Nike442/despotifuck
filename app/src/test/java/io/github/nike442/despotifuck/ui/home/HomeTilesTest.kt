@@ -23,11 +23,4 @@ class HomeTilesTest {
         )
         assertEquals(Route.Liked, routeFor(HomeTile(TileKind.Liked, "spotify:user:u:collection", "Liked Songs", null)))
     }
-
-    @Test
-    fun settings_isAPushedPage_backReturnsHome() {
-        val nav = io.github.nike442.despotifuck.ui.nav.Nav.start().push(Route.Settings)
-        assertEquals(Route.Settings, nav.top)
-        assertEquals(Route.Home, nav.back()?.top)
-    }
 }
