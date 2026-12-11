@@ -120,10 +120,11 @@ class PlaylistEdits(
 
     private fun readRecent(): List<String> = prefs.getString(KEY, null).orEmpty().split('\n').filter { it.isNotBlank() }
 
-    private companion object {
+    companion object {
+        /** The prefs key of the "recently used" playlist order (Log out forgets it). */
         const val KEY = "recent"
-        const val UNDO = "Undo"
-        const val LIKED = "liked"
+        private const val UNDO = "Undo"
+        private const val LIKED = "liked"
     }
 }
 

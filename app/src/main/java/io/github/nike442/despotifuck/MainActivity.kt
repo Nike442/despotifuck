@@ -97,7 +97,7 @@ class MainActivity : ComponentActivity() {
                         onSeek = { svc?.seek(it) },
                         onWebShown = onWebShown,
                         onWebHidden = onWebHidden,
-                        onLogOut = { done -> svc?.engine?.logOut(done) ?: done(false) },
+                        onLogOut = { done -> svc?.logOut(done) ?: done(false) },
                         onPageBack = { svc?.engine?.goBack() },
                         onStartOver = { svc?.engine?.reload() },
                     ),

@@ -85,7 +85,6 @@ class GeckoEngine(
      * clearing worked. Nothing about the account is logged.
      */
     fun logOut(onDone: (Boolean) -> Unit) {
-        pause()
         postToExtension(org.json.JSONObject().put("cmd", "logout"))
         val flags = StorageController.ClearFlags.COOKIES or StorageController.ClearFlags.DOM_STORAGES or
             StorageController.ClearFlags.SITE_DATA

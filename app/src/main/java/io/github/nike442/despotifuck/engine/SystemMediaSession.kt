@@ -98,6 +98,12 @@ class SystemMediaSession(
         refreshCard()
     }
 
+    /** No song any more (Log out): the card, the Now Bar and the watch show nothing. */
+    fun clear() {
+        art = null
+        update(MediaState())
+    }
+
     fun release() {
         session.isActive = false
         session.release()

@@ -14,4 +14,11 @@ data class AccountGate(val account: Int = 0, val loggingOut: Boolean = false) {
     fun logOutDone(): AccountGate = AccountGate(account + 1, loggingOut = true)
     fun loggedOutSeen(): AccountGate = copy(loggingOut = false)
     fun mayAsk(loggedOut: Boolean): Boolean = !loggedOut && !loggingOut
+
+    /** Log out worked but the logged-out check never came within [WAIT_MS]: Home may ask again. */
+    fun waitOver(): AccountGate = copy(loggingOut = false)
+
+    companion object {
+        const val WAIT_MS = 15_000L
+    }
 }

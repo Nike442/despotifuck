@@ -14,6 +14,10 @@ fun <T> CallResult<T>.toLoadState(): LoadState<T> = when (this) {
     is CallResult.Failed -> LoadState.Failed(error)
 }
 
+/** A refresh's answer: a failed refresh keeps what was already loaded (Settings keeps the name it showed). */
+fun <T> LoadState<T>.refreshedWith(next: LoadState<T>): LoadState<T> =
+    if (this is LoadState.Loaded && next is LoadState.Failed) this else next
+
 /** Errors that only mean the hidden web player hasn't finished starting. */
 private val STARTING = setOf("no-session", "no-bridge")
 

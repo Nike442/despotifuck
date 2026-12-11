@@ -54,6 +54,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import io.github.nike442.despotifuck.ui.theme.LocalBottomInset
 import io.github.nike442.despotifuck.ui.theme.LocalHaze
 import io.github.nike442.despotifuck.ui.theme.frosted
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -135,6 +136,8 @@ fun AppShell(
     val searchList = rememberLazyListState()
     // kept here so a reopened Now Playing shows the same song's details at once
     var nowPlaying by remember { mutableStateOf(NowPlayingState()) }
+    // M6: the colour wash behind the screens (the playing song's cover colours)
+    var wash by remember { mutableStateOf(WashState()) }
     val toastContext = LocalContext.current
     val shellScope = rememberCoroutineScope()
     // M3b: playlist changes and their Undo messages, shared by Now Playing, the sheet and the lists. M6: the app's
@@ -171,7 +174,7 @@ fun AppShell(
         val lib = library
         if (nav.top != Route.Settings || lib == null) return@LaunchedEffect
         if (me !is LoadState.Loaded) me = LoadState.Loading
-        me = retryWhileStarting { lib.me() }.toLoadState()
+        me = me.refreshedWith(retryWhileStarting { lib.me() }.toLoadState())
     }
     val version = remember {
         runCatching { toastContext.packageManager.getPackageInfo(toastContext.packageName, 0).versionName }.getOrNull() ?: "?"
@@ -183,6 +186,10 @@ fun AppShell(
                 gate = gate.logOutDone()
                 tilesAsk = 0
                 nav = Nav.start()
+                // the old account's search, song screen and colours go too
+                search = SearchState()
+                nowPlaying = NowPlayingState()
+                wash = WashState()
             } else {
                 messages.show("Couldn't log out. Try again.")
             }
@@ -195,6 +202,13 @@ fun AppShell(
     // a song taken out of Liked Songs from its list (or liked again by Undo): Now Playing's ♡ follows
     LaunchedEffect(edits) {
         edits?.applied?.collect { e -> if (e is PlaylistEdit.Liked) nowPlaying = nowPlaying.withLiked(e.song, e.liked) }
+    }
+
+    // Log out worked but the logged-out check never came: after AccountGate.WAIT_MS, Home asks again
+    LaunchedEffect(gate) {
+        if (!gate.loggingOut) return@LaunchedEffect
+        delay(AccountGate.WAIT_MS)
+        gate = gate.waitOver()
     }
 
     // Logged out (by Log out, or by Spotify): forget what Home showed, so the next login starts afresh.
@@ -240,7 +254,6 @@ fun AppShell(
     BackHandler(enabled = nowPlayingOpen && !loggedOut) { onNowPlaying(false) }
 
     // M6: the wash takes the playing song's cover colours (kept readable); it holds during ads
-    var wash by remember { mutableStateOf(WashState()) }
     LaunchedEffect(art, stats.inAd) {
         val colours = art?.let { runCatching { SongWash.from(coverSwatches(it)) }.getOrNull() }
         wash = wash.coverSeen(colours, stats.inAd)

@@ -44,6 +44,11 @@ data class SpikeStats(
     val trackUri: String? = null,
 )
 
+/** Log out: the song is forgotten (mini-player, Now Playing, the card); the login state, counters and log stay. */
+fun SpikeStats.withoutSong(): SpikeStats = copy(
+    title = "", artist = "", playing = false, positionMs = 0, durationMs = 0, positionAtMs = 0, inAd = false, trackUri = null,
+)
+
 /** Owns the hidden Spotify player (GeckoView) and exposes it to the system through Android's media session. */
 class PlaybackService : Service() {
 
@@ -160,6 +165,22 @@ class PlaybackService : Service() {
     }
 
     /** Commands from the app UI and the system media controls (see PlayerCommand). */
+    /**
+     * Log out: pause through the normal command path, then clear Spotify's login from the engine; when that worked,
+     * forget the song and take down the media card (notification, Now Bar, watch).
+     */
+    fun logOut(onDone: (Boolean) -> Unit) {
+        send(PlayerCommand.PAUSE)
+        engine.logOut { ok ->
+            if (ok) {
+                _stats.update { it.withoutSong() }
+                mediaSession.clear()
+                _art.value = null
+            }
+            onDone(ok)
+        }
+    }
+
     /** The app's screen is shown (onStart) or hidden (onStop); opening it runs a put-off rebuild. */
     fun setAppShown(shown: Boolean) {
         appShown = shown
