@@ -106,7 +106,7 @@ search. Small gaps left for later are listed at the end of `docs/spotify-adapter
 and chip; seek, shuffle/repeat, ♡, timed lyrics, moving video, queue, details, the wave).
 **"Spotify can't play this right now" fixed (2026-12-10):** Android closing the engine's sound part under a live page
 broke playback until the app restarted; now the player rebuilds and resumes (see the notes' section on it).
-**M3b done (2026-12-10, P1–P10 passed, run by Claude on the phone; P11 ad and P12 watch left for Niko):** "+"
+**M3b done (2026-12-10, P1–P10 passed, run by Claude on the phone; P11 ad and P12 watch passed by Niko):** "+"
 on Now Playing (Niko's playlists with ticks; tap adds or removes; recently used first), Undo for every change, the
 long-press song menu (Add to playlist, Remove from this playlist / Liked Songs, Go to artist / album), Recommended
 songs under Niko's own playlists (⊕, tap plays, Refresh). Queue editing was left out (Niko never uses the queue).

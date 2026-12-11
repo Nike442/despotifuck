@@ -32,8 +32,8 @@ Tick ✅ or ❌ for each one, and add a note if something looked weird.
 | P8 | Long-press a song and tap **Go to artist**, then **Go to album**. Try it in a playlist, in search and on an artist page. A song with **two artists** asks which one. | The artist's page and the album's page open; with two artists you pick one first | ✅ Claude: Liked Songs, album, search, artist page; two artists ask which |
 | P9 | Scroll to the end of **DSF test**. Under the last song: tap a recommended song, then tap **⊕** on another, then **Refresh**. | "Recommended songs · Based on what's in this playlist": the tap plays the song; ⊕ moves it into the list above (with Undo); Refresh brings different songs | ✅ Claude |
 | P10 | Scroll to the end of **Liked Songs**, an **album**, and a playlist that **isn't yours** (one from search). Long-press a song in each. | No Recommended songs there; the menus have no "Remove from this playlist" (Liked Songs has "Remove from Liked Songs") | ✅ Claude: Liked Songs, an album, Spotify's "Your Top Songs 2026" |
-| P11 | If an **ad** comes while Now Playing is open: | No **+** (and no lyrics button) during the ad; both come back after it | (no ad came: for Niko) |
-| P12 | Lock the phone for a song or two, then try the **watch** buttons, the **earbuds**, the **notification** and the **Now Bar**. | The music never stopped; all of them still play, pause and skip | media keys + notification ✅ Claude; watch, lock screen, Now Bar: for Niko |
+| P11 | If an **ad** comes while Now Playing is open: | No **+** (and no lyrics button) during the ad; both come back after it | ✅ Niko |
+| P12 | Lock the phone for a song or two, then try the **watch** buttons, the **earbuds**, the **notification** and the **Now Bar**. | The music never stopped; all of them still play, pause and skip | media keys + notification ✅ Claude; watch, lock screen, Now Bar ✅ Niko |
 
 ## When you're done
 
