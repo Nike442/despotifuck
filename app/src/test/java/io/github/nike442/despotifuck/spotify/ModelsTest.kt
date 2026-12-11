@@ -294,4 +294,34 @@ class ModelsTest {
             Models.suggestions(o),
         )
     }
+
+    // ---- M4: Home tiles and the profile picture ----
+
+    @Test
+    fun homeTiles_reads() {
+        val o = JSONObject(
+            """{"v":1,"tiles":[
+              {"kind":"playlist","uri":"spotify:playlist:p1","name":"Gym","imageUrl":"https://i/p1"},
+              {"kind":"liked","uri":"spotify:user:u:collection","name":"Liked Songs","imageUrl":null},
+              {"kind":"podcast","uri":"spotify:show:s1","name":"Pod","imageUrl":null},
+              {"kind":"album","uri":"spotify:album:a1","name":"Al","imageUrl":"https://i/a1"},
+              {"kind":"artist","uri":"spotify:artist:r1","name":"Ar","imageUrl":null}]}""",
+        )
+        assertEquals(
+            listOf(
+                HomeTile(TileKind.Playlist, "spotify:playlist:p1", "Gym", "https://i/p1"),
+                HomeTile(TileKind.Liked, "spotify:user:u:collection", "Liked Songs", null),
+                HomeTile(TileKind.Album, "spotify:album:a1", "Al", "https://i/a1"),
+                HomeTile(TileKind.Artist, "spotify:artist:r1", "Ar", null),
+            ),
+            Models.homeTiles(o),
+        )
+    }
+
+    @Test
+    fun me_readsThePicture() {
+        assertEquals(Me("u", "N", "https://i/av"), Models.me(JSONObject("""{"v":1,"userId":"u","name":"N","imageUrl":"https://i/av"}""")))
+        assertEquals(Me("u", "N", null), Models.me(JSONObject("""{"v":1,"userId":"u","name":"N","imageUrl":null}""")))
+        assertEquals(Me("u", "N", null), Models.me(JSONObject("""{"v":1,"userId":"u","name":"N"}""")))
+    }
 }

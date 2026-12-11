@@ -426,4 +426,16 @@ class SpotifyLibraryTest {
         assertEquals("spotify:playlist:e1", caller.seen[0].second.getString("playlist"))
         assertEquals("[\"a\",\"b\"]", caller.seen[0].second.getJSONArray("skip").toString())
     }
+
+    // ---- M4 ----
+
+    @Test
+    fun homeTiles_asksTheBridge() = runTest {
+        val caller = FakeCaller { _, _, _ ->
+            CallResult.Ok(JSONObject("""{"v":1,"tiles":[{"kind":"playlist","uri":"spotify:playlist:p1","name":"Gym","imageUrl":null}]}"""))
+        }
+
+        assertEquals(CallResult.Ok(listOf(HomeTile(TileKind.Playlist, "spotify:playlist:p1", "Gym", null))), library(caller).homeTiles())
+        assertEquals("home.tiles", caller.seen[0].first)
+    }
 }
