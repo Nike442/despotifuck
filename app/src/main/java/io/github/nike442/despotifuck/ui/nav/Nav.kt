@@ -11,6 +11,7 @@ sealed interface Route {
     data class Artist(val uri: String, val name: String) : Route
     data class Album(val uri: String, val name: String) : Route
     data object Debug : Route
+    data object Settings : Route
 }
 
 /** Where the app is: a stack of screens whose first entry is the current tab's root. */

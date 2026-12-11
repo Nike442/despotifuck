@@ -2,6 +2,7 @@ package io.github.nike442.despotifuck.ui
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -47,9 +48,13 @@ import androidx.compose.ui.unit.sp
 import io.github.nike442.despotifuck.engine.SpikeStats
 import io.github.nike442.despotifuck.lyrics.LrcLib
 import io.github.nike442.despotifuck.lyrics.LyricsLoader
-import io.github.nike442.despotifuck.spotify.PlaylistSummary
 import io.github.nike442.despotifuck.spotify.SpotifyLibrary
 import io.github.nike442.despotifuck.ui.nav.Nav
+import io.github.nike442.despotifuck.spotify.CallResult
+import io.github.nike442.despotifuck.ui.home.HomeData
+import io.github.nike442.despotifuck.ui.home.HomeStore
+import io.github.nike442.despotifuck.ui.home.TileRefresh
+import io.github.nike442.despotifuck.ui.home.asKeyValue
 import io.github.nike442.despotifuck.ui.nav.Route
 import io.github.nike442.despotifuck.ui.nav.Tab
 import io.github.nike442.despotifuck.ui.nowplaying.NowPlayingActions
@@ -91,7 +96,6 @@ fun AppShell(
 ) {
     var nav by remember { mutableStateOf(Nav.start()) }
     var playlistsAttempt by remember { mutableIntStateOf(0) }
-    var playlists by remember { mutableStateOf<LoadState<List<PlaylistSummary>>>(LoadState.Loading) }
     val loggedOut = stats.loggedIn == false
     // kept here, not in the screens, so Back from a playlist returns to the same spot
     val homeGrid = rememberLazyGridState()
@@ -107,6 +111,17 @@ fun AppShell(
         val m = nowPlaying.message ?: return@LaunchedEffect
         Toast.makeText(toastContext, m, Toast.LENGTH_SHORT).show()
         nowPlaying = nowPlaying.messageShown()
+    }
+    // M4: the last Home (tiles and playlists) shows at once, then Spotify's fresh answers replace it and are saved
+    val homeStore = remember { HomeStore(toastContext.getSharedPreferences(HomeStore.FILE, Context.MODE_PRIVATE).asKeyValue()) }
+    var home by remember { mutableStateOf(HomeData.start(homeStore.load())) }
+    // Spotify's tiles are asked when Home is shown, at most once a minute (Retry starts a fresh count)
+    var tileRefresh by remember { mutableStateOf(TileRefresh()) }
+    var tilesAsk by remember { mutableIntStateOf(0) }
+    val retryHome = {
+        home = home.retrying()
+        playlistsAttempt++
+        tileRefresh = TileRefresh()
     }
     val lyricsLoader = remember(library) { library?.let { lib -> LyricsLoader({ lib.lyrics(it.uri) }, { LrcLib.fetch(it) }) } }
     val shellScope = rememberCoroutineScope()
@@ -127,8 +142,27 @@ fun AppShell(
     // One list for Home and Library, loaded once (again after logging in, or on Retry).
     LaunchedEffect(library, playlistsAttempt, loggedOut) {
         if (library == null || loggedOut) return@LaunchedEffect
-        playlists = LoadState.Loading
-        playlists = retryWhileStarting { library.playlists() }.toLoadState()
+        home = when (val r = retryWhileStarting { library.playlists() }) {
+            is CallResult.Ok -> home.playlistsLoaded(r.value)
+            is CallResult.Failed -> home.playlistsFailed(r.error)
+        }
+        home.snapshot()?.let(homeStore::save)
+    }
+
+    // Home shown (at start, or back from another page): ask for Spotify's tiles if a minute has passed. The asking
+    // itself runs in its own effect, so leaving Home doesn't cancel an answer on its way.
+    val onHome = nav.top == Route.Home
+    LaunchedEffect(onHome, library, loggedOut, tileRefresh) {
+        if (onHome && library != null && !loggedOut && tileRefresh.shouldAsk(SystemClock.elapsedRealtime())) tilesAsk++
+    }
+    LaunchedEffect(tilesAsk) {
+        val lib = library
+        if (tilesAsk == 0 || lib == null) return@LaunchedEffect
+        home = when (val r = retryWhileStarting { lib.homeTiles() }) {
+            is CallResult.Ok -> home.tilesLoaded(r.value)
+            is CallResult.Failed -> home.tilesFailed(r.error)
+        }
+        home.snapshot()?.let(homeStore::save)
     }
 
     BackHandler(enabled = nav.back() != null) { nav.back()?.let { nav = it } }
@@ -146,10 +180,10 @@ fun AppShell(
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     when (val top = nav.top) {
                         Route.Home -> HomeScreen(
-                            playlists = playlists,
-                            onRetry = { playlistsAttempt++ },
-                            onOpen = { nav = nav.push(Route.Playlist(it.uri, it.name)) },
-                            onDebug = { nav = nav.push(Route.Debug) },
+                            data = home,
+                            onRetry = retryHome,
+                            onOpen = { nav = nav.push(it) },
+                            onSettings = { nav = nav.push(Route.Settings) },
                             gridState = homeGrid,
                         )
                         Route.Search -> if (library == null || songs == null) Spinner() else SearchScreen(
@@ -163,8 +197,8 @@ fun AppShell(
                             songs = songs,
                         )
                         Route.Library -> LibraryScreen(
-                            playlists = playlists,
-                            onRetry = { playlistsAttempt++ },
+                            playlists = home.playlists,
+                            onRetry = retryHome,
                             onOpen = { nav = nav.push(Route.Playlist(it.uri, it.name)) },
                             onLiked = { nav = nav.push(Route.Liked) },
                             listState = libraryList,
@@ -188,6 +222,8 @@ fun AppShell(
                             library.albumTracks(top.uri, offset, limit)
                         }
                         Route.Debug -> debug()
+                        // Task 6 puts the Settings screen here; until then ··· still reaches Debug
+                        Route.Settings -> debug()
                     }
                 }
                 if (stats.title.isNotEmpty()) {
@@ -219,7 +255,7 @@ fun AppShell(
                     onState = { change -> nowPlaying = change(nowPlaying) },
                     library = library,
                     lyrics = lyricsLoader,
-                    playlistName = { uri -> (playlists as? LoadState.Loaded)?.value?.firstOrNull { it.uri == uri }?.name },
+                    playlistName = { uri -> (home.playlists as? LoadState.Loaded)?.value?.firstOrNull { it.uri == uri }?.name },
                     scope = shellScope,
                     a = NowPlayingActions(
                         onPrev = a.onPrev,
