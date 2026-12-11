@@ -111,7 +111,12 @@ Niko talked about the result and left the how to Claude ("Nothing to change, go 
   - Every error code the extension or Kotlin can produce gets its own plain sentence; an unknown one reads
     "Something went wrong. Try again."
   - While the hidden player is still starting, screens say so ("Starting Spotify…") instead of a bare spinner.
-  - Short messages (Toasts, the Undo message) stay as they are, in the frosted style.
+  - Short messages become the app's own frosted message (*Claude's call*, after the builder check): Android's grey
+    Toasts (Now Playing's messages, play failures in Search and on artist pages, the Add-to-playlist sheet's
+    messages, including one shown after the sheet closes, "Couldn't log out", "Log copied") are replaced by the
+    same frosted message the Undo message uses, shown by the app's frame so it outlives a closing sheet. Like the
+    Undo message (M3b lesson), it sits where a tap landing just after it vanishes can't change anything, and a
+    message without a button lets taps pass through to nothing harmful.
 - **Lyrics tap** (*Claude's call*):
   - In timed lyrics (Spotify's or LRCLIB's), tapping a line jumps the song to the start of that line; the
     highlight moves at once. If the song was paused, it also starts playing.
@@ -137,14 +142,17 @@ Niko talked about the result and left the how to Claude ("Nothing to change, go 
     for Home's tiles), and goes in the extension like every Spotify request.
 - **Rebuild only when needed** (*Claude's call*; the idea is from the M1 check, notes "Memory pressure while
   paused"):
-  - When Android closes the page or its sound part **while nothing is playing and the app is in the background**,
-    the app doesn't rebuild the player at once (that rebuild was itself closed again, four times in a minute). It
+  - When Android closes **the page** (GeckoView's `onKill`/`onCrash`) **while nothing is playing and the app is in
+    the background**, the app doesn't rebuild the player at once (that rebuild was itself closed again, four times in a minute). It
     notes that a rebuild is due.
   - The due rebuild happens when the app comes to the front, or when anything asks to play (the app's own buttons,
     a song tap, the watch, earbuds, notification, Now Bar). A play request then plays the last song at its spot,
     as the existing resume does.
-  - While music is playing, Android closing the page or its sound part is handled exactly as today (rebuild and
-    resume at once).
+  - While music is playing, Android closing the page is handled exactly as today (rebuild and resume at once).
+  - **The sound part (`:media`) keeps today's handling** (*Claude's call*, after the builder check): Android's record
+    can't tell a harmful close from Gecko's own harmless one, so the app still suspects it only once music fails (a
+    play press that plays nothing within 4 s, or music stopping that nobody paused), then rebuilds and resumes.
+    Putting that off would make many ordinary resumes slow.
   - The log says when a rebuild is put off and why it then happens, without names or ids.
 - **M4's small leftovers** (*Claude's call*):
   - After Log out: the search is cleared, Now Playing forgets the old song, and the notification, Now Bar and watch
@@ -154,8 +162,9 @@ Niko talked about the result and left the how to Claude ("Nothing to change, go 
   - Home tile kinds the extension doesn't know are logged (`diag:` with the kind only).
   - `forgetAccount` uses the same "recent" key name as the playlist edits (one shared constant).
   - Tidying: the doc comment in `calls.js` back above `op()`, unused imports in M4's tests.
-  - **Open, Niko's call:** Android's automatic Google backup (`allowBackup`) can include the app's saved Home and the
-    engine's login. Turning it off means a restored phone needs a fresh login (which it needs anyway in practice).
+  - **Google backup off** (*Niko*, 2026-12-10): `allowBackup="false"` in the manifest, so neither the saved Home
+    nor the engine's login goes into Android's automatic Google backup. A new or restored phone needs one fresh
+    login; the phone in use keeps its login (an `adb install -r` keeps the app's data).
 
 ## Phone check (M6 checklist, written with the plan)
 
