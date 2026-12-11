@@ -56,7 +56,7 @@ Tests: Kotlin unit tests run in CI (`:app:testDebugUnitTest`); JS tests run loca
   GeckoView, not Android WebView. Desktop mode is used (the WebView desktop player never played; the mobile player
   limits free accounts to shuffle). Ad blocking = uBlock Origin (installed from AMO on first run) plus `assets/dsf-ext/`.
 - `docs/spotify-adapter-notes.md`: everything learned about Spotify's web player, with dates. Read this first.
-- `docs/spike/M0-checklist.md` … `M3-checklist.md`: the on-phone checklists Niko ran.
+- `docs/spike/M0-checklist.md` … `M4-checklist.md`: the on-phone checklists.
 - `docs/superpowers/specs/2026-12-09-m3-now-playing-design.md`: Now Playing's design (M3b's list is under Non-goals).
 - `docs/superpowers/plans/`: one plan per milestone. M2–M6 are outlined at the end of the M1 plan.
 - `app/src/main/java/.../engine/`: `GeckoEngine` (runtime, session, media session bridge, crash rebuild, uBlock install),
@@ -85,6 +85,10 @@ Tests: Kotlin unit tests run in CI (`:app:testDebugUnitTest`); JS tests run loca
   (`PlaylistEdits`: every change, its Undo message and the "changed" signal; `AddToPlaylistSheet` + `AddSheetState`;
   `SongMenuSheet` + `SongMenu`; `SuggestionsSection` + `Suggestions`; `PlaylistEdit`, `RecentPlaylists`).
   `TrackPager` keeps a list right through edits (`without`, `inserted`, `appended`, `take`).
+  `home/`: M4 (`HomeData`: the saved Home, then fresh answers, and the quiet note on failure; `HomeSnapshot` +
+  `HomeStore` (prefs "dsf-home"); `TileRefresh` (at most once a minute); `HomeTiles` + `routeFor`).
+  `settings/`: `SettingsScreen` (account, Log out, Debug, About) and `forgetAccount`. Log out itself is
+  `GeckoEngine.logOut`.
   `SpikeScreen` is the Debug screen (Home → ··· → Debug).
 
 ## Status (2026-12-10)
@@ -109,6 +113,12 @@ songs under Niko's own playlists (⊕, tap plays, Refresh). Queue editing was le
 Known limit: the status-bar chip shows only the DF icon. Android does promote it (`FLAG_PROMOTED_ONGOING` set,
 checked 2026-12-08), so the icon-only look is One UI's rendering, not ours. Not worth more time.
 
+**M4 done (2026-12-10; H1–H3, H6 run by Claude on the phone; H4, H5, H8 Log out and H9 left for Niko):** Home
+starts with Spotify's own top six tiles (the extension's `home.tiles`, from the `home` op), then the playlists;
+it opens at once from the saved copy and refreshes when shown (at most once a minute); ··· opens Settings (account,
+Log out, Debug, About). History was dropped (Niko). The web player has no Autoplay setting, so there is no switch.
+
 Open, in order:
-1. M4–M6 (home/history, local music, polish), each with its own plan (outlined at the end of the M1 plan). Still
-   wished for: "see all songs" for a search. Small M3b leftovers: end of the notes' "Playlists" section.
+1. M5–M6 (local music, polish), each with its own plan (outlined at the end of the M1 plan). Still wished for:
+   "see all songs" for a search; more customization in Settings (incl. Autoplay, if a way is found). Small M3b
+   leftovers: end of the notes' "Playlists" section.
