@@ -45,6 +45,8 @@ fun HomeScreen(
             TextButton(onClick = onSettings) { Text("···", fontSize = 22.sp, color = DsfColors.Text) }
         }
         val playlists = data.playlists
+        // The full-width items have no keys on purpose: the grid keeps its place by position, so the tiles or the
+        // note arriving while Home is at its top appear at the top instead of being scrolled up out of sight.
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             state = gridState,
@@ -54,21 +56,21 @@ fun HomeScreen(
             modifier = Modifier.fillMaxSize(),
         ) {
             data.note?.let { note ->
-                item(span = { GridItemSpan(maxLineSpan) }, key = "note") { RefreshNote(note, onRetry) }
+                item(span = { GridItemSpan(maxLineSpan) }) { RefreshNote(note, onRetry) }
             }
             data.tiles?.takeIf { it.isNotEmpty() }?.let { tiles ->
-                item(span = { GridItemSpan(maxLineSpan) }, key = "tiles") { HomeTiles(tiles, onOpen, Modifier.padding(top = 8.dp)) }
+                item(span = { GridItemSpan(maxLineSpan) }) { HomeTiles(tiles, onOpen, Modifier.padding(top = 8.dp)) }
             }
-            item(span = { GridItemSpan(maxLineSpan) }, key = "heading") {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 Text("Your playlists", style = DsfText.SectionHeading, modifier = Modifier.padding(top = 8.dp))
             }
             when (playlists) {
-                LoadState.Loading -> item(span = { GridItemSpan(maxLineSpan) }, key = "loading") { Spinner(Modifier.height(200.dp)) }
-                is LoadState.Failed -> item(span = { GridItemSpan(maxLineSpan) }, key = "failed") {
+                LoadState.Loading -> item(span = { GridItemSpan(maxLineSpan) }) { Spinner(Modifier.height(200.dp)) }
+                is LoadState.Failed -> item(span = { GridItemSpan(maxLineSpan) }) {
                     ErrorBox(playlists.error, onRetry, Modifier.height(240.dp))
                 }
                 is LoadState.Loaded -> if (playlists.value.isEmpty()) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "empty") { Text("No playlists yet.", style = DsfText.RowSubtitle) }
+                    item(span = { GridItemSpan(maxLineSpan) }) { Text("No playlists yet.", style = DsfText.RowSubtitle) }
                 } else {
                     items(playlists.value) { p -> PlaylistTile(p) { onOpen(Route.Playlist(p.uri, p.name)) } }
                 }

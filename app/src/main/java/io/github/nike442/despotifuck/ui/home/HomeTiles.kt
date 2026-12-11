@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -28,6 +30,7 @@ import io.github.nike442.despotifuck.spotify.HomeTile
 import io.github.nike442.despotifuck.spotify.TileKind
 import io.github.nike442.despotifuck.ui.Cover
 import io.github.nike442.despotifuck.ui.nav.Route
+import io.github.nike442.despotifuck.ui.nowplaying.NpIcons
 import io.github.nike442.despotifuck.ui.theme.DsfText
 
 /** The page a Home tile opens (it never starts playing by itself). */
@@ -77,6 +80,6 @@ fun LikedCover(modifier: Modifier = Modifier) {
         modifier.background(Brush.linearGradient(listOf(Color(0xFF450AF5), Color(0xFFC4EFD9)))),
         contentAlignment = Alignment.Center,
     ) {
-        Text("♥", color = Color.White, fontSize = 20.sp)
+        Icon(NpIcons.Heart, null, tint = Color.White, modifier = Modifier.size(22.dp))
     }
 }
