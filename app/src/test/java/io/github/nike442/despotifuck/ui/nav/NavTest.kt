@@ -91,4 +91,45 @@ class NavTest {
         assertEquals(Tab.SETTINGS, nav.tab)
         assertEquals(Route.Settings, nav.back()!!.top)
     }
+
+    // M7: the first tab in Niko's order is where the app opens and where Back from another tab lands
+
+    @Test
+    fun start_withSettingsFirst_opensSettings() {
+        val nav = Nav.start(Tab.SETTINGS)
+        assertEquals(Route.Settings, nav.top)
+        assertEquals(Tab.SETTINGS, nav.tab)
+    }
+
+    @Test
+    fun back_fromAnotherTabsRoot_goesToTheFirstTab() {
+        assertEquals(Route.Search, Nav.start(Tab.SEARCH).select(Tab.HOME).back()!!.top)
+    }
+
+    @Test
+    fun back_atTheFirstTabsRoot_closes() {
+        assertNull(Nav.start(Tab.SEARCH).back())
+    }
+
+    @Test
+    fun select_andPush_keepTheFirstTab() {
+        assertEquals(Tab.LIBRARY, Nav.start(Tab.LIBRARY).select(Tab.HOME).first)
+        assertEquals(Tab.LIBRARY, Nav.start(Tab.LIBRARY).push(Route.Liked).first)
+    }
+
+    @Test
+    fun withFirst_changesWhereBackLands() {
+        assertEquals(Route.Search, Nav.start().select(Tab.LIBRARY).withFirst(Tab.SEARCH).back()!!.top)
+        assertEquals(Route.Search, Nav.start().withFirst(Tab.SEARCH).back()!!.top)
+    }
+
+    @Test
+    fun back_withSettingsFirst_goesToSettingsThenCloses() {
+        val nav = Nav.start(Tab.SETTINGS).select(Tab.HOME).push(Route.Playlist("spotify:playlist:p", "P"))
+        val one = nav.back()!!
+        assertEquals(Route.Home, one.top)
+        val two = one.back()!!
+        assertEquals(Route.Settings, two.top)
+        assertNull(two.back())
+    }
 }
