@@ -331,3 +331,10 @@ left the app, and reopening showed the same page), so Niko cleared the app's dat
 code" worked** (the login screen's tip already says so). Since then the login screen has **Start over** (reloads
 the login page) and Back steps back inside Spotify's pages (GeckoView's `onCanGoBack`). After the data clear the
 app set itself up again on its own (uBlock reinstalled from AMO, status-bar chip allowed).
+
+**Left for later (M4 review, minor):** after Log out the old search, Now Playing and media card stay until something
+new plays (and Log out pauses through the engine, not the service's command); if Log out works but the logged-out
+check never comes, Home asks nothing until a restart; Settings shows "Couldn't load your account" over a name it
+already had when a refresh fails; tile kinds the extension doesn't know aren't logged; `allowBackup="true"` lets the
+saved Home go to Android's Google backup (a manifest change: Niko's call); `forgetAccount` repeats PlaylistEdits'
+"recent" key; small tidying (a misplaced doc comment in `calls.js`, unused test imports).

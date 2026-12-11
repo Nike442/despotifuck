@@ -119,6 +119,8 @@ it opens at once from the saved copy and refreshes when shown (at most once a mi
 Log out, Debug, About). History was dropped (Niko). The web player has no Autoplay setting, so there is no switch.
 
 Open, in order:
-1. M5–M6 (local music, polish), each with its own plan (outlined at the end of the M1 plan). Still wished for:
+1. M6 (polish), with its own plan (outlined at the end of the M1 plan; add M4's deferred minors, listed in the notes'
+   "Home and Settings" section). **M5 (local music files, "On this device") is skipped** (Niko, 2026-12-10: no local
+   player until he decides it's really needed; Spotify playlists' local files stay greyed out). Still wished for:
    "see all songs" for a search; more customization in Settings (incl. Autoplay, if a way is found). Small M3b
    leftovers: end of the notes' "Playlists" section.
