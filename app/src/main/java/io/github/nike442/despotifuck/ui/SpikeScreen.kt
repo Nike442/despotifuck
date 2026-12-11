@@ -39,13 +39,16 @@ class SpikeActions(
     val onWebHidden: () -> Unit,
 )
 
+private const val LOG_COPIED = "Log copied — paste it to Claude"
+
 @Composable
 fun SpikeScreen(stats: SpikeStats, showWeb: Boolean, fullWeb: Boolean, session: GeckoSession?, a: SpikeActions) {
+    val messages = LocalMessages.current
     if (fullWeb && session != null) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = a.onToggleFullWeb) { Text("Exit full screen") }
-                OutlinedButton(onClick = a.onCopyLog) { Text("Copy log") }
+                OutlinedButton(onClick = { a.onCopyLog(); messages.show(LOG_COPIED) }) { Text("Copy log") }
             }
             key(session) { GeckoHost(session, a.onWebShown, a.onWebHidden, Modifier.fillMaxWidth().weight(1f)) }
         }
@@ -84,7 +87,7 @@ fun SpikeScreen(stats: SpikeStats, showWeb: Boolean, fullWeb: Boolean, session: 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = a.onReload) { Text("Reload") }
             OutlinedButton(onClick = a.onTestPage) { Text("Test page") }
-            OutlinedButton(onClick = a.onCopyLog) { Text("Copy log") }
+            OutlinedButton(onClick = { a.onCopyLog(); messages.show(LOG_COPIED) }) { Text("Copy log") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = a.onToggleDesktop) { Text("Desktop mode: ${if (stats.desktop) "ON" else "OFF"}") }

@@ -1,6 +1,7 @@
 package io.github.nike442.despotifuck.ui.playlists
 
 import android.content.SharedPreferences
+import io.github.nike442.despotifuck.ui.theme.frosted
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Snackbar
@@ -132,8 +133,9 @@ fun UndoSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
     SnackbarHost(state, modifier.padding(horizontal = 8.dp)) { data ->
         Snackbar(
             data,
+            modifier = Modifier.frosted(RoundedCornerShape(12.dp)),
             shape = RoundedCornerShape(12.dp),
-            containerColor = Color(0xFF2C2733),
+            containerColor = Color.Transparent,
             contentColor = Color.White,
             actionColor = DsfColors.Accent,
         )

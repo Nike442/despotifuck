@@ -12,7 +12,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.provider.Settings
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -144,7 +143,6 @@ class MainActivity : ComponentActivity() {
         }
         (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
             .setPrimaryClip(ClipData.newPlainText("DeSpotiFUCK log", text))
-        Toast.makeText(this, "Log copied — paste it to Claude", Toast.LENGTH_SHORT).show()
     }
 
     override fun onNewIntent(intent: Intent) {

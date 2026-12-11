@@ -1,6 +1,5 @@
 package io.github.nike442.despotifuck.ui
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,7 +22,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.nike442.despotifuck.spotify.CallResult
 import io.github.nike442.despotifuck.spotify.SpotifyLibrary
@@ -75,7 +73,7 @@ fun TrackListScreen(
     var attempt by remember(key) { mutableIntStateOf(0) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
+    val messages = LocalMessages.current
     val edits = songs.edits
 
     // M3b: whether Niko can change this playlist, the menu, the suggestions, and this list's own changes
@@ -165,7 +163,7 @@ fun TrackListScreen(
         }
     }
 
-    fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+    fun toast(text: String) = messages.show(text)
 
     /** A change made here failed: no answer, or several copies gone, means ask Spotify again; else put the row back. */
     fun failed(r: CallResult.Failed, askAgain: Boolean, what: String, putBack: () -> TrackPager) {

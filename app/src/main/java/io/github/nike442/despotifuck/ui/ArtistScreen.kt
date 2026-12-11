@@ -1,6 +1,5 @@
 package io.github.nike442.despotifuck.ui
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,7 +13,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.nike442.despotifuck.spotify.AlbumSummary
 import io.github.nike442.despotifuck.spotify.ArtistPage
@@ -48,7 +46,7 @@ fun ArtistScreen(route: Route.Artist, library: SpotifyLibrary, songs: SongAction
     var state by remember(route) { mutableStateOf<LoadState<ArtistPage>>(LoadState.Loading) }
     var attempt by remember(route) { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
+    val messages = LocalMessages.current
 
     LaunchedEffect(route, attempt) {
         state = LoadState.Loading
@@ -58,7 +56,7 @@ fun ArtistScreen(route: Route.Artist, library: SpotifyLibrary, songs: SongAction
     fun play(send: suspend () -> CallResult<Unit>) {
         scope.launch {
             val r = send()
-            if (r is CallResult.Failed) Toast.makeText(context, ErrorText.of(r.error), Toast.LENGTH_SHORT).show()
+            if (r is CallResult.Failed) messages.show(ErrorText.of(r.error))
         }
     }
 

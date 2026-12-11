@@ -1,7 +1,8 @@
 package io.github.nike442.despotifuck.ui.playlists
 
-import android.widget.Toast
 import androidx.compose.foundation.clickable
+import io.github.nike442.despotifuck.ui.theme.frosted
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,7 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import io.github.nike442.despotifuck.ui.LocalMessages
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -49,7 +50,6 @@ import io.github.nike442.despotifuck.ui.ErrorBox
 import io.github.nike442.despotifuck.ui.ErrorText
 import io.github.nike442.despotifuck.ui.Spinner
 import io.github.nike442.despotifuck.ui.nowplaying.Grey
-import io.github.nike442.despotifuck.ui.nowplaying.SheetColor
 import io.github.nike442.despotifuck.ui.theme.DsfColors
 import kotlinx.coroutines.launch
 
@@ -62,26 +62,25 @@ import kotlinx.coroutines.launch
 fun AddToPlaylistSheet(song: SongRef, library: SpotifyLibrary, edits: PlaylistEdits, onDismiss: () -> Unit) {
     var state by remember(song) { mutableStateOf(AddSheetState(song)) }
     var attempt by remember(song) { mutableIntStateOf(0) }
-    val context = LocalContext.current
+    val messages = LocalMessages.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    // Spotify can answer after the sheet closed (Done right after a tap): then a failure is said with a Toast
+    // Spotify can answer after the sheet closed (Done right after a tap): then a failure is said in a message
     val open = remember { booleanArrayOf(true) }
     DisposableEffect(Unit) { onDispose { open[0] = false } }
-    val appContext = context.applicationContext
 
     LaunchedEffect(song, attempt) {
         when (val r = library.editablePlaylists(song.uri)) {
             is CallResult.Ok -> state = state.loaded(r.value, edits.recent.value)
             is CallResult.Failed -> {
-                if (state.rows != null) Toast.makeText(context, ErrorText.of(r.error), Toast.LENGTH_SHORT).show()
+                if (state.rows != null) messages.show(ErrorText.of(r.error))
                 state = state.loadFailed(r.error)
             }
         }
     }
     LaunchedEffect(state.message) {
         val m = state.message ?: return@LaunchedEffect
-        Toast.makeText(context, m, Toast.LENGTH_SHORT).show()
+        messages.show(m)
         state = state.messageShown()
     }
     LaunchedEffect(edits) { edits.undone.collect { state = state.undone(it) } }
@@ -92,7 +91,7 @@ fun AddToPlaylistSheet(song: SongRef, library: SpotifyLibrary, edits: PlaylistEd
         if (edit == null) return
         edits.run(edit, playlist.name, fromList = null) { result ->
             if (!open[0]) {
-                AddSheetState.afterClose(edit, result, playlist.name)?.let { Toast.makeText(appContext, it, Toast.LENGTH_LONG).show() }
+                AddSheetState.afterClose(edit, result, playlist.name)?.let { messages.show(it) }
             } else {
                 val (after, askAgain) = state.done(edit, result)
                 state = after
@@ -104,7 +103,8 @@ fun AddToPlaylistSheet(song: SongRef, library: SpotifyLibrary, edits: PlaylistEd
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = SheetColor,
+        modifier = Modifier.frosted(BottomSheetDefaults.ExpandedShape),
+        containerColor = Color.Transparent,
         contentColor = Color.White,
     ) {
         Box(Modifier.fillMaxWidth().navigationBarsPadding()) {

@@ -1,6 +1,8 @@
 package io.github.nike442.despotifuck.ui.playlists
 
 import androidx.compose.foundation.clickable
+import io.github.nike442.despotifuck.ui.theme.frosted
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,7 +34,6 @@ import io.github.nike442.despotifuck.ui.Cover
 import io.github.nike442.despotifuck.ui.LoadState
 import io.github.nike442.despotifuck.ui.nav.Route
 import io.github.nike442.despotifuck.ui.nowplaying.Grey
-import io.github.nike442.despotifuck.ui.nowplaying.SheetColor
 import io.github.nike442.despotifuck.ui.toLoadState
 
 /** What a song row's long-press menu needs from the app: the playlist changes, the "+" sheet, and opening pages. */
@@ -71,7 +72,8 @@ fun SongMenuSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = SheetColor,
+        modifier = Modifier.frosted(BottomSheetDefaults.ExpandedShape),
+        containerColor = Color.Transparent,
         contentColor = Color.White,
     ) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp)) {

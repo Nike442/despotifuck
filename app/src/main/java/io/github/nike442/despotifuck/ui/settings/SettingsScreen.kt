@@ -1,6 +1,8 @@
 package io.github.nike442.despotifuck.ui.settings
 
 import androidx.compose.foundation.background
+import io.github.nike442.despotifuck.ui.theme.frosted
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,7 +68,8 @@ fun SettingsScreen(me: LoadState<Me>, onLogOut: () -> Unit, onDebug: () -> Unit,
                 }) { Text("Log out", color = DsfColors.Accent) }
             },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel", color = DsfColors.Text) } },
-            containerColor = DsfColors.Card,
+            modifier = Modifier.frosted(AlertDialogDefaults.shape),
+            containerColor = Color.Transparent,
             titleContentColor = DsfColors.Text,
             textContentColor = DsfColors.TextSecondary,
         )

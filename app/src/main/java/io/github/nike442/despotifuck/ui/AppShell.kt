@@ -6,7 +6,6 @@ import android.os.SystemClock
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
@@ -55,6 +54,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import io.github.nike442.despotifuck.ui.theme.LocalBottomInset
 import io.github.nike442.despotifuck.ui.theme.LocalHaze
 import io.github.nike442.despotifuck.ui.theme.frosted
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -129,11 +129,16 @@ fun AppShell(
     val searchList = rememberLazyListState()
     // kept here so a reopened Now Playing shows the same song's details at once
     var nowPlaying by remember { mutableStateOf(NowPlayingState()) }
-    // Now Playing's messages show here, when they happen, even if the screen was closed meanwhile
     val toastContext = LocalContext.current
+    val shellScope = rememberCoroutineScope()
+    // M3b: playlist changes and their Undo messages, shared by Now Playing, the sheet and the lists. M6: the app's
+    // other short messages show the same way (launched here, so a closing screen or sheet doesn't cut them short).
+    val snackbar = remember { SnackbarHostState() }
+    val messages = remember(snackbar) { Messages { text -> shellScope.launch { snackbar.showSnackbar(text) } } }
+    // Now Playing's messages show here, when they happen, even if the screen was closed meanwhile
     LaunchedEffect(nowPlaying.message) {
         val m = nowPlaying.message ?: return@LaunchedEffect
-        Toast.makeText(toastContext, m, Toast.LENGTH_SHORT).show()
+        messages.show(m)
         nowPlaying = nowPlaying.messageShown()
     }
     // M4: the last Home (tiles and playlists) shows at once, then Spotify's fresh answers replace it and are saved
@@ -148,9 +153,6 @@ fun AppShell(
         tileRefresh = TileRefresh()
     }
     val lyricsLoader = remember(library) { library?.let { lib -> LyricsLoader({ lib.lyrics(it.uri) }, { LrcLib.fetch(it) }) } }
-    val shellScope = rememberCoroutineScope()
-    // M3b: playlist changes and their Undo messages, shared by Now Playing, the sheet and the lists
-    val snackbar = remember { SnackbarHostState() }
     // whose answers count: Log out starts a new account (the playlist edits then start again from the cleared
     // "recently used" order) and nothing is asked until the login check has seen the logout
     var gate by remember { mutableStateOf(AccountGate()) }
@@ -176,7 +178,7 @@ fun AppShell(
                 tilesAsk = 0
                 nav = Nav.start()
             } else {
-                Toast.makeText(toastContext, "Couldn't log out. Try again.", Toast.LENGTH_SHORT).show()
+                messages.show("Couldn't log out. Try again.")
             }
         }
     }
@@ -235,7 +237,7 @@ fun AppShell(
     val haze = rememberHazeState()
     val density = LocalDensity.current
     var bottomPx by remember { mutableIntStateOf(0) }
-    CompositionLocalProvider(LocalHaze provides haze) {
+    CompositionLocalProvider(LocalHaze provides haze, LocalMessages provides messages) {
     Box(Modifier.fillMaxSize().background(DsfColors.Background)) {
         Box(Modifier.fillMaxSize().hazeSource(haze).background(DsfColors.Background)) {
         Box(Modifier.fillMaxWidth().height(GradientHeight).background(TopGradient))
