@@ -73,6 +73,14 @@ class SongWashTest {
     }
 
     @Test
+    fun coverSeen_theAdsPictureAfterTheAd_isIgnored() {
+        // M6 review: the ad ends before the next song's cover arrives, so the ad's picture is seen once more
+        val afterAd = WashState(Wash(1, 2)).coverSeen(Wash(3, 4), inAd = true).coverSeen(Wash(3, 4), inAd = false)
+        assertEquals(Wash(1, 2), afterAd.wash)
+        assertEquals(Wash(5, 6), afterAd.coverSeen(Wash(5, 6), inAd = false).wash)
+    }
+
+    @Test
     fun shown_beforeAnySong_isPlum() {
         assertEquals(Wash(0xFF5A1F33.toInt(), 0xFF2E1A47.toInt()), WashState().shown)
         assertEquals(SongWash.Default, WashState().shown)
