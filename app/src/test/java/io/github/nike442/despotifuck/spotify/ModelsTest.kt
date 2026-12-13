@@ -4,6 +4,9 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 
 class ModelsTest {
     @Test
@@ -323,5 +326,26 @@ class ModelsTest {
         assertEquals(Me("u", "N", "https://i/av"), Models.me(JSONObject("""{"v":1,"userId":"u","name":"N","imageUrl":"https://i/av"}""")))
         assertEquals(Me("u", "N", null), Models.me(JSONObject("""{"v":1,"userId":"u","name":"N","imageUrl":null}""")))
         assertEquals(Me("u", "N", null), Models.me(JSONObject("""{"v":1,"userId":"u","name":"N"}""")))
+    }
+
+    @Test
+    fun search_readsTheSongTotal() {
+        assertEquals(57, Models.search(searchJson("null").put("tracksTotal", 57)).tracksTotal)
+        assertNull(Models.search(searchJson("null")).tracksTotal)
+    }
+
+    @Test
+    fun hasMoreSongs_onlyWhenSpotifyFoundMoreThanShown() {
+        // 2026-12-13: "See all songs" showed even when there were no more songs to see
+        val r = Models.search(searchJson("null"))
+        assertFalse(r.copy(tracksTotal = 1).hasMoreSongs)
+        assertTrue(r.copy(tracksTotal = 57).hasMoreSongs)
+    }
+
+    @Test
+    fun hasMoreSongs_withoutATotal_aFullListMayHaveMore() {
+        val r = Models.search(searchJson("null"))
+        assertFalse(r.hasMoreSongs)
+        assertTrue(r.copy(tracks = List(SpotifyLibrary.SEARCH_LIMIT) { r.tracks[0] }).hasMoreSongs)
     }
 }

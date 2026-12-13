@@ -8,6 +8,8 @@ import io.github.nike442.despotifuck.ui.playlists.MenuItem.RemoveFromLiked
 import io.github.nike442.despotifuck.ui.playlists.MenuItem.RemoveFromPlaylist
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 
 class SongMenuTest {
     private fun t(id: String, uid: String?) = TrackItem("spotify:track:$id", uid, "T", listOf("A"), "Al", null, 1_000, true)
@@ -43,5 +45,12 @@ class SongMenuTest {
     fun removalFor_nextRowWithoutUid_putsItBackAtTheEnd() {
         // a row put back by Undo has no uid yet: Undo of the next removal can't aim before it
         assertEquals(null, (removalFor("spotify:playlist:e1", t("a", "u1"), next = t("b", null)) as PlaylistEdit.RemoveRow).beforeUid)
+    }
+
+    @Test
+    fun isLocalSong_onlyForLocalFiles() {
+        // 2026-12-13: a local file's menu offered Add and Remove, which always failed; it gets no menu now
+        assertTrue(isLocalSong("spotify:local:Some+Artist:Some+Album:Some+Song:215"))
+        assertFalse(isLocalSong("spotify:track:abc"))
     }
 }

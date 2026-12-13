@@ -4,6 +4,8 @@ import io.github.nike442.despotifuck.spotify.TrackItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 
 class SuggestionsTest {
     private fun t(id: String) = TrackItem("spotify:track:$id", null, "T", listOf("A"), "Al", null, 1_000, true)
@@ -55,5 +57,27 @@ class SuggestionsTest {
         assertEquals(true, Suggestions().loaded(listOf(t("s1"))).visible)
         assertEquals(true, Suggestions().loadFailed().visible)
         assertEquals(false, Suggestions().loadFailed().loaded(emptyList()).failed)
+    }
+
+    @Test
+    fun addingTheLastOne_staysVisible_andAsksForMore() {
+        // 2026-12-13: the section vanished once all ten were added, until the playlist was opened again
+        val s = Suggestions().loaded(listOf(t("s1"))).added("spotify:track:s1")
+        assertTrue(s.emptied)
+        assertTrue(s.visible)
+    }
+
+    @Test
+    fun anEmptyAnswer_staysHidden() {
+        val s = Suggestions().loaded(emptyList())
+        assertFalse(s.emptied)
+        assertFalse(s.visible)
+    }
+
+    @Test
+    fun newSongsAfterEmptying_endIt() {
+        val s = Suggestions().loaded(listOf(t("s1"))).added("spotify:track:s1").loaded(listOf(t("s2")))
+        assertFalse(s.emptied)
+        assertTrue(s.visible)
     }
 }

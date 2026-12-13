@@ -30,4 +30,34 @@ class ResumeTest {
         assertNull(Resume.plan(state("spotify:track:fixtureNow1", null), 83_000L))
         assertNull(Resume.plan(null, 83_000L))
     }
+
+    @Test
+    fun askedSpot_theNextResumeStartsThere() {
+        // 2026-12-13: a lyric line tapped right after the player was rebuilt played from the paused spot instead
+        val spot = AskedSpot()
+        spot.ask(95_000)
+        assertEquals(95_000L, spot.take(lastMs = 30_000))
+    }
+
+    @Test
+    fun askedSpot_isUsedOnce() {
+        val spot = AskedSpot()
+        spot.ask(95_000)
+        spot.take(lastMs = 30_000)
+        assertEquals(40_000L, spot.take(lastMs = 40_000))
+    }
+
+    @Test
+    fun askedSpot_nothingAsked_isTheLastSpot() {
+        assertEquals(30_000L, AskedSpot().take(lastMs = 30_000))
+    }
+
+    @Test
+    fun askedSpot_forgotten_isTheLastSpot() {
+        // the song played meanwhile (another one was tapped): the spot was for the old page
+        val spot = AskedSpot()
+        spot.ask(95_000)
+        spot.forget()
+        assertEquals(30_000L, spot.take(lastMs = 30_000))
+    }
 }
