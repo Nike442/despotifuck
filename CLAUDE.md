@@ -25,7 +25,8 @@ The PC has no Android SDK; **GitHub Actions builds every push** (`.github/workfl
 3. `gh run watch <id> -R Nike442/despotifuck --exit-status`, and on failure read `gh run view <id> --log-failed`.
 4. `gh run download <id> -R Nike442/despotifuck -n DeSpotiFUCK-debug -D build-out` and then
    `adb install -r build-out/app-debug.apk`.
-Release tags (`v*-spike`) are only for Niko installing by hand; you don't need them.
+Release tags are for Niko installing by hand: pushing a `v*` tag builds a GitHub release with the APK (`-spike` in the
+name makes it a pre-release). Latest: `v0.2.0` (2026-12-13, M1–M7 and the cleanup round). Only when Niko asks for one.
 
 Tests: Kotlin unit tests run in CI (`:app:testDebugUnitTest`); JS tests run locally with
 `node --test "tools/adapter-test/*.test.mjs"`. Write the failing test first, as the existing history does.
