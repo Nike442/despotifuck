@@ -166,7 +166,7 @@ fun SearchScreen(
                 if (results.tracks.isNotEmpty()) {
                     item { SectionTitle("Songs") }
                     items(results.tracks) { t -> TrackRow(t, onLongClick = { menuFor = t }) { playSong(t.uri) } }
-                    item {
+                    if (results.hasMoreSongs) item {
                         // the words these results are for (the field may already hold newer ones)
                         Text(
                             "See all songs",

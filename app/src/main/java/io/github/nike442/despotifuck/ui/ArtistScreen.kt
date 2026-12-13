@@ -1,5 +1,6 @@
 package io.github.nike442.despotifuck.ui
 
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,9 +30,18 @@ import io.github.nike442.despotifuck.ui.playlists.ref
 import kotlinx.coroutines.launch
 import io.github.nike442.despotifuck.ui.theme.LocalBottomInset
 
+/** A loaded artist page and where its list was scrolled, kept while Back can reach it ([PageMemory]). */
+class ArtistMemory(val page: ArtistPage, val list: LazyListState)
+
 /** An artist: picture, Play / Shuffle (the artist's own mix), popular songs, and their releases. */
 @Composable
-fun ArtistScreen(route: Route.Artist, library: SpotifyLibrary, songs: SongActions, onOpenAlbum: (AlbumSummary) -> Unit) {
+fun ArtistScreen(
+    route: Route.Artist,
+    library: SpotifyLibrary,
+    songs: SongActions,
+    memory: PageMemory<Route.Artist, ArtistMemory>,
+    onOpenAlbum: (AlbumSummary) -> Unit,
+) {
     var menuFor by remember(route) { mutableStateOf<TrackItem?>(null) }
     menuFor?.let { t ->
         SongMenuSheet(
@@ -43,14 +53,20 @@ fun ArtistScreen(route: Route.Artist, library: SpotifyLibrary, songs: SongAction
             onDismiss = { menuFor = null },
         )
     }
-    var state by remember(route) { mutableStateOf<LoadState<ArtistPage>>(LoadState.Loading) }
+    // Back from one of its albums: the page as it was, scrolled where it was
+    val kept = remember(route) { memory[route] }
+    val listState = remember(route) { kept?.list ?: LazyListState() }
+    var state by remember(route) { mutableStateOf<LoadState<ArtistPage>>(kept?.let { LoadState.Loaded(it.page) } ?: LoadState.Loading) }
     var attempt by remember(route) { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val messages = LocalMessages.current
 
     LaunchedEffect(route, attempt) {
+        if (attempt == 0 && kept != null) return@LaunchedEffect
         state = LoadState.Loading
         state = retryWhileStarting { library.artist(route.uri) }.toLoadState()
+        val loaded = state
+        if (loaded is LoadState.Loaded) memory.put(route, ArtistMemory(loaded.value, listState))
     }
 
     fun play(send: suspend () -> CallResult<Unit>) {
@@ -65,7 +81,7 @@ fun ArtistScreen(route: Route.Artist, library: SpotifyLibrary, songs: SongAction
         is LoadState.Failed -> ErrorBox(s.error, onRetry = { attempt++ })
         is LoadState.Loaded -> {
             val a = s.value
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current)) {
+            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current)) {
                 item {
                     ListHeader(
                         title = a.name.ifEmpty { route.name },

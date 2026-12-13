@@ -101,6 +101,7 @@ class PlaybackService : Service() {
     private val throttle = CommandThrottle(minGapMs = 500)
     // M6: a page closed while paused in the background is rebuilt only when the app opens or play is pressed
     private val rebuildGate = RebuildGate()
+    private val askedSpot = AskedSpot()
     private var appShown = false
     private lateinit var liveChip: LiveChip
     private var lastMedia = MediaState()
@@ -200,7 +201,7 @@ class PlaybackService : Service() {
                     ?: appendLog("diag: page closed while paused in the background — rebuild put off")
             },
             onSessionReplaced = { resume ->
-                if (resume) scope.launch { resumeSong(Resume.plan((library.playerState() as? CallResult.Ok)?.value, positionNow())) }
+                if (resume) scope.launch { resumeSong(Resume.plan((library.playerState() as? CallResult.Ok)?.value, askedSpot.take(positionNow()))) }
                 pageStartedAt = System.currentTimeMillis()
                 logProcessExits()
                 signalUri = null
@@ -329,7 +330,7 @@ class PlaybackService : Service() {
         if (command == PlayerCommand.PAUSE) pauseAskedAt = android.os.SystemClock.elapsedRealtime()
         if (command == PlayerCommand.PLAY && !engine.hasMediaSession) {
             // a fresh page (after a rebuild) has nothing to resume: play Spotify's last song again, at the last spot
-            val at = _stats.value.positionMs
+            val at = askedSpot.take(_stats.value.positionMs)
             scope.launch { resumeSong(Resume.plan((library.playerState() as? CallResult.Ok)?.value, at)) }
             return
         }
@@ -384,8 +385,16 @@ class PlaybackService : Service() {
 
     /** Moves the playing song to [positionMs] (Spotify's own seek command); a failure is logged by its code only. */
     fun seek(positionMs: Long) {
+        val ms = positionMs.coerceAtLeast(0)
+        if (!engine.hasMediaSession) {
+            // a fresh page (after a rebuild) has nothing to move yet: the next play starts there (AskedSpot)
+            askedSpot.ask(ms)
+            _stats.update { it.copy(positionMs = ms, positionAtMs = android.os.SystemClock.elapsedRealtime()) }
+            appendLog("diag: seek kept for the next play")
+            return
+        }
         scope.launch {
-            val r = library.seek(positionMs.coerceAtLeast(0))
+            val r = library.seek(ms)
             if (r is CallResult.Failed) appendLog("diag: seek failed ${r.error}")
         }
     }
@@ -402,7 +411,10 @@ class PlaybackService : Service() {
         mediaSession.update(m)
         if (m.playing != lastMedia.playing && lastMediaAt != 0L) {
             appendLog(if (m.playing) "diag: player playing" else "diag: player paused")
-            if (m.playing) forgetVolumePause("playing again")
+            if (m.playing) {
+                forgetVolumePause("playing again")
+                askedSpot.forget()
+            }
             if (!m.playing) {
                 // the music stopped: did Android close part of the engine? Resume unless someone asked to pause.
                 val asked = android.os.SystemClock.elapsedRealtime() - pauseAskedAt < PAUSE_ASKED_MS

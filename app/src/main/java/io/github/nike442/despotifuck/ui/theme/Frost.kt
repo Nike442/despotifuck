@@ -48,16 +48,17 @@ val FrostStyle: HazeBlurStyle = HazeBlurStyle {
 
 /**
  * A frosted panel: what's behind it blurred and tinted, with a faint light edge ([edge] false for the tab bar).
- * With the Solid look (M7) it is the same plum, not see-through, with the same edge.
+ * With the Solid look (M7) it is the same plum, not see-through, with the same edge; [followsLook] false keeps it
+ * frosted anyway (the Undo message: the Look setting is for the tab bar and the mini-player).
  */
 @Composable
-fun Modifier.frosted(shape: Shape, edge: Boolean = true): Modifier {
+fun Modifier.frosted(shape: Shape, edge: Boolean = true, followsLook: Boolean = true): Modifier {
     val haze = LocalHaze.current
     val clipped = this.clip(shape)
-    val glass = when {
-        LocalPanelLook.current == PanelLook.SOLID -> clipped.background(SolidFill)
-        haze != null -> clipped.hazeBlur(input = HazeInput.Sources(haze), style = FrostStyle)
-        else -> clipped.background(FrostTint)
+    val glass = when (panelFill(LocalPanelLook.current, haze != null, followsLook)) {
+        PanelFill.SOLID -> clipped.background(SolidFill)
+        PanelFill.BLUR -> clipped.hazeBlur(input = HazeInput.Sources(haze!!), style = FrostStyle)
+        PanelFill.TINT -> clipped.background(FrostTint)
     }
     return if (edge) glass.border(1.dp, FrostEdge, shape) else glass
 }

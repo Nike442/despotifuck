@@ -7,6 +7,9 @@ enum class ListKind { Playlist, Liked, Album, Artist, Search, Suggestions }
 
 enum class MenuItem { AddToPlaylist, RemoveFromPlaylist, RemoveFromLiked, GoToArtist, GoToAlbum }
 
+/** A local file in a playlist (on the computer that added it): Spotify can't add, remove or look it up. */
+fun isLocalSong(uri: String): Boolean = uri.startsWith("spotify:local:")
+
 /** The long-press menu for a song in a [kind] list; [editable]: Niko can change that playlist. */
 fun menuItems(kind: ListKind, editable: Boolean): List<MenuItem> = when (kind) {
     ListKind.Playlist -> if (editable) {

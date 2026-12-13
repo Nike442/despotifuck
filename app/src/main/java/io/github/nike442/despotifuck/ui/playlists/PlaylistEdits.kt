@@ -86,6 +86,7 @@ class PlaylistEdits(
     private fun offerUndo(e: PlaylistEdit, name: String?, fromList: String?) {
         offer?.cancel() // a second change replaces the message; the first change stays done
         offer = scope.launch {
+            snackbar.makeRoomForUndo()
             val r = snackbar.showSnackbar(e.message(name), actionLabel = UNDO, duration = SnackbarDuration.Short)
             if (r == SnackbarResult.ActionPerformed) scope.launch { undo(e, fromList) }
         }
@@ -128,13 +129,21 @@ class PlaylistEdits(
     }
 }
 
-/** Where the Undo messages show. */
+/**
+ * An Undo shows at once: a plain message on screen gives way (before 2026-12-13 a 4 s message held it back). An earlier
+ * Undo is replaced by its own code ([PlaylistEdits] cancels it).
+ */
+fun SnackbarHostState.makeRoomForUndo() {
+    currentSnackbarData?.takeIf { it.visuals.actionLabel == null }?.dismiss()
+}
+
+/** Where the Undo messages show; frosted whatever the Look setting (it is for the tab bar and the mini-player). */
 @Composable
 fun UndoSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
     SnackbarHost(state, modifier.padding(horizontal = 8.dp)) { data ->
         Snackbar(
             data,
-            modifier = Modifier.frosted(RoundedCornerShape(12.dp)),
+            modifier = Modifier.frosted(RoundedCornerShape(12.dp), followsLook = false),
             shape = RoundedCornerShape(12.dp),
             containerColor = Color.Transparent,
             contentColor = Color.White,

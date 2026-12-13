@@ -55,7 +55,12 @@ data class SearchResults(
     val artists: List<ArtistSummary>,
     val albums: List<AlbumSummary>,
     val playlists: List<PlaylistSummary>,
-)
+    /** How many songs Spotify found; null when it didn't say. */
+    val tracksTotal: Int? = null,
+) {
+    /** "See all songs" shows only when there are more songs than these (without a total: when the list is full). */
+    val hasMoreSongs: Boolean get() = tracksTotal?.let { it > tracks.size } ?: (tracks.size >= SpotifyLibrary.SEARCH_LIMIT)
+}
 
 /**
  * An artist page. Play/Shuffle play [contextUri]; a popular song plays in [tracksContextUri] (the page's own list
@@ -151,6 +156,7 @@ object Models {
             artists = it.getJSONArray("artists").objects(::artistSummary),
             albums = it.getJSONArray("albums").objects(::albumSummary),
             playlists = it.getJSONArray("playlists").objects(::playlistSummary),
+            tracksTotal = if (it.isNull("tracksTotal")) null else it.getInt("tracksTotal"),
         )
     }
 

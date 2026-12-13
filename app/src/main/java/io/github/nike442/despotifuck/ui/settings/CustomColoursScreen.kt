@@ -1,5 +1,9 @@
 package io.github.nike442.despotifuck.ui.settings
 
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.foundation.layout.systemGestures
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -69,9 +73,15 @@ fun CustomColoursScreen(custom: Customization, onChange: ((Customization) -> Cus
             ColourChoice("Under it", Color(shown.mid), selected = !editingTop) { editingTop = false }
         }
         val (h, s, v) = hsv
-        ShadeSquare(h, s, v) { ns, nv -> pick(h, ns, nv) }
-        Spacer(Modifier.height(20.dp))
-        HueBar(h) { nh -> pick(nh, s, v) }
+        // a drag must not start in the edges' Back gesture zone (it would go Back): keep the picker out of it
+        val gestures = WindowInsets.systemGestures.asPaddingValues()
+        val dir = LocalLayoutDirection.current
+        val clear = (maxOf(gestures.calculateLeftPadding(dir), gestures.calculateRightPadding(dir)) - 16.dp).coerceAtLeast(0.dp)
+        Column(Modifier.padding(horizontal = clear)) {
+            ShadeSquare(h, s, v) { ns, nv -> pick(h, ns, nv) }
+            Spacer(Modifier.height(20.dp))
+            HueBar(h) { nh -> pick(nh, s, v) }
+        }
         Spacer(Modifier.height(16.dp + LocalBottomInset.current))
     }
 }

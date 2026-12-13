@@ -16,3 +16,24 @@ object Resume {
         return Plan(context, track, if (positionMs < FROM_START_BELOW_MS) 0L else positionMs)
     }
 }
+
+/**
+ * A spot asked for (the seek bar, a lyric line) while the page has nothing to move: a fresh page after a rebuild. The
+ * next play starts the song there. Before (2026-12-13) a lyric tap right after the app rebuilt the player played from
+ * the paused spot.
+ */
+class AskedSpot {
+    private var asked: Long? = null
+
+    fun ask(ms: Long) {
+        asked = ms
+    }
+
+    /** Where the next resume starts: the asked spot (once), or else [lastMs]. */
+    fun take(lastMs: Long): Long = (asked ?: lastMs).also { asked = null }
+
+    /** The song played meanwhile: the spot was for the old page. */
+    fun forget() {
+        asked = null
+    }
+}

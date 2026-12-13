@@ -210,6 +210,9 @@ fun AppShell(
     }
     // the song the Add to playlist sheet is open for
     var sheetFor by remember { mutableStateOf<SongRef?>(null) }
+    // artist pages kept while Back can reach them (an artist under its album), so Back shows them as they were
+    val artistPages = remember { PageMemory<Route.Artist, ArtistMemory>() }
+    LaunchedEffect(nav.stack) { artistPages.keepOnly(nav.stack.filterIsInstance<Route.Artist>().toSet()) }
     // what a song row's long-press menu does
     val songs = remember(edits) { edits?.let { SongActions(it, onAddToPlaylist = { s -> sheetFor = s }, onOpen = { r -> nav = nav.push(r) }) } }
     // a song taken out of Liked Songs from its list (or liked again by Undo): Now Playing's ♡ follows
@@ -330,7 +333,7 @@ fun AppShell(
                         ) { offset, limit ->
                             library.likedTracks(offset, limit)
                         }
-                        is Route.Artist -> if (library == null || songs == null) Spinner() else ArtistScreen(top, library, songs) {
+                        is Route.Artist -> if (library == null || songs == null) Spinner() else ArtistScreen(top, library, songs, artistPages) {
                             nav = nav.push(Route.Album(it.uri, it.name))
                         }
                         is Route.Album -> if (library == null || songs == null) Spinner() else TrackListScreen(
@@ -412,7 +415,8 @@ fun AppShell(
         }
         // The Undo message never sits over something that changes the account when it vanishes under a finger: over
         // Now Playing's picture (it ignores taps), or over the tab bar.
-        if (!loggedOut) {
+        // over Now Playing the screens are hidden under it: the message gets the plain tint, not a blur of them
+        if (!loggedOut) CompositionLocalProvider(LocalHaze provides (if (nowPlayingOpen) null else haze)) {
             UndoSnackbarHost(
                 snackbar,
                 if (nowPlayingOpen) Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 72.dp)

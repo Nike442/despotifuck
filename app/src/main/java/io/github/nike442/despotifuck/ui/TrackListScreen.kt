@@ -1,5 +1,6 @@
 package io.github.nike442.despotifuck.ui
 
+import io.github.nike442.despotifuck.ui.playlists.isLocalSong
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -211,6 +212,7 @@ fun TrackListScreen(
                 is CallResult.Ok -> {
                     taken[edit] = Taken(t, -1, null)
                     suggestions = suggestions.added(t.uri)
+                    if (suggestions.emptied) suggestAttempt++ // all ten added: bring new ones
                     pager = pager.appended(t.copy(uid = null))
                 }
                 is CallResult.Failed -> {
@@ -277,7 +279,8 @@ fun TrackListScreen(
         // Liked Songs have no uid: the list position is the song's place in the list
         itemsIndexed(pager.items) { i, t ->
             // a song found by search plays on its own, as in Search
-            TrackRow(t, onLongClick = { menuFor = MenuFor(i, t) }) { if (search) playSong(t) else play(t, if (t.uid == null) i else null, null) }
+            // a local file can't be added, removed or followed to its artist: no menu
+            TrackRow(t, onLongClick = if (isLocalSong(t.uri)) null else { { menuFor = MenuFor(i, t) } }) { if (search) playSong(t) else play(t, if (t.uid == null) i else null, null) }
         }
         item {
             when {
