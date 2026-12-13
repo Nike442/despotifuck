@@ -139,6 +139,11 @@ the background and later started a new one in the same process; Gecko's extensio
 so every call failed `no-bridge`. `engine/ExtensionLink.kt` (the closing engine hangs up); see the notes' section on it.
 The app's log is now also kept in a file (`engine/LogFile.kt`; see Debugging recipes).
 
+**Cleanup round (2026-12-13):** a lyric tap after a rebuild plays from that line (`engine/Resume.kt` `AskedSpot`), an
+Undo shows at once, "See all songs" only when there are more, recommended songs refill, local files get no menu, the
+Undo message stays frosted with Solid, an artist page is kept for Back (`ui/PageMemory.kt`), the picker avoids the
+side gesture zone. `ui/theme/PanelFill.kt`. See the notes' "Cleanup round" section.
+
 Open, in order:
 1. Any of the deferred small findings Niko wants (`docs/spike/M6-M7-decisions.md`). **M5 (local music files, "On this device") is skipped** (Niko, 2026-12-10: no local
    player until he decides it's really needed; Spotify playlists' local files stay greyed out). Small M3b leftovers:

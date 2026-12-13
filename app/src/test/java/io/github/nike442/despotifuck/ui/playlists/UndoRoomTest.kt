@@ -1,6 +1,7 @@
 package io.github.nike442.despotifuck.ui.playlists
 
 import androidx.compose.material3.SnackbarHostState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -9,6 +10,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class UndoRoomTest {
     @Test
     fun undo_clearsAPlainMessageOnScreen() = runTest {

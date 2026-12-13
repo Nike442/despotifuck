@@ -179,7 +179,7 @@ uri + index; album and public playlist pages play; Back returns to the same sear
 - **Small gaps left for later** (found by the final review, not seen on the phone): a full scan of all 166 scripts
   (only if Spotify drops `searchDesktop`) holds other calls back while it runs; a script the extension reads for a
   hash is downloaded twice; the stored hash list is never pruned; a search in the first half-second after a Spotify
-  release can say "Spotify changed something" until Retry; the artist page reloads on Back from an album.
+  release can say "Spotify changed something" until Retry; the artist page reloads on Back from an album (fixed 2026-12-13).
 
 ## Now Playing (2026-12-09)
 
@@ -293,8 +293,8 @@ free-account limit showed up.
 
 **Left for later (M3b review, minor):** a timed-out tick whose re-check also fails stays as guessed, and the re-check
 can re-sort the rows under the finger; a failed Undo of a list's own change doesn't reload that list; local-file rows
-get Add/Remove menu items that always fail; Recommended songs (with Refresh) vanish once all ten are added, until the
-playlist is reopened; a folder answer of another shape is skipped without a `diag` line; removing the row after one
+get Add/Remove menu items that always fail (fixed 2026-12-13: no menu); Recommended songs (with Refresh) vanish once all
+ten are added, until the playlist is reopened (fixed 2026-12-13: new ones load); a folder answer of another shape is skipped without a `diag` line; removing the row after one
 Undo put back sends its own Undo to the end; a failed removal's put-back can land in a list that just reloaded;
 changes are by song, so Undo of ⊕ also takes out an older copy of the same song; the "+" sheet can come back after a
 logout and login; the sheet's error box has no spinner while it retries; a sheet row isn't busy while its Undo runs.
@@ -406,3 +406,25 @@ logged-out browser (the phone was busy; nothing of Niko's account was involved).
   process`.
 - The app's log is now also kept in `files/dsf-log.txt` (`LogFile`; see CLAUDE.md), so a report like this one can be
   read after the fact.
+
+## Cleanup round (2026-12-13)
+
+Niko asked for the rough edges left by M3b–M7 to be cleaned up. Fixed, test first (and checked on the phone where it
+shows):
+- **A lyric tap (or the seek bar) on a fresh page** after a rebuild: the page has no media session, so Spotify's seek
+  can't land; the spot is kept (`AskedSpot`, log `diag: seek kept for the next play`) and the next play starts there.
+  Phone: paused at 0:03, rebuilt on opening, tapped a line at ~0:44 → played from ~0:44.
+- **An Undo shows at once:** a plain message on screen gives way (`makeRoomForUndo`). A message still waiting in line
+  goes first (rare).
+- **"See all songs"** only when Spotify found more songs than shown: the extension's search answer now carries
+  `tracksTotal` (`searchV2.tracksV2.totalCount`); without it, a full list of ten counts as "maybe more". Spotify
+  fuzzy-matches so much that every word tried on the phone had more than ten.
+- **Recommended songs:** adding the last one loads new ones (`Suggestions.emptied`); the section stays meanwhile.
+- **Local files** in a playlist (`spotify:local:…`) get no song menu: Spotify can't add, remove or look them up.
+- **The Undo message stays frosted** with the Solid look (`panelFill`: the Look setting is for the tab bar and the
+  mini-player); over Now Playing it gets the plain tint, not a blur of the screens hidden under it.
+- **An artist page is kept while Back can reach it** (`PageMemory`, with its scroll position): Back from its album
+  shows it at once, where it was. It is forgotten once it's no longer under the page on screen.
+- **The colour picker** keeps out of the side Back-gesture zone. Niko's phone reports none (`dumpsys window`:
+  `systemGestures` left/right 0; Back is a swipe from the bottom), so there nothing changed.
+Still left (small, mostly invisible): `docs/spike/M6-M7-decisions.md` lists the rest.

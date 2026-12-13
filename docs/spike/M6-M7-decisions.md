@@ -35,14 +35,14 @@ Copied from the build ledgers (2026-12-11) when M6 and M7 were built. Each decis
 - Final: Ruling: the reviewer's note that the login GeckoView now sits inside the blur's source — checked in Q12 (log back in) — cost: a login screen that doesn't draw, found before Niko depends on it.
 
 ## M6 small findings left for later
-- a lyric tap right after a rebuild-on-open plays from the paused spot, not the tapped line (no media session yet; onSeek fails, PLAY resumes at the old spot).
+- a lyric tap right after a rebuild-on-open plays from the paused spot, not the tapped line (no media session yet; onSeek fails, PLAY resumes at the old spot). **Fixed 2026-12-13** (cleanup round).
 - Debug's "Full screen" web player has no bottom inset, so the panels cover its bottom ~180 dp.
-- the Undo message over Now Playing blurs the screen hidden under Now Playing (should get LocalHaze = null while Now Playing is open).
-- plain messages and Undo share one queue; a 4 s plain message can hold an Undo back so it appears late over the tab bar.
+- the Undo message over Now Playing blurs the screen hidden under Now Playing (should get LocalHaze = null while Now Playing is open). **Fixed 2026-12-13** (cleanup round).
+- plain messages and Undo share one queue; a 4 s plain message can hold an Undo back so it appears late over the tab bar. **Partly fixed 2026-12-13:** a message on screen gives way to an Undo; one still waiting in line goes first.
 - stale doc comments: send()'s KDoc now sits above logOut's in PlaybackService; rebuildPlayer's KDoc mentions only the sound part.
 - RebuildGate logs ", rebuilt on play" for Next/Previous too (", rebuilt on a skip" would be exact).
 - the animated wash colours are read during composition, so AppShell recomposes each frame for 500 ms per song change (drawBehind would keep it to drawing).
-- "See all songs" shows even when the search found fewer songs than the top list holds.
+- "See all songs" shows even when the search found fewer songs than the top list holds. **Fixed 2026-12-13** (cleanup round). (the extension now passes Spotify's song total)
 - a cover Palette can't read is silent (no diag line).
 - allowBackup="false" stops Google cloud backup (as asked) but not device-to-device transfer (Smart Switch); dataExtractionRules only if Niko also wants that.
 - GeckoEngine could ignore onKill/onCrash from a session that's no longer the current one (reviewer's hardening suggestion).
@@ -71,8 +71,8 @@ Copied from the build ledgers (2026-12-11) when M6 and M7 were built. Each decis
 - tapping a song (library.play) forgets a volume pause only once the player reports playing; a failed tap + volume up within 5 min resumes the old song.
 - every drag step in the colour picker saves 8 keys with separate apply() calls (write storm; could hitch on leaving).
 - the log shows the raw command JSON in "volume pause forgotten ({"cmd":"pause"} pressed)".
-- the picker's hue bar and square reach 16dp from the screen edges; a drag starting there can trigger the Back gesture (no systemGestureExclusion).
+- the picker's hue bar and square reach 16dp from the screen edges; a drag starting there can trigger the Back gesture (no systemGestureExclusion). **Fixed 2026-12-13** (cleanup round). The picker keeps out of the side gesture zone (`WindowInsets.systemGestures`); Niko's phone has none (Back is a bottom swipe), so there it is unchanged.
 - returning from Custom resets the gradient row's scroll, so the ringed Custom tile is off-screen.
 - an unknown saved gradient id shows plum with no tile ringed.
-- Solid also makes the Undo message solid (it uses frosted()).
+- Solid also makes the Undo message solid (it uses frosted()). **Fixed 2026-12-13** (cleanup round).
 - the service's sound wiring (event order, dedup, noisy/device forgetting) has no tests.
