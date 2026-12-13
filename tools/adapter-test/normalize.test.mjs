@@ -138,12 +138,21 @@ test("search_mapsFixture", () => {
     ],
     albums: [ALBUM_AL1],
     playlists: [{ uri: "spotify:playlist:fixtureP1", name: "Fixture Public Playlist", owner: "Fixture Owner", imageUrl: null }],
+    tracksTotal: 2,
   });
+});
+
+test("search_songTotal_saysWhetherThereAreMoreSongs", () => {
+  // 2026-12-13: "See all songs" showed even when the search had found no more songs than it showed
+  assert.equal(normalize.search(fixture("searchDesktop-empty"), "none").tracksTotal, 0);
+  const raw = fixture("searchDesktop");
+  delete raw.data.searchV2.tracksV2.totalCount;
+  assert.equal(normalize.search(raw, "fixture").tracksTotal, null);
 });
 
 test("search_noResults_givesEmptyLists", () => {
   assert.deepEqual(normalize.search(fixture("searchDesktop-empty"), "fixture"), {
-    v: 1, query: "fixture", top: null, tracks: [], artists: [], albums: [], playlists: [],
+    v: 1, query: "fixture", top: null, tracks: [], artists: [], albums: [], playlists: [], tracksTotal: 0,
   });
 });
 

@@ -252,6 +252,8 @@
       artists: section(s.artists, self, "ArtistResponseWrapper", "Artist", artistSummary, kinds, count),
       albums: section(s.albumsV2, self, "AlbumResponseWrapper", "Album", TOP_KINDS.AlbumResponseWrapper.map, kinds, count),
       playlists: section(s.playlists, self, "PlaylistResponseWrapper", "Playlist", playlistSummary, kinds, count),
+      // how many songs Spotify found: "See all songs" shows only when there are more than these
+      tracksTotal: s.tracksV2 && typeof s.tracksV2.totalCount === "number" ? s.tracksV2.totalCount : null,
     };
     kinds.check(count.sent, count.kept + (top ? 1 : 0));
     return out;
