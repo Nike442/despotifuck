@@ -385,4 +385,24 @@ logged-out browser (the phone was busy; nothing of Niko's account was involved).
   whose a player is), the switch off, or 5 minutes. For 3 s after a press, what was asked counts over the player's
   report (it lags). Log lines: `diag: volume at zero → paused`, `diag: volume up → playing again`, `diag: headphones
   gone → paused`, `diag: volume pause forgotten (<why>)`.
-- Checklist: `docs/spike/M7-checklist.md` (C1–C4 by Claude passed; C5–C13 are Niko's: volume and earbuds).
+- Checklist: `docs/spike/M7-checklist.md` (C1–C4 by Claude, C5–C13 by Niko on 2026-12-11: all passed).
+
+## "Starting Spotify…" that never ends (2026-12-13)
+
+- Niko opened the app after it had sat in the background: every screen showed the spinner with "Starting Spotify…"
+  until he swiped the app away (about a minute). The app's own log was gone (it lived only in memory). Android's event
+  log (`adb logcat -d -b events`, kept far longer than the main log) showed the sequence: Android closed the app's main
+  process to free memory, restarted the music service alone in a new process (`START_STICKY`), then **stopped it as
+  idle** a minute later (`am_stop_idle_service`: an app in the background may not keep a plain started service). The
+  process lived on, and opening the app started a new `PlaybackService` in that same process.
+- GeckoView allows one runtime per process (`sharedRuntime`), so Gecko and the built-in extension lived on too. The
+  extension connects with `connectNative` once and reconnects only when its port closes; the old engine's `close()`
+  closed only the page, so the extension stayed wired to the dead engine. The new engine never got a port: every call
+  failed `no-bridge` (retried for 30 s, then an error), and the login state went to the dead engine, so `loggedIn`
+  stayed unknown and every spinner said "Starting Spotify…".
+- Fix (`ExtensionLink`): `close()` tells the extension its page is gone (`page-new`) and hangs up, and the closed
+  engine refuses later tries. The extension tries again every 2 s and reaches the new engine, which gets the login
+  state at once (the extension resends it on every new connection). Log line: `diag: engine started again in the same
+  process`.
+- The app's log is now also kept in `files/dsf-log.txt` (`LogFile`; see CLAUDE.md), so a report like this one can be
+  read after the fact.
