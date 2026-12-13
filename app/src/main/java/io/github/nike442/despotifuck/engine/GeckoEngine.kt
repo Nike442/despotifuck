@@ -40,6 +40,8 @@ class GeckoEngine(
     /** M6: Android closed the page or it crashed; the service decides when to rebuild ([RebuildGate]). */
     private val onPageLost: (reason: String) -> Unit,
 ) {
+    // Android stopped the music service earlier and started it again in the same process: Gecko is still running
+    private val runtimeReused = sharedRuntime != null
     private val runtime: GeckoRuntime = runtimeFor(context)
 
     var session: GeckoSession = newSession()
@@ -51,6 +53,7 @@ class GeckoEngine(
     private var desktop = true
 
     init {
+        if (runtimeReused) onLog("diag: engine started again in the same process")
         installExtension()
         ensureUblockOrigin()
         session.loadUri(SpotifyConfig.HOME_URL)
@@ -129,6 +132,9 @@ class GeckoEngine(
     }
 
     fun close() {
+        // the extension outlives this engine: its page is gone, and it must connect again to the next one (ExtensionLink)
+        postToExtension(org.json.JSONObject().put("cmd", "page-new"))
+        link.close()
         session.close()
     }
 
@@ -288,16 +294,16 @@ class GeckoEngine(
         }
 
         override fun onDisconnect(port: WebExtension.Port) {
-            if (extensionPort === port) extensionPort = null
+            link.disconnected(port)
             onLog("diag: extension disconnected (it reconnects by itself)")
         }
     }
 
-    private var extensionPort: WebExtension.Port? = null
+    private val link = ExtensionLink<WebExtension.Port> { it.disconnect() }
 
     /** Sends a message to the built-in extension. False if it isn't connected (it reconnects by itself). */
     fun postToExtension(msg: org.json.JSONObject): Boolean {
-        val port = extensionPort ?: return false
+        val port = link.port ?: return false
         port.postMessage(msg)
         return true
     }
@@ -311,7 +317,7 @@ class GeckoEngine(
 
     private val messageDelegate = object : WebExtension.MessageDelegate {
         override fun onConnect(port: WebExtension.Port) {
-            extensionPort = port
+            if (!link.connected(port)) return // closed: the extension tries again and reaches the next engine
             port.setDelegate(portDelegate)
             onLog("diag: extension connected")
         }
