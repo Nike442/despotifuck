@@ -32,7 +32,10 @@ Tests: Kotlin unit tests run in CI (`:app:testDebugUnitTest`); JS tests run loca
 
 ## Debugging recipes
 - App log: every line the app shows in its debug screen also goes to logcat with tag `DSF`:
-  `adb logcat -d -s DSF > logs/dsf.txt`. Gecko engine: `adb logcat -d | grep -iE "gecko|DSF" > logs/gecko.txt`.
+  `adb logcat -d -s DSF > logs/dsf.txt`. It is also kept in a file that survives the app being closed or swiped away
+  (since 2026-12-13; up to ~1 MB, then the previous file is `dsf-log.old.txt`):
+  `adb shell run-as io.github.nike442.despotifuck cat files/dsf-log.txt > logs/dsf-file.txt`. Read it first when Niko
+  reports something that happened earlier (logcat only holds a few minutes). Gecko engine: `adb logcat -d | grep -iE "gecko|DSF" > logs/gecko.txt`.
 - Start the app: `adb shell am start -n io.github.nike442.despotifuck/.MainActivity`.
 - Which engine processes Android closed, when and why (the page, `:media` = sound + DRM, `:gpu`…):
   `adb shell dumpsys activity exit-info io.github.nike442.despotifuck`. The app logs the same as `diag: Android closed …`.

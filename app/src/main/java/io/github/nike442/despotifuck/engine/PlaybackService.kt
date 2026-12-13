@@ -162,8 +162,14 @@ class PlaybackService : Service() {
         }
     }
 
+    // the log also goes to a file that survives the app being closed (LogFile), written off the main thread
+    private val logWriter = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private var logFile: LogFile? = null
+
     override fun onCreate() {
         super.onCreate()
+        logFile = LogFile(filesDir)
+        appendLog("diag: app started")
         powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "DeSpotiFUCK:playback")
         appendLog("diag: notifications enabled=${androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()}")
@@ -500,7 +506,9 @@ class PlaybackService : Service() {
 
     fun appendLog(line: String) {
         android.util.Log.i("DSF", line) // also readable over adb: `adb logcat -s DSF`
-        _stats.update { it.copy(log = (it.log + LogTime.stamp(line, System.currentTimeMillis())).takeLast(MAX_LOG)) }
+        val at = System.currentTimeMillis()
+        _stats.update { it.copy(log = (it.log + LogTime.stamp(line, at)).takeLast(MAX_LOG)) }
+        logFile?.let { f -> runCatching { logWriter.execute { runCatching { f.append(LogTime.fileStamp(line, at)) } } } }
     }
 
     /** The notification card's own buttons and adb debug commands (via MainActivity) land here. */
@@ -614,6 +622,7 @@ class PlaybackService : Service() {
         liveChip.clear()
         mediaSession.release()
         engine.close()
+        logWriter.shutdown()
         super.onDestroy()
     }
 
