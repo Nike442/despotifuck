@@ -26,7 +26,7 @@ The PC has no Android SDK; **GitHub Actions builds every push** (`.github/workfl
 4. `gh run download <id> -R Nike442/despotifuck -n DeSpotiFUCK-debug -D build-out` and then
    `adb install -r build-out/app-debug.apk`.
 Release tags are for Niko installing by hand: pushing a `v*` tag builds a GitHub release with the APK (`-spike` in the
-name makes it a pre-release). Latest: `v0.2.2` (2026-12-15, the emulator test run and stress-test fixes; `v0.2.1` had the first round). Only when Niko asks for one.
+name makes it a pre-release). Latest: `v0.2.3` (2026-12-16, portrait lock and the shuffle-on-play fix from the phone test; `v0.2.2` had the stress-test fixes). Only when Niko asks for one.
 
 Tests: Kotlin unit tests run in CI (`:app:testDebugUnitTest`); JS tests run locally with
 `node --test "tools/adapter-test/*.test.mjs"`. Write the failing test first, as the existing history does.
@@ -155,7 +155,7 @@ rebuilt, `SpotifyLibrary.repaired`). Release `v0.2.1` has these.
 a silent accepted play closes the stuck `:media` part and plays again, quick play/pause keys (`engine/PlayPauseToggle.kt`),
 dark mode/rotation/font changes no longer reset the screen, plus the code reader's fixes. See `docs/2026-12-15-stress-test.md`. Release `v0.2.2` has these.
 **Phone test (2026-12-16, after v0.2.2):** the full test on the S23+ passed (`docs/2026-12-16-phone-test.md`). The app is
-locked to portrait, and a play now says shuffle on or off itself (the first play after a while once started shuffled). The emulator run: `docs/2026-12-15-emulator-test-and-fixes.md`.
+locked to portrait, and a play now says shuffle on or off itself (the first play after a while once started shuffled). Release `v0.2.3` has these. The emulator run: `docs/2026-12-15-emulator-test-and-fixes.md`.
 
 Open, in order:
 1. Any of the deferred small findings Niko wants (`docs/spike/M6-M7-decisions.md`). **M5 (local music files, "On this device") is skipped** (Niko, 2026-12-10: no local
