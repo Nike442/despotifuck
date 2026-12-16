@@ -155,7 +155,7 @@ rebuilt, `SpotifyLibrary.repaired`). Release `v0.2.1` has these.
 a silent accepted play closes the stuck `:media` part and plays again, quick play/pause keys (`engine/PlayPauseToggle.kt`),
 dark mode/rotation/font changes no longer reset the screen, plus the code reader's fixes. See `docs/2026-12-15-stress-test.md`. Release `v0.2.2` has these.
 **Phone test (2026-12-16, after v0.2.2):** the full test on the S23+ passed (`docs/2026-12-16-phone-test.md`). The app is
-locked to portrait, and a play now says shuffle on or off itself (the first play after a while once started shuffled). See `docs/2026-12-15-emulator-test-and-fixes.md`. Not yet tried on the phone.
+locked to portrait, and a play now says shuffle on or off itself (the first play after a while once started shuffled). The emulator run: `docs/2026-12-15-emulator-test-and-fixes.md`.
 
 Open, in order:
 1. Any of the deferred small findings Niko wants (`docs/spike/M6-M7-decisions.md`). **M5 (local music files, "On this device") is skipped** (Niko, 2026-12-10: no local
