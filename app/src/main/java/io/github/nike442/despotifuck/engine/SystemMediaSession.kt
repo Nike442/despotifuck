@@ -51,6 +51,7 @@ class SystemMediaSession(
     private val hold = ForegroundHold()
     private val main = Handler(Looper.getMainLooper())
     private val holdEnds = Runnable { refreshCard() }
+    private var released = false
 
     private val callback = object : MediaSession.Callback() {
         override fun onPlay() = command(PlayerCommand.PLAY)
@@ -108,6 +109,7 @@ class SystemMediaSession(
     }
 
     fun release() {
+        released = true
         main.removeCallbacks(holdEnds)
         session.isActive = false
         session.release()
@@ -142,6 +144,7 @@ class SystemMediaSession(
 
     /** Re-posts the card only when something on it changes (position updates arrive often). */
     private fun refreshCard() {
+        if (released) return // a late report from the engine must not bring the card back (review, 2026-12-15)
         val m = media
         val mode = SystemMediaState.card(m)
         val now = SystemClock.elapsedRealtime()

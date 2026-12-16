@@ -18,8 +18,14 @@ class SpotifyLibrary(
     private val clockMs: () -> Long = { System.nanoTime() / 1_000_000 },
     /** Reloads Spotify's page so its player registers again (a refused play, see [playing]); null = never. */
     private val reloadPlayer: (suspend () -> Unit)? = null,
+    /**
+     * Rebuilds the player and plays the song again (at the given spot, else where it was) if it was playing: Spotify
+     * forgot the page's player (a refused seek, shuffle or repeat, see [repaired]); null = never.
+     */
+    private val rebuildPlayer: (suspend (Long?) -> Unit)? = null,
 ) {
     private var lastReloadMs: Long? = null
+    private var newestPlay = 0
 
     suspend fun me(): CallResult<Me> = get("me", JSONObject(), Models::me)
 
@@ -91,14 +97,20 @@ class SpotifyLibrary(
      * [REFUSED_WAIT_TRIES] s: a freshly started page is refused for a few seconds. Still refused, the page's player
      * never reached Spotify's player list (it loaded just as the internet came back): the page is reloaded once (not
      * again within [RELOAD_GAP_MS]) and the play tried for up to [RELOAD_WAIT_TRIES] s while the new page starts.
+     * A newer play stops an older one's tries (it could start after the newer song); the older one then gives Ok,
+     * as there is nothing to show for it.
      */
     private suspend fun playing(fn: String, args: JSONObject): CallResult<Unit> {
+        val mine = ++newestPlay
+        val overtaken = { newestPlay != mine }
         var r = get(fn, args) { }
         repeat(REFUSED_WAIT_TRIES) {
             if (!refused(r)) return r
             delayMs(RETRY_PAUSE_MS)
+            if (overtaken()) return CallResult.Ok(Unit)
             r = get(fn, args) { }
         }
+        if (overtaken()) return CallResult.Ok(Unit)
         val reload = reloadPlayer
         val last = lastReloadMs
         if (!refused(r) || reload == null || (last != null && clockMs() - last < RELOAD_GAP_MS)) return r
@@ -107,6 +119,7 @@ class SpotifyLibrary(
         reload()
         repeat(RELOAD_WAIT_TRIES) {
             delayMs(RETRY_PAUSE_MS)
+            if (overtaken()) return CallResult.Ok(Unit)
             r = get(fn, args) { }
             if (r !is CallResult.Failed || r.error !in AFTER_RELOAD) return r
         }
@@ -120,11 +133,44 @@ class SpotifyLibrary(
     /** Shuffle, repeat, what's playing from and the songs coming next, as Spotify's servers see it. */
     suspend fun playerState(): CallResult<PlayerState> = get("player.state", JSONObject(), Models::playerState)
 
-    suspend fun seek(positionMs: Long): CallResult<Unit> = get("player.seek", JSONObject().put("ms", positionMs)) { }
+    /** [mayRebuild] false: the resume after a rebuild, which must not start another one. */
+    suspend fun seek(positionMs: Long, mayRebuild: Boolean = true): CallResult<Unit> {
+        val r = get("player.seek", JSONObject().put("ms", positionMs)) { }
+        if (!mayRebuild || !refused(r)) return r
+        // the rebuilt player starts the song at the asked spot itself
+        return if (repair("player.seek", positionMs)) CallResult.Ok(Unit) else r
+    }
 
-    suspend fun setShuffle(on: Boolean): CallResult<Unit> = get("player.shuffle", JSONObject().put("on", on)) { }
+    suspend fun setShuffle(on: Boolean): CallResult<Unit> = repaired("player.shuffle", JSONObject().put("on", on))
 
-    suspend fun setRepeat(mode: Repeat): CallResult<Unit> = get("player.repeat", JSONObject().put("mode", mode.wire)) { }
+    suspend fun setRepeat(mode: Repeat): CallResult<Unit> = repaired("player.repeat", JSONObject().put("mode", mode.wire))
+
+    /**
+     * After the internet dropped or switched networks, Spotify can forget the page's player while it keeps playing
+     * (2026-12-15): commands get 404/410 even after the extension's transfer. The player is rebuilt (see [repair]) and
+     * the command sent again for up to [RELOAD_WAIT_TRIES] s while the new page starts.
+     */
+    private suspend fun repaired(fn: String, args: JSONObject): CallResult<Unit> {
+        var r = get(fn, args) { }
+        if (!refused(r) || !repair(fn, null)) return r
+        repeat(RELOAD_WAIT_TRIES) {
+            delayMs(RETRY_PAUSE_MS)
+            r = get(fn, args) { }
+            if (r !is CallResult.Failed || r.error !in AFTER_RELOAD) return r
+        }
+        return r
+    }
+
+    /** Rebuilds the player unless there is no rebuilder or one ran (or a page reload) within [RELOAD_GAP_MS]. */
+    private suspend fun repair(fn: String, spotMs: Long?): Boolean {
+        val rebuild = rebuildPlayer ?: return false
+        val last = lastReloadMs
+        if (last != null && clockMs() - last < RELOAD_GAP_MS) return false
+        lastReloadMs = clockMs()
+        log("diag: Spotify forgot the player ($fn refused): rebuilding it")
+        rebuild(spotMs)
+        return true
+    }
 
     /** Names, artists, album and cover of up to 50 songs. */
     suspend fun tracksInfo(uris: List<String>): CallResult<List<TrackInfo>> =
@@ -227,7 +273,8 @@ class SpotifyLibrary(
 
     companion object {
         /** A refused play: up to this many more tries, [RETRY_PAUSE_MS] apart, before reloading the page. */
-        const val REFUSED_WAIT_TRIES = 8
+        /** Each try already includes the extension's transfer and its wait (~2.5 s; review 2026-12-15). */
+        const val REFUSED_WAIT_TRIES = 3
         /** After the reload: up to this many tries while the new page starts and registers its player. */
         const val RELOAD_WAIT_TRIES = 20
         const val RELOAD_GAP_MS = 60_000L

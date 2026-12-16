@@ -90,6 +90,9 @@ class GeckoEngine(
         session.loadUri(SpotifyConfig.HOME_URL)
     }
 
+    /** Android says the internet is gone (see [PageRetry]). */
+    fun internetLost() = pageRetry.internetLost()
+
     /**
      * Log out of Spotify (the service has paused the music): clear spotify.com's cookies and site storage in the engine, then load the
      * player again; the login check then reports logged out and the login screen shows. [onDone] gets whether the

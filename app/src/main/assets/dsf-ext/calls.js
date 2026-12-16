@@ -165,7 +165,9 @@
       // the page stayed stuck at 0:00 (2026-12-15)
       const age = session.deviceAgeMs();
       if (age !== null && age < config.deviceSettleMs) {
-        await new Promise(function (done) { setTimeout(done, config.deviceSettleMs - age); });
+        // never longer than the settle time, even if the clock was set back since
+        const wait = Math.min(config.deviceSettleMs, config.deviceSettleMs - age);
+        await new Promise(function (done) { setTimeout(done, wait); });
       }
       const onDevice = function (path) { return origin + path.split("$device").join(device); };
       const send = function () { return post("player command", onDevice(config.play.path), body); };
@@ -176,8 +178,10 @@
         if (!(e instanceof Failure) || config.play.notActive.indexOf(e.code) === -1) throw e;
         log("diag: player command " + e.code + ": making the page's player the active one (transfer), then trying again");
       }
+      // before a play the page pauses (the play follows); before a seek, shuffle or repeat the music keeps going
+      const playing = !!(body && body.command && body.command.endpoint === "play");
       await post("player transfer", onDevice(config.play.transferPath),
-        fill(config.play.transferBody, { commandId: randomHex(32) }));
+        fill(config.play.transferBody, { commandId: randomHex(32), restorePaused: playing ? "pause" : "restore" }));
       try {
         await send();
       } catch (e) {

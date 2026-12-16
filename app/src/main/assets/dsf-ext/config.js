@@ -172,7 +172,7 @@
       notActive: ["http-404", "http-410"],
       /** What the page sends before its own first play, to make itself the active player (traced 2026-12-15). */
       transferPath: "/connect-state/v1/connect/transfer/from/$device/to/$device",
-      transferBody: { transfer_options: { restore_paused: "pause" }, command_id: "$commandId" },
+      transferBody: { transfer_options: { restore_paused: "$restorePaused" }, command_id: "$commandId" },
       body: {
         command: {
           context: { uri: "$context", url: "$contextUrl", metadata: {} },

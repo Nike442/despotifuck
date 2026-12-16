@@ -11,24 +11,30 @@ package io.github.nike442.despotifuck.engine
  */
 class ForegroundHold {
     private var lastPlayingMs: Long? = null
+    private var playingNow = false
 
     /** The card's mode now: true = be in the foreground. */
     fun keep(mode: CardMode, nowMs: Long): Boolean = when (mode) {
         CardMode.PLAYING -> {
+            playingNow = true
             lastPlayingMs = nowMs
             true
         }
         CardMode.HIDDEN -> {
+            playingNow = false
             lastPlayingMs = null
             false
         }
-        CardMode.PAUSED -> held(nowMs)
+        CardMode.PAUSED -> {
+            playingNow = false
+            held(nowMs)
+        }
     }
 
     /** While a pause is held: in how many ms the hold ends; else null. */
     fun releaseInMs(nowMs: Long): Long? {
         val last = lastPlayingMs ?: return null
-        if (last == nowMs || !held(nowMs)) return null // just playing, or already let go
+        if (playingNow || !held(nowMs)) return null // playing, or already let go
         return last + HOLD_MS - nowMs
     }
 

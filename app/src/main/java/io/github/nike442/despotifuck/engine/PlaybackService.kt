@@ -219,6 +219,13 @@ class PlaybackService : Service() {
             log = ::appendLog,
             // a play Spotify keeps refusing: its player list never got the page's player (see SpotifyLibrary.playing)
             reloadPlayer = { kotlinx.coroutines.withContext(Dispatchers.Main) { engine.reload() } },
+            // a seek, shuffle or repeat Spotify refuses: it forgot the page's player (see SpotifyLibrary.repaired)
+            rebuildPlayer = { spot ->
+                kotlinx.coroutines.withContext(Dispatchers.Main) {
+                    if (spot != null) askedSpot.ask(spot)
+                    engine.rebuildPlayer("Spotify forgot the player", resume = _stats.value.playing)
+                }
+            },
         )
         startSoundRules()
         watchInternet()
@@ -227,8 +234,10 @@ class PlaybackService : Service() {
     /** Tells the engine whenever Android finds the internet working, so a page that failed offline loads again. */
     private val internetCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-            if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) engine.internetBack()
+            if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) engine.internetBack() else engine.internetLost()
         }
+
+        override fun onLost(network: Network) = engine.internetLost()
     }
 
     private fun watchInternet() {
@@ -528,7 +537,7 @@ class PlaybackService : Service() {
         appendLog("diag: resumed the song after the rebuild")
         if (plan.positionMs > 0) {
             kotlinx.coroutines.delay(RESUME_SEEK_AFTER_MS)
-            val s = library.seek(plan.positionMs)
+            val s = library.seek(plan.positionMs, mayRebuild = false)
             if (s is CallResult.Failed) appendLog("diag: seek failed ${s.error}")
         }
     }
