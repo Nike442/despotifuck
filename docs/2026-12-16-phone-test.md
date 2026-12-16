@@ -69,3 +69,25 @@ build after v0.2.2, with two changes from today: the app is locked to portrait, 
 - **JS:** 231 tests, all passing.
 - **New tests:** `ManifestTest.theScreen_staysInPortrait`, `play_shuffle_isAlsoPartOfThePlay` and
   `play_withoutShuffle_overridesNothing`.
+
+## Memory trim (after v0.2.3)
+Niko asked why the app takes so much memory. It runs a whole browser engine, with Spotify's full desktop website
+inside it. Android's figures (PSS) already split shared code between the parts, so the totals below are real.
+
+| | Parts | Memory in all |
+|---|---|---|
+| Before | 9 (4 page processes) | 1,490 MB |
+| After | 6 (1 page process) | 1,200–1,280 MB |
+
+- **What changed:** two of the four page processes were for things we never use. One was a spare kept ready for a
+  next tab; the others came from keeping each site in its own process, which only matters for a browser that
+  visits many sites. `engine/EnginePrefs.kt` turns both off (`dom.ipc.processPrelaunch.enabled`,
+  `fission.autostart`), and GeckoView reads them from a small file at start.
+- **Checked afterwards:** the music plays and the ad blocker is on. An ad was muted and the sound came back. Skips
+  still land. When I closed the page process, the player rebuilt in about 2.5 s and played on, and every Spotify
+  call in the self-test passed.
+- **Tried without effect:** turning off the crash-report helper (62 MB) through the engine's settings; it kept
+  running.
+- **Left alone:** the graphics, sound and utility parts. Each is 70–80 MB, and the moving video, sound and DRM
+  need them.
+- **Run to run:** the main part varies by 50–100 MB, mostly with how many album covers and pictures are held.
