@@ -11,6 +11,9 @@ import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -211,8 +214,28 @@ class PlaybackService : Service() {
         )
         pageStartedAt = System.currentTimeMillis()
         calls = SpotifyCalls(send = engine::postToExtension)
-        library = SpotifyLibrary(calls, log = ::appendLog)
+        library = SpotifyLibrary(
+            calls,
+            log = ::appendLog,
+            // a play Spotify keeps refusing: its player list never got the page's player (see SpotifyLibrary.playing)
+            reloadPlayer = { kotlinx.coroutines.withContext(Dispatchers.Main) { engine.reload() } },
+        )
         startSoundRules()
+        watchInternet()
+    }
+
+    /** Tells the engine whenever Android finds the internet working, so a page that failed offline loads again. */
+    private val internetCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+            if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) engine.internetBack()
+        }
+    }
+
+    private fun watchInternet() {
+        runCatching {
+            getSystemService(ConnectivityManager::class.java)
+                .registerDefaultNetworkCallback(internetCallback, Handler(mainLooper))
+        }.onFailure { appendLog("diag: can't watch the internet: ${it.javaClass.simpleName}") }
     }
 
     private fun startSoundRules() {
@@ -500,7 +523,7 @@ class PlaybackService : Service() {
     private suspend fun resumeSong(plan: Resume.Plan?) {
         if (plan == null) return appendLog("diag: nothing to resume")
         // the new page names its device before Spotify's servers know it: "no-device", then 404 for a few seconds
-        val r = retryWhileStarting(alsoWaitFor = setOf("no-device", "http-404")) { library.play(plan.contextUri, trackUri = plan.trackUri) }
+        val r = retryWhileStarting(alsoWaitFor = setOf("no-device", "http-404")) { library.play(plan.contextUri, trackUri = plan.trackUri, mayReload = false) }
         if (r is CallResult.Failed) return appendLog("diag: resume failed ${r.error}")
         appendLog("diag: resumed the song after the rebuild")
         if (plan.positionMs > 0) {
@@ -629,6 +652,7 @@ class PlaybackService : Service() {
 
     override fun onDestroy() {
         stopSoundRules()
+        runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(internetCallback) }
         scope.cancel()
         if (wakeLock.isHeld) wakeLock.release()
         liveChip.clear()

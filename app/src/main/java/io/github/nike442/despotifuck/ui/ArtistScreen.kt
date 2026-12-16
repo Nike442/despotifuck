@@ -72,7 +72,7 @@ fun ArtistScreen(
     fun play(send: suspend () -> CallResult<Unit>) {
         scope.launch {
             val r = send()
-            if (r is CallResult.Failed) messages.show(ErrorText.of(r.error))
+            if (r is CallResult.Failed) messages.show(ErrorText.ofPlay(r.error))
         }
     }
 

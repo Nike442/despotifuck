@@ -51,6 +51,7 @@ class GeckoEngine(
     private val media = PageMedia()
     private var currentUrl: String = SpotifyConfig.HOME_URL
     private var desktop = true
+    private val pageRetry = PageRetry()
 
     init {
         if (runtimeReused) onLog("diag: engine started again in the same process")
@@ -79,6 +80,13 @@ class GeckoEngine(
 
     fun reload() {
         onLog("diag: reload requested")
+        session.loadUri(SpotifyConfig.HOME_URL)
+    }
+
+    /** Android says the internet works: load Spotify's page again if its last load failed ([PageRetry]). */
+    fun internetBack() {
+        if (!pageRetry.internetBack(android.os.SystemClock.elapsedRealtime())) return
+        onLog("diag: the internet is back — loading Spotify's page again")
         session.loadUri(SpotifyConfig.HOME_URL)
     }
 
@@ -161,6 +169,7 @@ class GeckoEngine(
 
             override fun onPageStop(session: GeckoSession, success: Boolean) {
                 onLog("diag: page finished (success=$success)")
+                pageRetry.pageFinished(success)
             }
         }
         s.navigationDelegate = object : GeckoSession.NavigationDelegate {

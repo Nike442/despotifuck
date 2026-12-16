@@ -21,4 +21,11 @@ object ErrorText {
             else -> "Something went wrong. Try again."
         }
     }
+
+    /**
+     * For a failed play: Spotify answers 404 or 410 when the web player isn't the active player, even after the
+     * extension's transfer (2026-12-15). The song itself is fine.
+     */
+    fun ofPlay(code: String): String =
+        if (code == "http-404" || code == "http-410") "Spotify's player isn't ready. Try again in a moment." else of(code)
 }

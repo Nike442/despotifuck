@@ -150,13 +150,41 @@
       return body;
     }
 
-    /** POSTs a player command to the page's own device. */
+    /**
+     * POSTs a player command to the page's own device. Spotify refuses commands for it (404, or 410 "gone") until the
+     * page is the active player: after a fresh login, some cold starts and a lost connection (2026-12-15). Then it
+     * sends what the page sends before its own first play (a transfer to itself) and tries again, once more after
+     * config.transferWaitMs if the page hasn't reported its player yet.
+     */
     async function command(body) {
       if (!session.headers()) throw new Failure("no-session");
       const device = session.deviceId();
       const origin = session.spclient();
       if (!device || !origin) throw new Failure("no-device");
-      await post("player command", origin + config.play.path.split("$device").join(device), body);
+      // a player that has only just registered gets the command a little later: sent at once, it was accepted but
+      // the page stayed stuck at 0:00 (2026-12-15)
+      const age = session.deviceAgeMs();
+      if (age !== null && age < config.deviceSettleMs) {
+        await new Promise(function (done) { setTimeout(done, config.deviceSettleMs - age); });
+      }
+      const onDevice = function (path) { return origin + path.split("$device").join(device); };
+      const send = function () { return post("player command", onDevice(config.play.path), body); };
+      try {
+        await send();
+        return;
+      } catch (e) {
+        if (!(e instanceof Failure) || config.play.notActive.indexOf(e.code) === -1) throw e;
+        log("diag: player command " + e.code + ": making the page's player the active one (transfer), then trying again");
+      }
+      await post("player transfer", onDevice(config.play.transferPath),
+        fill(config.play.transferBody, { commandId: randomHex(32) }));
+      try {
+        await send();
+      } catch (e) {
+        if (!(e instanceof Failure) || config.play.notActive.indexOf(e.code) === -1) throw e;
+        await new Promise(function (done) { setTimeout(done, config.transferWaitMs); });
+        await send();
+      }
     }
 
     /** args {context, track?, uid?, index?, shuffle?}: shuffle true/false sets shuffle first; absent leaves it. */

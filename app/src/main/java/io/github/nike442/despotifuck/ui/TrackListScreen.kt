@@ -228,14 +228,14 @@ fun TrackListScreen(
         val contextUri = pager.contextUri ?: return
         scope.launch {
             val r = library.play(contextUri, track?.uri, track?.uid, index, shuffle)
-            if (r is CallResult.Failed) toast(ErrorText.of(r.error))
+            if (r is CallResult.Failed) toast(ErrorText.ofPlay(r.error))
         }
     }
 
     fun playSong(t: TrackItem) {
         scope.launch {
             val r = library.playSong(t.uri)
-            if (r is CallResult.Failed) toast(ErrorText.of(r.error))
+            if (r is CallResult.Failed) toast(ErrorText.ofPlay(r.error))
         }
     }
 

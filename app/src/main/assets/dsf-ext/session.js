@@ -10,6 +10,7 @@
     let headers = null;
     let spclient = null;
     let deviceId = null;
+    let deviceSince = 0;
     let tokenSince = 0;
     let waiters = [];
     const devicePatterns = config.deviceIdFrom.map(function (p) { return new RegExp(p); });
@@ -26,7 +27,7 @@
         for (let i = 0; i < devicePatterns.length; i++) {
           const m = devicePatterns[i].exec(u.pathname);
           if (m) {
-            deviceId = m[1];
+            setDevice(m[1]);
             spclient = u.origin;
             break;
           }
@@ -69,12 +70,43 @@
       });
     }
 
+    /** A request body the page sent: its player registration names the player's device id. */
+    function observeBody(method, url, body) {
+      if (method !== "POST" || typeof body !== "string" || body.length === 0) return;
+      let u;
+      try {
+        u = new URL(url);
+      } catch (e) {
+        return;
+      }
+      if (u.hostname.indexOf("spclient") === -1 || u.pathname !== config.deviceRegistrationPath) return;
+      let id;
+      try {
+        id = JSON.parse(body).device.device_id;
+      } catch (e) {
+        return;
+      }
+      if (typeof id !== "string" || !/^[A-Za-z0-9]{8,80}$/.test(id)) return;
+      setDevice(id);
+      spclient = u.origin;
+    }
+
+    /** A player id seen again keeps its age; a new one (a new page's player) starts at 0. */
+    function setDevice(id) {
+      if (id === deviceId) return;
+      deviceId = id;
+      deviceSince = Date.now();
+    }
+
     return {
       observe: observe,
+      observeBody: observeBody,
       ready: function () { return headers !== null; },
       headers: function () { return headers ? Object.assign({}, headers) : null; },
       spclient: function () { return spclient; },
       deviceId: function () { return deviceId; },
+      /** How long ago the current player id first appeared (null without one). */
+      deviceAgeMs: function () { return deviceId ? Date.now() - deviceSince : null; },
       /** The player was rebuilt: the old page's device is gone, so wait for the new page to name its own. */
       forgetDevice: function () { deviceId = null; },
       /** Log out: forget the copied login (headers, host, device), so calls wait for the next login's own page. */

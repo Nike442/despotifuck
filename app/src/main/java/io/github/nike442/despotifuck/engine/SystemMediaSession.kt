@@ -48,6 +48,9 @@ class SystemMediaSession(
     private var metadataKey: List<Any?>? = null
     private var cardKey: List<Any?>? = null
     private var foreground = false
+    private val hold = ForegroundHold()
+    private val main = Handler(Looper.getMainLooper())
+    private val holdEnds = Runnable { refreshCard() }
 
     private val callback = object : MediaSession.Callback() {
         override fun onPlay() = command(PlayerCommand.PLAY)
@@ -105,6 +108,7 @@ class SystemMediaSession(
     }
 
     fun release() {
+        main.removeCallbacks(holdEnds)
         session.isActive = false
         session.release()
         ServiceCompat.stopForeground(service, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -140,9 +144,13 @@ class SystemMediaSession(
     private fun refreshCard() {
         val m = media
         val mode = SystemMediaState.card(m)
-        val key = listOf(mode, m.title, m.artist, art)
+        val now = SystemClock.elapsedRealtime()
+        val keep = hold.keep(mode, now)
+        val key = listOf(mode, keep, m.title, m.artist, art)
         if (key == cardKey) return
         cardKey = key
+        main.removeCallbacks(holdEnds)
+        hold.releaseInMs(now)?.let { main.postDelayed(holdEnds, it) }
         when (mode) {
             CardMode.HIDDEN -> {
                 ServiceCompat.stopForeground(service, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -154,7 +162,8 @@ class SystemMediaSession(
                 if (foreground) nm.notify(NOTIFICATION_ID, n) else goForeground(n)
             }
             CardMode.PAUSED -> {
-                if (foreground) {
+                // a pause stays in the foreground for a while (ForegroundHold): the blip between songs must not lose it
+                if (foreground && !keep) {
                     ServiceCompat.stopForeground(service, ServiceCompat.STOP_FOREGROUND_DETACH)
                     foreground = false
                 }

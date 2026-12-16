@@ -16,6 +16,10 @@
     tokenHostParts: ["spclient"],
     /** After an http-401, how long to wait for the page to renew its token before giving up. */
     tokenWaitMs: 8000,
+    /** After a transfer, how long the page gets to report its player before a refused command is tried again. */
+    transferWaitMs: 1500,
+    /** How long a newly registered player gets before a command is sent to it (see calls.js command). */
+    deviceSettleMs: 4000,
     bundle: { host: "open.spotifycdn.com", pathPrefix: "/cdn/build/web-player/", mainPattern: "^web-player\\.[0-9a-f]+\\.js$" },
     /**
      * How the main bundle names its later scripts (webpack runtime, recorded 2026-12-09):
@@ -164,6 +168,11 @@
      */
     play: {
       path: "/connect-state/v1/player/command/from/$device/to/$device",
+      /** Answers to a command meaning the page's player isn't the active one (yet, or any more): transfer, retry. */
+      notActive: ["http-404", "http-410"],
+      /** What the page sends before its own first play, to make itself the active player (traced 2026-12-15). */
+      transferPath: "/connect-state/v1/connect/transfer/from/$device/to/$device",
+      transferBody: { transfer_options: { restore_paused: "pause" }, command_id: "$commandId" },
       body: {
         command: {
           context: { uri: "$context", url: "$contextUrl", metadata: {} },
@@ -199,12 +208,16 @@
     },
     /** What the web player plays Liked Songs as: one fixed id for every account (bundle's likedSongsUri). */
     likedSongsUri: "spotify:playlist:37i9dQZF1F5p3rmiWPIYgZ",
-    /** Where the page's own player device id shows up (first group), on a *spclient* host. */
+    /**
+     * Where the page's own player device id shows up (first group), on a *spclient* host. Not the hidden observer's
+     * address (connect-state/v1/devices/hobs_<id>): that is another id, and Spotify refuses commands for it (2026-12-15).
+     */
     deviceIdFrom: [
       "/track-playback/v1/devices/([^/]+)",
-      "/connect-state/v1/devices/hobs_([^/]+)",
       "/connect-state/v1/player/command/from/([^/]+)/",
     ],
+    /** The page's first registration of its player (POST, the id in the body's device.device_id): on a cold start the only place it shows. */
+    deviceRegistrationPath: "/track-playback/v1/devices",
   };
 
   if (typeof module !== "undefined" && module.exports) {

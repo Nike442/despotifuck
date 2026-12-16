@@ -118,7 +118,7 @@ fun SearchScreen(
     fun playSong(uri: String) {
         scope.launch {
             val r = library.playSong(uri)
-            if (r is CallResult.Failed) messages.show(ErrorText.of(r.error))
+            if (r is CallResult.Failed) messages.show(ErrorText.ofPlay(r.error))
         }
     }
 

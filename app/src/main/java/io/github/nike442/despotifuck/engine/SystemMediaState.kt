@@ -10,7 +10,10 @@ enum class CardMode {
     /** Music plays: card shown and the service runs in the foreground, so Android keeps the player alive. */
     PLAYING,
 
-    /** Paused: card stays (and can be swiped away); the service leaves the foreground, like other music apps. */
+    /**
+     * Paused: card stays. The service leaves the foreground (and the card can be swiped away) once the pause has
+     * lasted [ForegroundHold.HOLD_MS]; shorter pauses keep it, see [ForegroundHold].
+     */
     PAUSED,
 }
 

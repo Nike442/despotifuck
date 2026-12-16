@@ -16,7 +16,11 @@ class SpotifyLibrary(
     /** Diagnostics: function names, error codes and timings only. */
     private val log: (String) -> Unit = {},
     private val clockMs: () -> Long = { System.nanoTime() / 1_000_000 },
+    /** Reloads Spotify's page so its player registers again (a refused play, see [playing]); null = never. */
+    private val reloadPlayer: (suspend () -> Unit)? = null,
 ) {
+    private var lastReloadMs: Long? = null
+
     suspend fun me(): CallResult<Me> = get("me", JSONObject(), Models::me)
 
     /** M4: the tiles at the top of Spotify's own Home. */
@@ -59,11 +63,12 @@ class SpotifyLibrary(
         get("album.tracks", JSONObject().put("uri", uri).put("offset", offset).put("limit", limit.coerceAtMost(ALBUM_PAGE)), Models::trackPage)
 
     /** Plays one song on its own (how Spotify plays a song picked in search); autoplay carries on after it. */
-    suspend fun playSong(trackUri: String): CallResult<Unit> = get("player.playSong", JSONObject().put("track", trackUri)) { }
+    suspend fun playSong(trackUri: String): CallResult<Unit> = playing("player.playSong", JSONObject().put("track", trackUri))
 
     /**
      * Plays [contextUri] (a playlist, or Liked Songs as given in its [TrackPage.contextUri]), from [trackUri] when
-     * given. [shuffle] true/false sets shuffle first; null leaves it as it is.
+     * given. [shuffle] true/false sets shuffle first; null leaves it as it is. [mayReload] false: a refusal comes
+     * back as it is (the resume after a rebuild waits on its own).
      */
     suspend fun play(
         contextUri: String,
@@ -71,14 +76,44 @@ class SpotifyLibrary(
         trackUid: String? = null,
         trackIndex: Int? = null,
         shuffle: Boolean? = null,
+        mayReload: Boolean = true,
     ): CallResult<Unit> {
         val args = JSONObject().put("context", contextUri)
         trackUri?.let { args.put("track", it) }
         trackUid?.let { args.put("uid", it) }
         trackIndex?.let { args.put("index", it) }
         shuffle?.let { args.put("shuffle", it) }
-        return get("player.play", args) { }
+        return if (mayReload) playing("player.play", args) else get("player.play", args) { }
     }
+
+    /**
+     * A play that Spotify refuses (404, or 410 "gone"; found 2026-12-15) is tried again for up to
+     * [REFUSED_WAIT_TRIES] s: a freshly started page is refused for a few seconds. Still refused, the page's player
+     * never reached Spotify's player list (it loaded just as the internet came back): the page is reloaded once (not
+     * again within [RELOAD_GAP_MS]) and the play tried for up to [RELOAD_WAIT_TRIES] s while the new page starts.
+     */
+    private suspend fun playing(fn: String, args: JSONObject): CallResult<Unit> {
+        var r = get(fn, args) { }
+        repeat(REFUSED_WAIT_TRIES) {
+            if (!refused(r)) return r
+            delayMs(RETRY_PAUSE_MS)
+            r = get(fn, args) { }
+        }
+        val reload = reloadPlayer
+        val last = lastReloadMs
+        if (!refused(r) || reload == null || (last != null && clockMs() - last < RELOAD_GAP_MS)) return r
+        lastReloadMs = clockMs()
+        log("diag: Spotify still refuses the player: reloading its page, then trying $fn again")
+        reload()
+        repeat(RELOAD_WAIT_TRIES) {
+            delayMs(RETRY_PAUSE_MS)
+            r = get(fn, args) { }
+            if (r !is CallResult.Failed || r.error !in AFTER_RELOAD) return r
+        }
+        return r
+    }
+
+    private fun refused(r: CallResult<*>) = r is CallResult.Failed && r.error in REFUSED
 
     // ---- Now Playing (M3) ----
 
@@ -191,6 +226,14 @@ class SpotifyLibrary(
     }
 
     companion object {
+        /** A refused play: up to this many more tries, [RETRY_PAUSE_MS] apart, before reloading the page. */
+        const val REFUSED_WAIT_TRIES = 8
+        /** After the reload: up to this many tries while the new page starts and registers its player. */
+        const val RELOAD_WAIT_TRIES = 20
+        const val RELOAD_GAP_MS = 60_000L
+        private const val RETRY_PAUSE_MS = 1_000L
+        private val REFUSED = setOf("http-404", "http-410")
+        private val AFTER_RELOAD = REFUSED + setOf("no-session", "no-bridge", "no-device")
         const val PLAYLIST_PAGE = 50
         const val SEARCH_LIMIT = 10
         const val SEARCH_SONGS_PAGE = 100

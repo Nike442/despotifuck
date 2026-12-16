@@ -126,6 +126,7 @@ let apiSeen = {};
 let apiDumped = {};
 let apiHeadersLogged = {};
 let apiCommands = 0;
+let apiTransfers = 0;
 let apiStates = 0;
 
 function startApiTrace(seconds) {
@@ -134,6 +135,7 @@ function startApiTrace(seconds) {
   apiDumped = {};
   apiHeadersLogged = {};
   apiCommands = 0;
+  apiTransfers = 0;
   apiStates = 0;
   send({ type: "log", msg: "trace-api: recording for " + seconds + "s" });
 }
@@ -195,12 +197,17 @@ browser.webRequest.onBeforeRequest.addListener(
         send({ type: "dump", name: info.op + ".request", body: body || decodeURIComponent(u.search.slice(1)) });
         dumpResponse(details.requestId, info.op);
       }
-    } else if (/\/(connect-state|track-playback)\/v1\/devices\//.test(u.pathname) && body && apiStates < 12) {
-      apiStates += 1; // what the page itself reports about its player (M3 discovery)
+    } else if (/\/(connect-state|track-playback)\/v1\/devices(\/|$)/.test(u.pathname) && body && apiStates < 12) {
+      apiStates += 1; // what the page itself reports about its player (M3 discovery; its first registration too)
       send({ type: "dump", name: "state-" + apiStates, body: JSON.stringify({ url: line, body: body }) });
+      if (details.method === "POST") dumpResponse(details.requestId, "state-" + apiStates + ".response");
     } else if (u.pathname.indexOf("/connect-state/v1/player/command") !== -1) {
       apiCommands += 1;
       send({ type: "dump", name: "command-" + apiCommands, body: JSON.stringify({ url: line, body: body }) });
+    } else if (u.pathname.indexOf("/connect-state/v1/connect/transfer") !== -1) {
+      apiTransfers += 1; // the page's "play here" before its own first play (2026-12-15)
+      send({ type: "dump", name: "transfer-" + apiTransfers, body: JSON.stringify({ url: line, body: body }) });
+      dumpResponse(details.requestId, "transfer-" + apiTransfers + ".response");
     }
     return {};
   },
@@ -271,6 +278,15 @@ const calls = DsfCalls.create({
 });
 const scannedBundles = {};
 let tokensSeen = 0;
+let deviceLogged = null;
+
+/** Logs when the player's device id changes: its first 4 characters only, enough to tell two apart. */
+function noteDevice(source) {
+  const id = session.deviceId();
+  if (!id || id === deviceLogged) return;
+  deviceLogged = id;
+  send({ type: "log", msg: "diag: player device " + id.slice(0, 4) + "… (from " + source + ")" });
+}
 
 browser.webRequest.onBeforeSendHeaders.addListener(
   function (details) {
@@ -278,9 +294,22 @@ browser.webRequest.onBeforeSendHeaders.addListener(
       tokensSeen++;
       send({ type: "log", msg: "diag: session: token " + (tokensSeen === 1 ? "captured" : "renewed") }); // never the value
     }
+    noteDevice(DsfTrace.describe(details.method, details.url));
   },
   { urls: ["https://api-partner.spotify.com/*", "https://*.spotify.com/*"] },
   ["requestHeaders"]
+);
+
+// the page's player registration: on a cold start the only place that names its player's device id (2026-12-15)
+browser.webRequest.onBeforeRequest.addListener(
+  function (details) {
+    if (details.method === "POST") {
+      session.observeBody(details.method, details.url, bodyText(details));
+      noteDevice("the page's registration");
+    }
+  },
+  { urls: ["https://*.spotify.com/track-playback/v1/devices*"] }, // session.js checks the exact path
+  ["requestBody"]
 );
 
 browser.webRequest.onBeforeRequest.addListener(
