@@ -237,6 +237,22 @@ test("play_shuffle_setsShuffleOptionFirst", async () => {
   }
 });
 
+// phone test 2026-12-16: the first play after Spotify had seen no player of ours for a while started shuffled (song 9)
+// although "shuffle off" was sent first: the play itself says it too, so it can't be lost
+test("play_shuffle_isAlsoPartOfThePlay", async () => {
+  for (const shuffle of [true, false]) {
+    const { calls, seen } = playSetup();
+    await calls.run(call("player.play", { context: "spotify:playlist:fixtureA", shuffle: shuffle }));
+    assert.deepEqual(seen[1].body.command.options.player_options_override, { shuffling_context: shuffle });
+  }
+});
+
+test("play_withoutShuffle_overridesNothing", async () => {
+  const { calls, seen } = playSetup();
+  await calls.run(call("player.play", { context: "spotify:playlist:fixtureA" }));
+  assert.deepEqual(seen[0].body.command.options.player_options_override, {});
+});
+
 test("play_beforeDeviceSeen_reportsNoDevice", async () => {
   const { calls, seen } = playSetup(200, { deviceSeen: false });
   assert.equal((await calls.run(call("player.play", { context: "spotify:playlist:fixtureA" }))).error, "no-device");
