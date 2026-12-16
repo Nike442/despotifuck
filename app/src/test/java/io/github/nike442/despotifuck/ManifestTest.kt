@@ -20,4 +20,10 @@ class ManifestTest {
             assertTrue("$change not handled", change in handled)
         }
     }
+
+    /** Niko, 2026-12-16: in landscape the picture pushed Now Playing's controls off screen; the app stays upright. */
+    @Test
+    fun theScreen_staysInPortrait() {
+        assertTrue("not locked to portrait", "android:screenOrientation=\"portrait\"" in activity)
+    }
 }
