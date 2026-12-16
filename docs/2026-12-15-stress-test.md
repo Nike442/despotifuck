@@ -65,6 +65,8 @@ app's screens had about the same. So frame timings from the emulator can't judge
   the phone before changing it.
 - **Two small edge cases:** the seek bar can freeze if the song's length changes mid-drag, and a very quick second
   Back can be swallowed while the lyrics fade out.
+- **Seen once, not reproduced:** a pause from Now Playing was undone 4 s later, right as Spotify renewed the login
+  token. Two more tries paused normally. Worth watching for on the phone.
 - **Not testable in the emulator:** real smoothness, the watch, earbuds, and a long screen-off session.
 
 ## Tests
