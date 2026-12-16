@@ -145,6 +145,12 @@ Undo shows at once, "See all songs" only when there are more, recommended songs 
 Undo message stays frosted with Solid, an artist page is kept for Back (`ui/PageMemory.kt`), the picker avoids the
 side gesture zone. `ui/theme/PanelFill.kt`. See the notes' "Cleanup round" section.
 
+**Emulator test run + fixes (2026-12-15):** everything was tested on an emulated S23+ on the PC (`E:\Android`,
+`-PdsfEmulator` build). Fixed: refused plays (the extension took the hidden observer's `hobs_` id; it now reads the
+page's registration body, waits for a new player to settle, and transfers/retries, reloading the page as a last
+resort), music stopping in the background after a song change (`engine/ForegroundHold.kt`), and no recovery after
+an offline start (`engine/PageRetry.kt`). See `docs/2026-12-15-emulator-test-and-fixes.md`. Not yet tried on the phone.
+
 Open, in order:
 1. Any of the deferred small findings Niko wants (`docs/spike/M6-M7-decisions.md`). **M5 (local music files, "On this device") is skipped** (Niko, 2026-12-10: no local
    player until he decides it's really needed; Spotify playlists' local files stay greyed out). Small M3b leftovers:

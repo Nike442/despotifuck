@@ -91,8 +91,13 @@ operations share one hash (`fetchPlaylist`, `fetchPlaylistContents`, `fetchPlayl
 `searchSuggestions` in the main bundle; `searchDesktop` lives in a chunk loaded only when searching.
 
 **Device id.** The web player registers itself at `PUT https://<spclient>/track-playback/v1/devices/<id>/state`
-(also seen in `connect-state/v1/devices/hobs_<id>` and in the command URL). `<spclient>` was
-`gue1-spclient.spotify.com`; take it from the traffic, don't hard-code it.
+(also seen in the command URL). `<spclient>` was `gue1-spclient.spotify.com`; take it from the traffic, don't
+hard-code it. **Corrected 2026-12-15:** on a cold start the only place the id shows is the body of the first
+registration, `POST <spclient>/track-playback/v1/devices` → `device.device_id`. The page also registers a hidden
+observer at `connect-state/v1/devices/hobs_<id>` (`can_be_player: false`). That is a *different* id: commands to it
+get 404. Before its own first play, the page sends `POST connect-state/v1/connect/transfer/from/<id>/to/<id>` with
+`{"transfer_options":{"restore_paused":"pause"},"command_id":…}`. A command sent ~0.5 s after the registration was
+accepted, but the page sat at 0:00. See `docs/2026-12-15-emulator-test-and-fixes.md`.
 
 **Playing.** The page tells its own device what to play:
 `POST https://<spclient>/connect-state/v1/player/command/from/$device/to/$device` with the same session headers.
