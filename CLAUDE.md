@@ -26,7 +26,7 @@ The PC has no Android SDK; **GitHub Actions builds every push** (`.github/workfl
 4. `gh run download <id> -R Nike442/despotifuck -n DeSpotiFUCK-debug -D build-out` and then
    `adb install -r build-out/app-debug.apk`.
 Release tags are for Niko installing by hand: pushing a `v*` tag builds a GitHub release with the APK (`-spike` in the
-name makes it a pre-release). Latest: `v0.2.0` (2026-12-13, M1–M7 and the cleanup round). Only when Niko asks for one.
+name makes it a pre-release). Latest: `v0.2.2` (2026-12-15, the emulator test run and stress-test fixes; `v0.2.1` had the first round). Only when Niko asks for one.
 
 Tests: Kotlin unit tests run in CI (`:app:testDebugUnitTest`); JS tests run locally with
 `node --test "tools/adapter-test/*.test.mjs"`. Write the failing test first, as the existing history does.
@@ -153,7 +153,7 @@ an offline start (`engine/PageRetry.kt`), and seek/shuffle/repeat refused after 
 rebuilt, `SpotifyLibrary.repaired`). Release `v0.2.1` has these.
 **Stress test (2026-12-15, after v0.2.1):** skips now queue 1.5 s apart (`engine/SkipQueue.kt`, replaces the throttle),
 a silent accepted play closes the stuck `:media` part and plays again, quick play/pause keys (`engine/PlayPauseToggle.kt`),
-dark mode/rotation/font changes no longer reset the screen, plus the code reader's fixes. See `docs/2026-12-15-stress-test.md`. See `docs/2026-12-15-emulator-test-and-fixes.md`. Not yet tried on the phone.
+dark mode/rotation/font changes no longer reset the screen, plus the code reader's fixes. See `docs/2026-12-15-stress-test.md`. Release `v0.2.2` has these; not yet tried on the phone. See `docs/2026-12-15-emulator-test-and-fixes.md`. Not yet tried on the phone.
 
 Open, in order:
 1. Any of the deferred small findings Niko wants (`docs/spike/M6-M7-decisions.md`). **M5 (local music files, "On this device") is skipped** (Niko, 2026-12-10: no local
