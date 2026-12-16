@@ -61,4 +61,13 @@ class ForegroundHoldTest {
         h.keep(CardMode.PAUSED, nowMs = hold)
         assertNull(h.releaseInMs(nowMs = hold)) // already let go
     }
+
+    @Test
+    fun aPauseInTheSameMillisecondAsTheLastPlay_stillEnds() {
+        // review 2026-12-15: "just playing" was told by the time alone, so this pause was never let go
+        val h = ForegroundHold()
+        h.keep(CardMode.PLAYING, nowMs = 5_000)
+        assertTrue(h.keep(CardMode.PAUSED, nowMs = 5_000))
+        assertEquals(ForegroundHold.HOLD_MS, h.releaseInMs(nowMs = 5_000))
+    }
 }

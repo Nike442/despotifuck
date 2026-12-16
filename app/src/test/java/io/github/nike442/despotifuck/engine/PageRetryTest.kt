@@ -50,4 +50,26 @@ class PageRetryTest {
         r.pageFinished(success = true) // e.g. Debug → Reload worked
         assertFalse(r.internetBack(nowMs = 0))
     }
+
+    // review 2026-12-15: Gecko also reports an interrupted load (a redirect while logging in) as a failure, and Android
+    // re-checks a working internet often; only the internet coming back may reload the page.
+
+    @Test
+    fun internetStillThere_afterAFailedLoad_doesNotReload() {
+        val r = PageRetry()
+        r.pageFinished(success = true)
+        assertFalse(r.internetBack(nowMs = 0)) // the internet was there all along
+        r.pageFinished(success = false) // an interrupted load
+        assertFalse(r.internetBack(nowMs = 60_000))
+    }
+
+    @Test
+    fun internetLostThenBack_afterAFailedLoad_reloads() {
+        val r = PageRetry()
+        r.pageFinished(success = true)
+        assertFalse(r.internetBack(nowMs = 0))
+        r.internetLost()
+        r.pageFinished(success = false)
+        assertTrue(r.internetBack(nowMs = 60_000))
+    }
 }

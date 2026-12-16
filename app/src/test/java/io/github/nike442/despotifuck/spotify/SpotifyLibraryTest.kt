@@ -1,5 +1,8 @@
 package io.github.nike442.despotifuck.spotify
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
 import org.json.JSONObject
@@ -547,5 +550,103 @@ class SpotifyLibraryTest {
     fun play_reload_isLogged() = runTest {
         playLibrary(refusedFor(1 + SpotifyLibrary.REFUSED_WAIT_TRIES)).play("spotify:playlist:x")
         assert(logs.any { "reloading" in it }) { logs.toString() }
+    }
+
+    // ---- seek, shuffle, repeat refused (2026-12-15) ----
+    // After the internet dropped or switched networks, Spotify forgot the page's player while it kept playing: seek,
+    // shuffle and repeat got 410 even after the transfer. Rebuilding the player and resuming the song repairs it.
+
+    private val rebuilds = mutableListOf<Long?>()
+
+    private fun repairLibrary(caller: Caller) = SpotifyLibrary(
+        caller,
+        delayMs = { delays += it; clock += it },
+        log = { logs += it },
+        clockMs = { clock },
+        rebuildPlayer = { spot -> rebuilds += spot },
+    )
+
+    @Test
+    fun seek_refused_rebuildsThePlayerAndResumesAtTheAskedSpot() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Failed("http-410") }
+        assertEquals(CallResult.Ok(Unit), repairLibrary(caller).seek(93_000))
+        assertEquals(listOf<Long?>(93_000), rebuilds)
+        assertEquals(1, caller.seen.size)
+    }
+
+    @Test
+    fun seek_mayRebuildFalse_returnsTheRefusal() = runTest {
+        // the resume after a rebuild seeks too: it must not rebuild again
+        val caller = FakeCaller { _, _, _ -> CallResult.Failed("http-404") }
+        assertEquals(CallResult.Failed("http-404"), repairLibrary(caller).seek(1_000, mayRebuild = false))
+        assertEquals(emptyList<Long?>(), rebuilds)
+    }
+
+    @Test
+    fun seek_otherErrors_doNotRebuild() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Failed("http-403") }
+        assertEquals(CallResult.Failed("http-403"), repairLibrary(caller).seek(1_000))
+        assertEquals(emptyList<Long?>(), rebuilds)
+    }
+
+    @Test
+    fun shuffle_refused_rebuildsThenSendsItAgain() = runTest {
+        val caller = FakeCaller { _, _, n ->
+            when (n) {
+                1 -> CallResult.Failed("http-410")
+                2, 3 -> CallResult.Failed("no-device") // the rebuilt page is starting
+                4 -> CallResult.Failed("http-404") // its player is registering
+                else -> CallResult.Ok(ok)
+            }
+        }
+        assertEquals(CallResult.Ok(Unit), repairLibrary(caller).setShuffle(true))
+        assertEquals(listOf<Long?>(null), rebuilds)
+        assertEquals(5, caller.seen.size)
+        assert(caller.seen.all { it.first == "player.shuffle" && it.second.getBoolean("on") })
+    }
+
+    @Test
+    fun repeat_refused_rebuildsThenSendsItAgain() = runTest {
+        val caller = FakeCaller { _, _, n -> if (n == 1) CallResult.Failed("http-404") else CallResult.Ok(ok) }
+        assertEquals(CallResult.Ok(Unit), repairLibrary(caller).setRepeat(Repeat.CONTEXT))
+        assertEquals(listOf<Long?>(null), rebuilds)
+    }
+
+    @Test
+    fun shuffle_stillRefusedAfterTheRebuild_givesUp() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Failed("http-410") }
+        assertEquals(CallResult.Failed("http-410"), repairLibrary(caller).setShuffle(false))
+        assertEquals(1 + SpotifyLibrary.RELOAD_WAIT_TRIES, caller.seen.size)
+    }
+
+    @Test
+    fun repair_notAgainWithinTheGap() = runTest {
+        val lib = repairLibrary(FakeCaller { _, _, _ -> CallResult.Failed("http-410") })
+        lib.seek(1_000)
+        assertEquals(CallResult.Failed("http-410"), lib.seek(2_000))
+        assertEquals(listOf<Long?>(1_000), rebuilds)
+    }
+
+    // ---- review 2026-12-15 ----
+
+    @Test
+    fun aNewerPlay_stopsTheOlderPlaysRetries() = runTest {
+        // tap A (refused), then B: A kept retrying and could start after B
+        val caller = FakeCaller { _, args, _ ->
+            if (args.optString("context") == "spotify:playlist:a") CallResult.Failed("http-404") else CallResult.Ok(ok)
+        }
+        val lib = SpotifyLibrary(caller, delayMs = { delay(it) })
+        val first = async { lib.play("spotify:playlist:a") }
+        advanceTimeBy(1_500)
+        assertEquals(CallResult.Ok(Unit), lib.play("spotify:playlist:b"))
+        val triesOfA = caller.seen.count { it.second.optString("context") == "spotify:playlist:a" }
+        assertEquals(CallResult.Ok(Unit), first.await()) // nothing to show: the newer play took over
+        assertEquals(triesOfA, caller.seen.count { it.second.optString("context") == "spotify:playlist:a" })
+    }
+
+    @Test
+    fun refusedWait_isAFewTries() {
+        // each try already includes the extension's transfer and its 1.5 s wait: 8 tries were about 25 s
+        assert(SpotifyLibrary.REFUSED_WAIT_TRIES <= 3)
     }
 }

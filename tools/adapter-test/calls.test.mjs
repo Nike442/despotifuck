@@ -941,3 +941,27 @@ test("run_searchTracks_withoutWords_isRefused", async () => {
   assert.equal(answer.ok, false);
   assert.equal(answer.error, "bad-args");
 });
+
+// review 2026-12-15: "restore_paused":"pause" before a seek, shuffle or repeat would pause the music
+test("seek_refused_transferKeepsThePlayingState", async () => {
+  const { calls, seen } = refusedSetup([410, 200]);
+  await calls.run(call("player.seek", { ms: 1000 }));
+  assert.equal(seen.find((r) => r.url === TRANSFER_URL).body.transfer_options.restore_paused, "restore");
+});
+
+test("play_refused_transferPausesFirst", async () => {
+  const { calls, seen } = refusedSetup([404, 200]);
+  await calls.run(call("player.play", { context: "spotify:playlist:fixtureA" }));
+  assert.equal(seen.find((r) => r.url === TRANSFER_URL).body.transfer_options.restore_paused, "pause"); // the play follows
+});
+
+test("command_aPlayerAgeFromAClockSetBack_waitsNoLongerThanTheSettleTime", async () => {
+  const s = setup(() => response(200, { ack_id: "fixture" }));
+  s.session.observe("PUT", SPCLIENT + "/track-playback/v1/devices/" + DEVICE + "/state", []);
+  s.session.deviceAgeMs = () => -600000; // the clock moved back 10 minutes
+  const calls = create({ config: Object.assign({}, TEST_CONFIG, { deviceSettleMs: 40 }), session: s.session, hashes: { get: () => null }, normalize: normalize,
+    fetch: async () => response(200, { ack_id: "fixture" }) });
+  const started = Date.now();
+  await calls.run(call("player.play", { context: "spotify:playlist:fixtureA" }));
+  assert.ok(Date.now() - started < 200, "waited " + (Date.now() - started) + " ms");
+});
