@@ -649,4 +649,72 @@ class SpotifyLibraryTest {
         // each try already includes the extension's transfer and its 1.5 s wait: 8 tries were about 25 s
         assert(SpotifyLibrary.REFUSED_WAIT_TRIES <= 3)
     }
+
+    @Test
+    fun playsStarted_countsThePicksOfASong_notTheResume() = runTest {
+        // stress review 2026-12-15: a resume after a rebuild must stop when a song is picked meanwhile
+        val lib = SpotifyLibrary(FakeCaller { _, _, _ -> CallResult.Ok(ok) })
+        assertEquals(0, lib.playsStarted)
+        lib.play("spotify:playlist:a")
+        lib.playSong("spotify:track:b")
+        assertEquals(2, lib.playsStarted)
+        lib.play("spotify:playlist:a", mayReload = false) // the resume's own play
+        assertEquals(2, lib.playsStarted)
+    }
+
+    @Test
+    fun aNewerShuffle_stopsTheOlderOnesRetries() = runTest {
+        // the older tap kept re-sending its value for ~20 s while the player was rebuilt, and could win
+        var refusing = true
+        val caller = FakeCaller { _, _, _ -> if (refusing) CallResult.Failed("http-410") else CallResult.Ok(ok) }
+        val lib = SpotifyLibrary(caller, delayMs = { delay(it) }, rebuildPlayer = { })
+        val first = async { lib.setShuffle(true) }
+        advanceTimeBy(2_500)
+        refusing = false
+        assertEquals(CallResult.Ok(Unit), lib.setShuffle(false))
+        first.await()
+        assertEquals(false, caller.seen.last().second.getBoolean("on"))
+    }
+
+    // ---- a play Spotify takes but the page never starts (stress test 2026-12-15) ----
+    // On a fresh page, Spotify sometimes accepted the play (our page active, "playing" at 0:00) while the page stayed
+    // silent with no media session; playing again, the page's own buttons and a reload didn't help: the engine's sound
+    // part (the :media process) was stuck, and restarting it did.
+
+    private fun silentLibrary(caller: Caller, startedAnswers: MutableList<Boolean>, reloads: MutableList<Unit>) = SpotifyLibrary(
+        caller,
+        delayMs = { clock += it },
+        log = { logs += it },
+        clockMs = { clock },
+        restartSound = { reloads += Unit },
+        started = { startedAnswers.removeAt(0) },
+    )
+
+    @Test
+    fun play_takenButSilent_reloadsAndPlaysAgain() = runTest {
+        val reloads = mutableListOf<Unit>()
+        val caller = FakeCaller { _, _, _ -> CallResult.Ok(ok) }
+        val r = silentLibrary(caller, mutableListOf(false, true), reloads).play("spotify:playlist:a")
+        assertEquals(CallResult.Ok(Unit), r)
+        assertEquals(1, reloads.size)
+        assertEquals(2, caller.seen.size)
+    }
+
+    @Test
+    fun play_thatStarts_isLeftAlone() = runTest {
+        val reloads = mutableListOf<Unit>()
+        val caller = FakeCaller { _, _, _ -> CallResult.Ok(ok) }
+        silentLibrary(caller, mutableListOf(true), reloads).playSong("spotify:track:a")
+        assertEquals(0, reloads.size)
+        assertEquals(1, caller.seen.size)
+    }
+
+    @Test
+    fun play_silentAgainSoon_doesNotReloadAgain() = runTest {
+        val reloads = mutableListOf<Unit>()
+        val lib = silentLibrary(FakeCaller { _, _, _ -> CallResult.Ok(ok) }, mutableListOf(false, false, false), reloads)
+        lib.play("spotify:playlist:a")
+        lib.play("spotify:playlist:b")
+        assertEquals(1, reloads.size)
+    }
 }

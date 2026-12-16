@@ -141,15 +141,6 @@ class NowPlayingStateTest {
     }
 
     @Test
-    fun playerCommandFailed_restoresAndSaysSo() {
-        val s = full()
-        val back = s.shuffleTapped().playerCommandFailed(s.player)
-        assertEquals(player, back.player)
-        assertEquals("Couldn't change that", back.message)
-        assertNull(back.messageShown().message)
-    }
-
-    @Test
     fun showsSongDetails_needsTheSongsOwnTitle() {
         assertTrue(full().showsSongDetails)
         assertFalse(full().titled("Another Song").showsSongDetails) // the id belongs to another song
@@ -217,5 +208,32 @@ class NowPlayingStateTest {
         val held = SeekMath.Held(60_000, sinceMs = 1_000)
         assertEquals(60_000L, SeekMath.shown(5_000, null, held, nowMs = 2_999))
         assertEquals(5_000L, SeekMath.shown(5_000, null, held, nowMs = 3_000))
+    }
+
+    // stress review 2026-12-15: a failure arriving late (the player rebuild takes up to ~20 s) put back the whole old
+    // player state, undoing a repeat change that had worked
+
+    @Test
+    fun shuffleFailed_undoesOnlyShuffle() {
+        val s = NowPlayingState(player = player)
+        val back = s.shuffleTapped().repeatTapped().shuffleFailed(wanted = true)
+        assertFalse(back.player!!.shuffle)
+        assertEquals(Repeat.OFF.next(), back.player!!.repeat)
+        assertEquals(NowPlayingState.COMMAND_FAILED, back.message)
+    }
+
+    @Test
+    fun shuffleFailed_afterANewerTap_keepsTheNewerValue() {
+        val s = NowPlayingState(player = player).shuffleTapped().shuffleTapped() // on, then off again
+        assertFalse(s.shuffleFailed(wanted = true).player!!.shuffle)
+        assertNull(s.shuffleFailed(wanted = true).message) // nothing to undo: no message
+    }
+
+    @Test
+    fun repeatFailed_undoesOnlyRepeat() {
+        val s = NowPlayingState(player = player)
+        val back = s.repeatTapped().shuffleTapped().repeatFailed(wanted = Repeat.OFF.next(), was = Repeat.OFF)
+        assertEquals(Repeat.OFF, back.player!!.repeat)
+        assertTrue(back.player!!.shuffle)
     }
 }
