@@ -44,6 +44,7 @@ class SystemMediaSession(
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
     private var media = MediaState()
+    private val toggle = PlayPauseToggle()
     private var art: Bitmap? = null
     private var metadataKey: List<Any?>? = null
     private var cardKey: List<Any?>? = null
@@ -68,6 +69,13 @@ class SystemMediaSession(
                 mediaButtonIntent.getParcelableExtra(Intent.EXTRA_KEY_EVENT)
             }
             onLog("diag: media button ${key?.let { KeyEvent.keyCodeToString(it.keyCode) }} action=${key?.action} from ${caller()}")
+            if (key?.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
+                // decided here: Android would flip the last reported state, which lags behind quick presses
+                if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) {
+                    command(toggle.press(SystemClock.elapsedRealtime(), media.playing))
+                }
+                return true
+            }
             return super.onMediaButtonEvent(mediaButtonIntent) // turns the key into onPlay/onPause/onSkipTo…
         }
     }
