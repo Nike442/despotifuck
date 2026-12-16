@@ -223,10 +223,8 @@ fun NowPlayingScreen(
         if (before != null && !current.inAd) {
             onState { it.shuffleTapped() }
             scope.launch {
-                when (library.setShuffle(!before.shuffle)) {
-                    is CallResult.Ok -> refreshPlayerLater()
-                    is CallResult.Failed -> onState { it.playerCommandFailed(before) }
-                }
+                if (library.setShuffle(!before.shuffle) is CallResult.Failed) onState { it.shuffleFailed(wanted = !before.shuffle) }
+                refreshPlayerLater()
             }
         }
     }
@@ -235,10 +233,10 @@ fun NowPlayingScreen(
         if (before != null && !current.inAd) {
             onState { it.repeatTapped() }
             scope.launch {
-                when (library.setRepeat(before.repeat.next())) {
-                    is CallResult.Ok -> refreshPlayerLater()
-                    is CallResult.Failed -> onState { it.playerCommandFailed(before) }
+                if (library.setRepeat(before.repeat.next()) is CallResult.Failed) {
+                    onState { it.repeatFailed(wanted = before.repeat.next(), was = before.repeat) }
                 }
+                refreshPlayerLater()
             }
         }
     }

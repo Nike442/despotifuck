@@ -19,6 +19,7 @@
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity
             android:name=".MainActivity"
+            android:configChanges="uiMode|orientation|screenSize|smallestScreenSize|screenLayout|fontScale|density|locale|layoutDirection|keyboard|keyboardHidden|navigation|colorMode|touchscreen|mcc|mnc"
             android:exported="true"
             android:launchMode="singleTask">
             <intent-filter>

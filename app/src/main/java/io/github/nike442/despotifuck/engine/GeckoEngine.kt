@@ -249,6 +249,8 @@ class GeckoEngine(
         session.loadUri(url)
         // the old page's player device is gone: the extension waits for the new page to name its own
         postToExtension(org.json.JSONObject().put("cmd", "page-new"))
+        // the old page's sound stopped with it; the new page's first report must not carry "playing" over
+        media.update { it.copy(playing = false) }
         onSessionReplaced(resume)
     }
 

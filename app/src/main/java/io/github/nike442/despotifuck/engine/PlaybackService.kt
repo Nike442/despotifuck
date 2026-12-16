@@ -36,6 +36,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -101,7 +102,14 @@ class PlaybackService : Service() {
     private lateinit var powerManager: PowerManager
     private var lastTrack: Pair<String, String>? = null
     private var inAd = false
-    private val throttle = CommandThrottle(minGapMs = 500)
+    private val skips = SkipQueue()
+    private var resuming: kotlinx.coroutines.Job? = null
+    /** One handler for the timers below, so onDestroy can stop them all (a leftover ticker kept the old service). */
+    private val ticks = Handler(Looper.getMainLooper())
+    private val skipTick = Runnable {
+        skips.tick(android.os.SystemClock.elapsedRealtime())?.let(::dispatch)
+        scheduleSkipTick()
+    }
     // M6: a page closed while paused in the background is rebuilt only when the app opens or play is pressed
     private val rebuildGate = RebuildGate()
     private val askedSpot = AskedSpot()
@@ -122,7 +130,7 @@ class PlaybackService : Service() {
     private val chipTicker = object : Runnable {
         override fun run() {
             refreshChip()
-            android.os.Handler(mainLooper).postDelayed(this, CHIP_TICK_MS)
+            ticks.postDelayed(this, CHIP_TICK_MS)
         }
     }
 
@@ -188,7 +196,7 @@ class PlaybackService : Service() {
         )
         liveChip = LiveChip(this, ::appendLog)
         appendLog("diag: status-bar chip allowed=${liveChip.canPromote()}")
-        android.os.Handler(mainLooper).postDelayed(chipTicker, CHIP_TICK_MS)
+        ticks.postDelayed(chipTicker, CHIP_TICK_MS)
         engine = GeckoEngine(
             context = this,
             onLog = ::appendLog,
@@ -204,7 +212,13 @@ class PlaybackService : Service() {
                     ?: appendLog("diag: page closed while paused in the background — rebuild put off")
             },
             onSessionReplaced = { resume ->
-                if (resume) scope.launch { resumeSong(Resume.plan((library.playerState() as? CallResult.Ok)?.value, askedSpot.take(positionNow()))) }
+                if (lastMedia.playing) {
+                    // the closed page sends no pause (stress review 2026-12-15): say it stopped, so the ⏸ icon, the
+                    // chip and the wake lock don't stay "playing" if the resume fails; a rebuild, not a broken sound part
+                    pauseAskedAt = android.os.SystemClock.elapsedRealtime()
+                    onMedia(lastMedia.copy(playing = false))
+                }
+                if (resume) startResume(replace = true) { resumeSong(Resume.plan((library.playerState() as? CallResult.Ok)?.value, askedSpot.take(positionNow()))) }
                 pageStartedAt = System.currentTimeMillis()
                 logProcessExits()
                 signalUri = null
@@ -219,6 +233,13 @@ class PlaybackService : Service() {
             log = ::appendLog,
             // a play Spotify keeps refusing: its player list never got the page's player (see SpotifyLibrary.playing)
             reloadPlayer = { kotlinx.coroutines.withContext(Dispatchers.Main) { engine.reload() } },
+            // a play Spotify took: does the page start the music? (see SpotifyLibrary.playing)
+            // an ad counts as started: the page reports "paused" while one plays (a reload then cut the ad short)
+            started = { kotlinx.coroutines.withTimeoutOrNull(PLAY_START_WAIT_MS) { _stats.first { it.playing || it.inAd } } != null },
+            restartSound = {
+                kotlinx.coroutines.withContext(Dispatchers.Main) { closeSoundPart() }
+                kotlinx.coroutines.delay(SOUND_RESTART_MS) // Gecko starts a new one when the page plays again
+            },
             // a seek, shuffle or repeat Spotify refuses: it forgot the page's player (see SpotifyLibrary.repaired)
             rebuildPlayer = { spot ->
                 kotlinx.coroutines.withContext(Dispatchers.Main) {
@@ -351,19 +372,47 @@ class PlaybackService : Service() {
             PlayerCommand.PLAY -> volumeRule.asked(true, android.os.SystemClock.elapsedRealtime())
             PlayerCommand.PAUSE -> volumeRule.asked(false, android.os.SystemClock.elapsedRealtime())
         }
-        if (!throttle.allow(command)) {
-            appendLog("diag: skip ignored (too fast)")
-            return
+        if (command == PlayerCommand.NEXT || command == PlayerCommand.PREV) {
+            val now = skips.press(command, android.os.SystemClock.elapsedRealtime())
+            scheduleSkipTick()
+            if (now == null) return appendLog("diag: skip queued (sent when its turn comes)")
         }
+        dispatch(command)
+    }
+
+    /**
+     * Closes the engine's sound part (the :media process, our own) when it got stuck: Spotify took a play but the page
+     * stayed at 0:00 with no sound, whatever it was sent; a fresh one played at once (stress test 2026-12-15).
+     */
+    private fun closeSoundPart() {
+        val am = getSystemService(android.app.ActivityManager::class.java)
+        val media = am.runningAppProcesses.orEmpty().firstOrNull { it.processName.endsWith(":media") }
+            ?: return appendLog("diag: no sound part to close")
+        appendLog("diag: closing the engine's stuck sound part")
+        android.os.Process.killProcess(media.pid)
+    }
+
+    /** Skips go [SkipQueue.GAP_MS] apart: send the next waiting one when its turn comes. */
+    private fun scheduleSkipTick() {
+        ticks.removeCallbacks(skipTick)
+        skips.waitMs(android.os.SystemClock.elapsedRealtime())?.let { ticks.postDelayed(skipTick, it) }
+    }
+
+    /** Sends a command on to the page (or rebuilds / resumes the player first). */
+    private fun dispatch(command: String) {
         rebuildGate.command(command)?.let {
             engine.rebuildPlayer(it.reason, it.resume)
             return
         }
         if (command == PlayerCommand.PAUSE) pauseAskedAt = android.os.SystemClock.elapsedRealtime()
+        if (command == PlayerCommand.PAUSE && resuming?.isActive == true) {
+            resuming?.cancel()
+            appendLog("diag: resume stopped (pause pressed)")
+        }
         if (command == PlayerCommand.PLAY && !engine.hasMediaSession) {
             // a fresh page (after a rebuild) has nothing to resume: play Spotify's last song again, at the last spot
             val at = askedSpot.take(_stats.value.positionMs)
-            scope.launch { resumeSong(Resume.plan((library.playerState() as? CallResult.Ok)?.value, at)) }
+            startResume(replace = false) { resumeSong(Resume.plan((library.playerState() as? CallResult.Ok)?.value, at)) }
             return
         }
         val wasPlaying = _stats.value.playing
@@ -437,6 +486,7 @@ class PlaybackService : Service() {
             inAd = isAd
             engine.muteForAd(isAd)
             if (isAd) engine.traceRequests(AD_TRACE_SECONDS)
+            if (isAd) skips.clear() // Spotify takes no skips during an ad
             if (isAd) _stats.update { it.copy(adsMuted = it.adsMuted + 1) }
             appendLog(if (isAd) "audio ad → muted" else "ad over → sound back on")
         }
@@ -519,7 +569,7 @@ class PlaybackService : Service() {
         pageStartedAt = System.currentTimeMillis() // once per close (onSessionReplaced sets it again)
         val reason = "the sound part was closed by Android"
         val at = positionNow()
-        scope.launch {
+        startResume(replace = true) {
             // Spotify still knows the song and its source; the new page can't create a media session to resume by itself
             val before = (library.playerState() as? CallResult.Ok)?.value
             engine.rebuildPlayer(reason, resume = false)
@@ -529,14 +579,32 @@ class PlaybackService : Service() {
     }
 
     /** Plays the song again on the rebuilt player (once its page has registered), then seeks back to the spot. */
+    /**
+     * One resume at a time (stress review 2026-12-15: each ▶ pressed while the new page started began another, and the
+     * old song could win over one picked meanwhile). [replace]: a newer rebuild's resume takes over; a ▶ press waits.
+     */
+    private fun startResume(replace: Boolean, block: suspend () -> Unit) {
+        if (resuming?.isActive == true) {
+            if (!replace) return appendLog("diag: a resume is already on its way")
+            resuming?.cancel()
+        }
+        resuming = scope.launch { block() }
+    }
+
     private suspend fun resumeSong(plan: Resume.Plan?) {
         if (plan == null) return appendLog("diag: nothing to resume")
+        val plays = library.playsStarted
+        val picked = { library.playsStarted != plays }
         // the new page names its device before Spotify's servers know it: "no-device", then 404 for a few seconds
-        val r = retryWhileStarting(alsoWaitFor = setOf("no-device", "http-404")) { library.play(plan.contextUri, trackUri = plan.trackUri, mayReload = false) }
+        val r = retryWhileStarting(alsoWaitFor = setOf("no-device", "http-404")) {
+            if (picked()) CallResult.Ok(Unit) else library.play(plan.contextUri, trackUri = plan.trackUri, mayReload = false)
+        }
+        if (picked()) return appendLog("diag: resume dropped (a song was picked meanwhile)")
         if (r is CallResult.Failed) return appendLog("diag: resume failed ${r.error}")
         appendLog("diag: resumed the song after the rebuild")
         if (plan.positionMs > 0) {
             kotlinx.coroutines.delay(RESUME_SEEK_AFTER_MS)
+            if (picked()) return
             val s = library.seek(plan.positionMs, mayRebuild = false)
             if (s is CallResult.Failed) appendLog("diag: seek failed ${s.error}")
         }
@@ -660,6 +728,7 @@ class PlaybackService : Service() {
         if (intent?.action == ACTION_LOCAL_BIND) binder else null
 
     override fun onDestroy() {
+        ticks.removeCallbacksAndMessages(null)
         stopSoundRules()
         runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(internetCallback) }
         scope.cancel()
@@ -672,6 +741,9 @@ class PlaybackService : Service() {
     }
 
     companion object {
+        /** How long a picked song may take to start before the page counts as silent (an ad also counts as started). */
+        const val PLAY_START_WAIT_MS = 8_000L
+        const val SOUND_RESTART_MS = 1_500L
         const val ACTION_LOCAL_BIND = "io.github.nike442.despotifuck.LOCAL_BIND"
         const val ACTION_DEBUG = "io.github.nike442.despotifuck.DEBUG"
         const val EXTRA_DEBUG = "dsf_debug"

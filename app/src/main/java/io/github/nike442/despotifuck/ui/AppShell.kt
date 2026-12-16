@@ -156,7 +156,15 @@ fun AppShell(
     // M3b: playlist changes and their Undo messages, shared by Now Playing, the sheet and the lists. M6: the app's
     // other short messages show the same way (launched here, so a closing screen or sheet doesn't cut them short).
     val snackbar = remember { SnackbarHostState() }
-    val messages = remember(snackbar) { Messages { text -> shellScope.launch { snackbar.showSnackbar(text) } } }
+    // the newest message replaces the one showing: each used to wait its 4 s turn, so six failed taps offline meant
+    // ~24 s of old messages, with an Undo stuck behind them (stress review 2026-12-15)
+    val messages = remember(snackbar) {
+        var showing: kotlinx.coroutines.Job? = null
+        Messages { text ->
+            showing?.cancel()
+            showing = shellScope.launch { snackbar.showSnackbar(text) }
+        }
+    }
     // Now Playing's messages show here, when they happen, even if the screen was closed meanwhile
     LaunchedEffect(nowPlaying.message) {
         val m = nowPlaying.message ?: return@LaunchedEffect

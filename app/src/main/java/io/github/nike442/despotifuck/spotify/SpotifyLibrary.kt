@@ -23,9 +23,20 @@ class SpotifyLibrary(
      * forgot the page's player (a refused seek, shuffle or repeat, see [repaired]); null = never.
      */
     private val rebuildPlayer: (suspend (Long?) -> Unit)? = null,
+    /**
+     * Waits a little for the page to start the music after Spotify took a play; false = it stayed silent (see
+     * [playing]); null = don't check.
+     */
+    private val started: (suspend () -> Boolean)? = null,
+    /** Restarts the engine's sound part (the :media process): a play taken but silent (see [playing]); null = never. */
+    private val restartSound: (suspend () -> Unit)? = null,
 ) {
     private var lastReloadMs: Long? = null
     private var newestPlay = 0
+    private val newestCommand = HashMap<String, Int>()
+
+    /** How many times a song was picked (not counting a resume's play): a resume stops when this changes. */
+    val playsStarted: Int get() = newestPlay
 
     suspend fun me(): CallResult<Me> = get("me", JSONObject(), Models::me)
 
@@ -104,18 +115,26 @@ class SpotifyLibrary(
         val mine = ++newestPlay
         val overtaken = { newestPlay != mine }
         var r = get(fn, args) { }
-        repeat(REFUSED_WAIT_TRIES) {
-            if (!refused(r)) return r
+        var tries = 0
+        while (refused(r) && tries < REFUSED_WAIT_TRIES) {
             delayMs(RETRY_PAUSE_MS)
             if (overtaken()) return CallResult.Ok(Unit)
             r = get(fn, args) { }
+            tries++
         }
+        // stress test 2026-12-15: Spotify sometimes took the play ("playing" at 0:00 on our page) while the page stayed
+        // silent; playing again, the page's own buttons and a reload didn't help: the engine's sound part was stuck
+        val silent = r is CallResult.Ok && started?.invoke() == false
+        if (!refused(r) && !silent) return r
         if (overtaken()) return CallResult.Ok(Unit)
-        val reload = reloadPlayer
+        val reload = if (silent) restartSound else reloadPlayer
         val last = lastReloadMs
-        if (!refused(r) || reload == null || (last != null && clockMs() - last < RELOAD_GAP_MS)) return r
+        if (reload == null || (last != null && clockMs() - last < RELOAD_GAP_MS)) return r
         lastReloadMs = clockMs()
-        log("diag: Spotify still refuses the player: reloading its page, then trying $fn again")
+        log(
+            if (silent) "diag: Spotify took $fn but the page stayed silent: restarting the engine's sound part, then trying again"
+            else "diag: Spotify still refuses the player: reloading its page, then trying $fn again",
+        )
         reload()
         repeat(RELOAD_WAIT_TRIES) {
             delayMs(RETRY_PAUSE_MS)
@@ -151,10 +170,14 @@ class SpotifyLibrary(
      * the command sent again for up to [RELOAD_WAIT_TRIES] s while the new page starts.
      */
     private suspend fun repaired(fn: String, args: JSONObject): CallResult<Unit> {
+        // a newer tap of the same control stops this one's tries (its old value could win; stress review 2026-12-15)
+        val mine = (newestCommand[fn] ?: 0) + 1
+        newestCommand[fn] = mine
         var r = get(fn, args) { }
         if (!refused(r) || !repair(fn, null)) return r
         repeat(RELOAD_WAIT_TRIES) {
             delayMs(RETRY_PAUSE_MS)
+            if (newestCommand[fn] != mine) return r
             r = get(fn, args) { }
             if (r !is CallResult.Failed || r.error !in AFTER_RELOAD) return r
         }

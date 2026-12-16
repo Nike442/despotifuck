@@ -2,6 +2,7 @@ package io.github.nike442.despotifuck.ui.nowplaying
 
 import io.github.nike442.despotifuck.lyrics.Lyrics
 import io.github.nike442.despotifuck.spotify.PlayerState
+import io.github.nike442.despotifuck.spotify.Repeat
 import io.github.nike442.despotifuck.spotify.TrackInfo
 import kotlin.math.abs
 
@@ -72,7 +73,22 @@ data class NowPlayingState(
 
     fun repeatTapped(): NowPlayingState = player?.let { copy(player = it.copy(repeat = it.repeat.next())) } ?: this
 
-    fun playerCommandFailed(before: PlayerState?): NowPlayingState = copy(player = before, message = COMMAND_FAILED)
+    /**
+     * Spotify refused a shuffle change: undo only that, and only if no newer tap changed it since (a failure can
+     * come ~20 s later, after the player was rebuilt; stress review 2026-12-15).
+     */
+    fun shuffleFailed(wanted: Boolean): NowPlayingState {
+        val p = player ?: return this
+        if (p.shuffle != wanted) return this
+        return copy(player = p.copy(shuffle = !wanted), message = COMMAND_FAILED)
+    }
+
+    /** The same for repeat: back to [was] if it still shows [wanted]. */
+    fun repeatFailed(wanted: Repeat, was: Repeat): NowPlayingState {
+        val p = player ?: return this
+        if (p.repeat != wanted) return this
+        return copy(player = p.copy(repeat = was), message = COMMAND_FAILED)
+    }
 
     fun messageShown(): NowPlayingState = copy(message = null)
 
