@@ -150,7 +150,10 @@ side gesture zone. `ui/theme/PanelFill.kt`. See the notes' "Cleanup round" secti
 page's registration body, waits for a new player to settle, and transfers/retries, reloading the page as a last
 resort), music stopping in the background after a song change (`engine/ForegroundHold.kt`), no recovery after
 an offline start (`engine/PageRetry.kt`), and seek/shuffle/repeat refused after the internet came back (the player is
-rebuilt, `SpotifyLibrary.repaired`). See `docs/2026-12-15-emulator-test-and-fixes.md`. Not yet tried on the phone.
+rebuilt, `SpotifyLibrary.repaired`). Release `v0.2.1` has these.
+**Stress test (2026-12-15, after v0.2.1):** skips now queue 1.5 s apart (`engine/SkipQueue.kt`, replaces the throttle),
+a silent accepted play closes the stuck `:media` part and plays again, quick play/pause keys (`engine/PlayPauseToggle.kt`),
+dark mode/rotation/font changes no longer reset the screen, plus the code reader's fixes. See `docs/2026-12-15-stress-test.md`. See `docs/2026-12-15-emulator-test-and-fixes.md`. Not yet tried on the phone.
 
 Open, in order:
 1. Any of the deferred small findings Niko wants (`docs/spike/M6-M7-decisions.md`). **M5 (local music files, "On this device") is skipped** (Niko, 2026-12-10: no local
