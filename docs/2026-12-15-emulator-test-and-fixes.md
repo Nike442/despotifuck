@@ -89,10 +89,42 @@ saying "Spotify is still starting…", even after the internet came back.
 **Checked:** the internet came back at 19:17:10. The app reloaded Spotify by itself 0.6 s later and was working
 3 s after that. No unneeded reloads happened in any other run.
 
+### 4. Seek, shuffle and repeat refused after the internet came back
+**What happened:** after the internet dropped or switched networks (Wi-Fi ↔ mobile data), Spotify could forget the
+page's player (410 "gone") while it kept playing. The extension's transfer was refused too. Seek, shuffle and repeat
+failed until the next play.
+
+**Fixed:**
+- **Seek, shuffle or repeat still refused after the transfer:** the app rebuilds the player
+  (`SpotifyLibrary.repaired`/`repair`, `rebuildPlayer` in `PlaybackService`), the same rebuild used when Android
+  closes the engine's sound part.
+- **The song afterwards:** if it was playing, it starts again where it was. After a seek, it starts at the spot that
+  was asked for.
+- **Shuffle or repeat:** sent again once the new page is ready.
+- **Limits:** at most one rebuild or reload a minute. The resume's own seek can't start another rebuild.
+
+**Checked:** this was reproduced on purpose: offline start, internet back, play, then seek 95 s later.
+- **Before:** `player.seek failed http-410`.
+- **Now:** the same seek rebuilt the player, and the song came back 12 s later at the asked spot, playing.
+
+## Fixes from a code review of the above
+A reviewer (a second Claude agent) read the changes. What it found and what changed:
+- **Pause timing:** a pause landing in the same millisecond as the last "playing" report never released the
+  foreground. Fixed in `ForegroundHold`; a test covers it.
+- **Transfer pausing the music:** the transfer before a retried seek, shuffle or repeat asked Spotify to pause.
+  Now only a play's transfer does (`restore_paused`: `"pause"` for a play, `"restore"` otherwise).
+- **Overlapping taps:** tapping song A (refused) and then song B could start A after B. Now a newer play stops an
+  older play's tries.
+- **Wait length:** the refused-play wait was about 25 s, not 8 s, because each try already includes the transfer.
+  It is now 3 tries.
+- **Page reloads:** Gecko also reports an interrupted load (a redirect while logging in) as a failure, and Android
+  re-checks a working internet often. Now the page reloads only when the internet comes back after being gone, or
+  when our own reload failed.
+- **Settle wait:** it can no longer grow if the clock is set back.
+- **Late reports:** a report from the engine after the music service closed could bring back the card. It is
+  ignored now.
+
 ## Left for later
-- **After the internet drops or switches networks** (Wi-Fi ↔ mobile data), Spotify can forget the page's player
-  (410) while it keeps playing. A play recovers (problem 1's reload). Seek, shuffle and repeat stay refused until
-  then. A real fix would notice the page's lost connection to Spotify and rebuild it.
 - **Offline message:** offline, a playlist still says "Spotify is still starting…" instead of "No internet
   connection".
 - **S8:** Spotify always finds something, so the "No results" screen can't be reached.
