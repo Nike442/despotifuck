@@ -203,6 +203,9 @@
         track: args.track, uid: args.uid, index: args.index, commandId: randomHex(32),
       });
       if (!body.command.options.skip_to) body.command.options.skip_to = {}; // what the page sends to play from the top
+      // phone test 2026-12-16: once the shuffle sent first was lost (Spotify had seen no player of ours for a while)
+      // and the play started shuffled; said in the play too, it holds
+      if (typeof args.shuffle === "boolean") body.command.options.player_options_override = { shuffling_context: args.shuffle };
       await command(body);
       return { v: 1 };
     }
