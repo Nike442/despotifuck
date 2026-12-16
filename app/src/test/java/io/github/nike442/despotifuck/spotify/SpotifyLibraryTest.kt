@@ -452,4 +452,100 @@ class SpotifyLibraryTest {
         assertEquals(CallResult.Ok(listOf(HomeTile(TileKind.Playlist, "spotify:playlist:p1", "Gym", null))), library(caller).homeTiles())
         assertEquals("home.tiles", caller.seen[0].first)
     }
+
+    // ---- a refused play (2026-12-15) ----
+    // Spotify refused every command (404, or 410 "gone") when the page's player never reached its player list (the
+    // page loaded just as the internet came back, the old page closed while offline). Only reloading the page helped.
+    // A freshly started page is also refused for a few seconds, so the library waits first.
+
+    private var reloads = 0
+    private var clock = 0L
+
+    private fun playLibrary(caller: Caller) = SpotifyLibrary(
+        caller,
+        delayMs = { delays += it; clock += it },
+        log = { logs += it },
+        clockMs = { clock },
+        reloadPlayer = { reloads++ },
+    )
+
+    private fun refusedFor(calls: Int, code: String = "http-404") = FakeCaller { _, _, n -> if (n <= calls) CallResult.Failed(code) else CallResult.Ok(ok) }
+
+    @Test
+    fun play_refusedForAFewSeconds_waitsWithoutReloading() = runTest {
+        val caller = refusedFor(3) // a fresh page
+        assertEquals(CallResult.Ok(Unit), playLibrary(caller).play("spotify:playlist:x"))
+        assertEquals(0, reloads)
+        assertEquals(4, caller.seen.size)
+    }
+
+    @Test
+    fun play_stillRefused_reloadsThePageOnceAndTriesAgain() = runTest {
+        val waits = SpotifyLibrary.REFUSED_WAIT_TRIES
+        val caller = refusedFor(1 + waits + 3, "http-410")
+        assertEquals(CallResult.Ok(Unit), playLibrary(caller).play("spotify:playlist:x"))
+        assertEquals(1, reloads)
+        assertEquals(1 + waits + 4, caller.seen.size)
+    }
+
+    @Test
+    fun play_waitsThroughTheReloadedPageStarting() = runTest {
+        val waits = SpotifyLibrary.REFUSED_WAIT_TRIES
+        val caller = FakeCaller { _, _, n ->
+            when {
+                n <= 1 + waits -> CallResult.Failed("http-404")
+                n <= 1 + waits + 2 -> CallResult.Failed("no-session") // the new page is loading
+                n <= 1 + waits + 4 -> CallResult.Failed("http-404") // its player is registering
+                else -> CallResult.Ok(ok)
+            }
+        }
+        assertEquals(CallResult.Ok(Unit), playLibrary(caller).play("spotify:playlist:x"))
+        assertEquals(1, reloads)
+    }
+
+    @Test
+    fun play_refusedEvenAfterTheReload_givesUp() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Failed("http-404") }
+        assertEquals(CallResult.Failed("http-404"), playLibrary(caller).play("spotify:playlist:x"))
+        assertEquals(1, reloads)
+        assertEquals(1 + SpotifyLibrary.REFUSED_WAIT_TRIES + SpotifyLibrary.RELOAD_WAIT_TRIES, caller.seen.size)
+    }
+
+    @Test
+    fun play_secondRefusalSoonAfter_doesNotReloadAgain() = runTest {
+        val lib = playLibrary(FakeCaller { _, _, _ -> CallResult.Failed("http-404") })
+        lib.play("spotify:playlist:x")
+        lib.play("spotify:playlist:x")
+        assertEquals(1, reloads)
+    }
+
+    @Test
+    fun play_otherErrors_neitherWaitNorReload() = runTest {
+        val caller = FakeCaller { _, _, _ -> CallResult.Failed("http-403") }
+        assertEquals(CallResult.Failed("http-403"), playLibrary(caller).play("spotify:playlist:x"))
+        assertEquals(0, reloads)
+        assertEquals(1, caller.seen.size)
+    }
+
+    @Test
+    fun playSong_refused_alsoReloads() = runTest {
+        val caller = refusedFor(1 + SpotifyLibrary.REFUSED_WAIT_TRIES + 1)
+        assertEquals(CallResult.Ok(Unit), playLibrary(caller).playSong("spotify:track:t"))
+        assertEquals(1, reloads)
+    }
+
+    @Test
+    fun play_mayReloadFalse_returnsTheRefusalAsItIs() = runTest {
+        // the resume after a rebuild has its own wait (retryWhileStarting) and must not reload the fresh page
+        val caller = refusedFor(1)
+        assertEquals(CallResult.Failed("http-404"), playLibrary(caller).play("spotify:playlist:x", mayReload = false))
+        assertEquals(0, reloads)
+        assertEquals(1, caller.seen.size)
+    }
+
+    @Test
+    fun play_reload_isLogged() = runTest {
+        playLibrary(refusedFor(1 + SpotifyLibrary.REFUSED_WAIT_TRIES)).play("spotify:playlist:x")
+        assert(logs.any { "reloading" in it }) { logs.toString() }
+    }
 }

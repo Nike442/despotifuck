@@ -7,6 +7,17 @@ import org.junit.Test
 class ErrorTextTest {
     private fun same(sentence: String, vararg codes: String) = codes.forEach { assertEquals(it, sentence, ErrorText.of(it)) }
 
+    // 2026-12-15: a refused play showed "may have been removed", though the song was fine: the player wasn't ready
+    @Test
+    fun ofPlay_refusedPlayer_saysThePlayerIsNotReady() = listOf("http-404", "http-410").forEach {
+        assertEquals(it, "Spotify's player isn't ready. Try again in a moment.", ErrorText.ofPlay(it))
+    }
+
+    @Test
+    fun ofPlay_otherCodes_sayWhatOfSays() = listOf("timeout", "network", "http-403", "no-device", "http-500").forEach {
+        assertEquals(it, ErrorText.of(it), ErrorText.ofPlay(it))
+    }
+
     @Test
     fun of_stillStarting() = same("Spotify is still starting…", "no-session", "no-bridge")
 

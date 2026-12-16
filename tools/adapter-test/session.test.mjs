@@ -64,6 +64,52 @@ test("observe_capturesSpclientOriginAndDeviceId", () => {
   assert.equal(t.deviceId(), dev);
 });
 
+// 2026-12-15: on a cold start the page only registers its player (POST track-playback/v1/devices, the id in the
+// body) and a hidden observer (connect-state/v1/devices/hobs_<other id>, can_be_player false). Commands and transfers
+// to the observer's id got 404.
+const REGISTER = "https://gue1-spclient.spotify.com/track-playback/v1/devices";
+const registration = (id) => JSON.stringify({ device: { brand: "spotify", device_id: id, device_type: "computer" }, volume: 65535 });
+
+test("observeBody_takesThePlayersIdFromThePagesRegistration", () => {
+  const dev = "d".repeat(40);
+  const s = create(config);
+  s.observeBody("POST", REGISTER, registration(dev));
+  assert.equal(s.deviceId(), dev);
+  assert.equal(s.spclient(), "https://gue1-spclient.spotify.com");
+});
+
+test("observe_hiddenObserverAddress_isNotThePlayersId", () => {
+  const s = create(config);
+  s.observe("PUT", "https://gue1-spclient.spotify.com/connect-state/v1/devices/hobs_" + "f".repeat(40), []);
+  assert.equal(s.deviceId(), null);
+  s.observeBody("POST", REGISTER, registration("d".repeat(40)));
+  s.observe("PUT", "https://gue1-spclient.spotify.com/connect-state/v1/devices/hobs_" + "f".repeat(40), []);
+  assert.equal(s.deviceId(), "d".repeat(40));
+});
+
+test("observeBody_ignoresOtherRequestsAndOddBodies", () => {
+  const s = create(config);
+  s.observeBody("PUT", REGISTER, registration("d".repeat(40))); // not the registration
+  s.observeBody("POST", "https://gue1-spclient.spotify.com/melody/v1/msg/batch", registration("d".repeat(40)));
+  s.observeBody("POST", "https://example.com/track-playback/v1/devices", registration("d".repeat(40)));
+  s.observeBody("POST", REGISTER, "not json");
+  s.observeBody("POST", REGISTER, JSON.stringify({ device: { device_id: "../../x" } }));
+  s.observeBody("POST", REGISTER, "");
+  assert.equal(s.deviceId(), null);
+});
+
+test("deviceAge_countsFromWhenTheIdFirstAppeared", async () => {
+  const s = create(config);
+  assert.equal(s.deviceAgeMs(), null);
+  s.observeBody("POST", REGISTER, registration("d".repeat(40)));
+  assert.ok(s.deviceAgeMs() < 20);
+  await new Promise((done) => setTimeout(done, 40));
+  s.observe("PUT", "https://gue1-spclient.spotify.com/track-playback/v1/devices/" + "d".repeat(40) + "/state", []); // same player
+  assert.ok(s.deviceAgeMs() >= 35);
+  s.observeBody("POST", REGISTER, registration("e".repeat(40))); // a new page's player
+  assert.ok(s.deviceAgeMs() < 20);
+});
+
 const SPCLIENT_STATE = "https://gue1-spclient.spotify.com/track-playback/v1/devices/" + "d".repeat(40) + "/state";
 
 test("observe_takesRenewedTokenFromSpclientRequests", () => {

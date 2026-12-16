@@ -19,7 +19,7 @@ function response(status, body) {
   return { ok: status >= 200 && status < 300, status: status, json: async () => body, text: async () => JSON.stringify(body) };
 }
 
-const TEST_CONFIG = Object.assign({}, config, { tokenWaitMs: 30 });
+const TEST_CONFIG = Object.assign({}, config, { tokenWaitMs: 30, transferWaitMs: 10, deviceSettleMs: 0 });
 
 function setup(answer, { loggedIn = true, bundle = '"profileAttributes","query","' + "9".repeat(64) + '"' } = {}) {
   const session = sessions.create(TEST_CONFIG);
@@ -246,6 +246,99 @@ test("play_beforeDeviceSeen_reportsNoDevice", async () => {
 test("play_httpError_reportsStatus", async () => {
   const { calls } = playSetup(403);
   assert.equal((await calls.run(call("player.play", { context: "spotify:playlist:fixtureA" }))).error, "http-403");
+});
+
+const TRANSFER_URL = SPCLIENT + "/connect-state/v1/connect/transfer/from/" + DEVICE + "/to/" + DEVICE;
+
+/** Answers player commands with [commands] in turn (the last one repeats) and transfers with 200. */
+function refusedSetup(commands) {
+  let n = 0;
+  const s = setup((url) => {
+    if (url.indexOf("/connect/transfer/") !== -1) return response(200, { ack_id: "fixture" });
+    const status = commands[Math.min(n, commands.length - 1)];
+    n += 1;
+    return response(status, status === 200 ? { ack_id: "fixture" } : {});
+  });
+  s.session.observe("PUT", SPCLIENT + "/track-playback/v1/devices/" + DEVICE + "/state", []);
+  return s;
+}
+
+// 2026-12-15: after a fresh login, some cold starts and a lost connection, Spotify refused every command for the
+// page's player (404, or 410 "gone") until the page made itself the active player with a transfer, as it does
+// before its own first play. Play then worked at once.
+test("play_refused404_transfersPlaybackHereThenTriesAgain", async () => {
+  const { calls, seen } = refusedSetup([404, 200]);
+  const answer = await calls.run(call("player.play", { context: "spotify:playlist:fixtureA" }));
+  assert.equal(answer.ok, true);
+  assert.deepEqual(seen.map((x) => x.url), [PLAY_URL, TRANSFER_URL, PLAY_URL]);
+  assert.equal(seen[1].init.method, "POST");
+  assert.equal(seen[1].init.headers.authorization, "Bearer fixture-token");
+  assert.match(seen[1].body.command_id, /^[0-9a-f]{32}$/);
+  assert.deepEqual(seen[1].body, { transfer_options: { restore_paused: "pause" }, command_id: seen[1].body.command_id });
+  assert.deepEqual(seen[2].body.command.context, seen[0].body.command.context);
+});
+
+test("play_refused410_alsoTransfers", async () => {
+  const { calls, seen } = refusedSetup([410, 200]);
+  assert.equal((await calls.run(call("player.play", { context: "spotify:playlist:fixtureA" }))).ok, true);
+  assert.deepEqual(seen.map((x) => x.url), [PLAY_URL, TRANSFER_URL, PLAY_URL]);
+});
+
+test("play_stillRefusedRightAfterTheTransfer_waitsAndTriesOnceMore", async () => {
+  const { calls, seen } = refusedSetup([404, 404, 200]); // the page reports its player a moment after the transfer
+  assert.equal((await calls.run(call("player.play", { context: "spotify:playlist:fixtureA" }))).ok, true);
+  assert.deepEqual(seen.map((x) => x.url), [PLAY_URL, TRANSFER_URL, PLAY_URL, PLAY_URL]);
+});
+
+test("play_refusedEvenAfterTheTransfer_reportsTheStatus", async () => {
+  const { calls, seen } = refusedSetup([404]);
+  assert.equal((await calls.run(call("player.play", { context: "spotify:playlist:fixtureA" }))).error, "http-404");
+  assert.deepEqual(seen.map((x) => x.url), [PLAY_URL, TRANSFER_URL, PLAY_URL, PLAY_URL]);
+});
+
+test("play_otherHttpErrors_sendNoTransfer", async () => {
+  const { calls, seen } = refusedSetup([403]);
+  assert.equal((await calls.run(call("player.play", { context: "spotify:playlist:fixtureA" }))).error, "http-403");
+  assert.deepEqual(seen.map((x) => x.url), [PLAY_URL]);
+});
+
+test("seek_refused_alsoTransfers", async () => {
+  const { calls, seen } = refusedSetup([404, 200]);
+  assert.equal((await calls.run(call("player.seek", { ms: 1000 }))).ok, true);
+  assert.deepEqual(seen.map((x) => x.url), [PLAY_URL, TRANSFER_URL, PLAY_URL]);
+});
+
+test("play_transfer_isLoggedWithoutIds", async () => {
+  const { calls, logs } = refusedSetup([404, 200]);
+  await calls.run(call("player.play", { context: "spotify:playlist:fixtureA" }));
+  const line = logs.find((l) => l.indexOf("transfer") !== -1);
+  assert.ok(line, "a log line about the transfer");
+  assert.equal(line.indexOf(DEVICE), -1);
+  assert.equal(line.indexOf("fixtureA"), -1);
+});
+
+// 2026-12-15: a play sent half a second after a fresh page registered its player was accepted, but the page stayed
+// stuck at 0:00; a few seconds later the same play worked.
+test("command_toAPlayerJustRegistered_waitsUntilItHasSettled", async () => {
+  const s = setup(() => response(200, { ack_id: "fixture" }));
+  const settle = 80;
+  const calls = create({ config: Object.assign({}, TEST_CONFIG, { deviceSettleMs: settle }), session: s.session, hashes: { get: () => null }, normalize: normalize,
+    fetch: async (url, init) => { s.seen.push({ url: url, at: Date.now() }); return response(200, { ack_id: "fixture" }); } });
+  const registeredAt = Date.now();
+  s.session.observe("PUT", SPCLIENT + "/track-playback/v1/devices/" + DEVICE + "/state", []);
+  assert.equal((await calls.run(call("player.play", { context: "spotify:playlist:fixtureA" }))).ok, true);
+  assert.ok(s.seen[0].at - registeredAt >= settle - 5, "sent " + (s.seen[0].at - registeredAt) + " ms after the player appeared");
+});
+
+test("command_toASettledPlayer_goesAtOnce", async () => {
+  const s = setup(() => response(200, { ack_id: "fixture" }));
+  s.session.observe("PUT", SPCLIENT + "/track-playback/v1/devices/" + DEVICE + "/state", []);
+  await new Promise((done) => setTimeout(done, 40));
+  const calls = create({ config: Object.assign({}, TEST_CONFIG, { deviceSettleMs: 30 }), session: s.session, hashes: { get: () => null }, normalize: normalize,
+    fetch: async () => response(200, { ack_id: "fixture" }) });
+  const started = Date.now();
+  await calls.run(call("player.play", { context: "spotify:playlist:fixtureA" }));
+  assert.ok(Date.now() - started < 25);
 });
 
 test("play_withoutContext_reportsBadArgs", async () => {
