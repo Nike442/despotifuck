@@ -3,6 +3,10 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// `gradle -PdsfEmulator :app:assembleDebug` makes an x86_64 build for the Android emulator on the PC
+// (the phone build is arm64 only, and Gecko barely starts under the emulator's ARM translation).
+val forEmulator = providers.gradleProperty("dsfEmulator").isPresent
+
 android {
     namespace = "io.github.nike442.despotifuck"
     compileSdk {
@@ -12,7 +16,8 @@ android {
     }
 
     defaultConfig {
-        ndk { abiFilters += "arm64-v8a" } // GeckoView is pulled in for 64-bit ARM only (Niko's phone)
+        // GeckoView is pulled in for 64-bit ARM only (Niko's phone); `-PdsfEmulator` builds for the PC's emulator
+        ndk { abiFilters += if (forEmulator) "x86_64" else "arm64-v8a" }
         applicationId = "io.github.nike442.despotifuck"
         minSdk = 26
         targetSdk = 36
@@ -62,7 +67,7 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.core)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
-    implementation(libs.geckoview)
+    implementation(if (forEmulator) libs.gecko.emulator else libs.geckoview)
     implementation(libs.haze)
     implementation(libs.haze.blur)
     implementation(libs.palette.ktx)
