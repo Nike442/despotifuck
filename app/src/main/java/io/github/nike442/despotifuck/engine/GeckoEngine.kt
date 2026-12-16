@@ -347,7 +347,14 @@ class GeckoEngine(
         private fun runtimeFor(context: Context): GeckoRuntime =
             sharedRuntime ?: GeckoRuntime.create(
                 context.applicationContext,
-                GeckoRuntimeSettings.Builder().consoleOutput(true).build(),
+                GeckoRuntimeSettings.Builder().consoleOutput(true).configFilePath(engineConfig(context)).build(),
             ).also { sharedRuntime = it }
+
+        /** The engine's settings file ([EnginePrefs]), written fresh at each start. */
+        private fun engineConfig(context: Context): String {
+            val file = java.io.File(context.filesDir, "gecko-config.yaml")
+            file.writeText(EnginePrefs.yaml())
+            return file.absolutePath
+        }
     }
 }
